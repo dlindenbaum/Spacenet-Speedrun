@@ -15,8 +15,9 @@ Changes against the plain recipe (0.642 mean-of-bands):
   tuning      ~5 % of the TRAINING locations (whole locations, all 27 collects) are held out and used to pick the
               watershed thresholds per look-angle band; the test locations are never used for any choice
 Evaluation uses the challenge metric: per-building F1 (IoU >= 0.5) pooled per band, mean of the three bands.
---eval_models a,b,... skips training and averages the models' probabilities (an ensemble of runs with the
-same --scale and --cond).
+--eval_models a@1.5,b@2.0,... skips training and averages the models' probabilities: each checkpoint predicts at
+its own internal scale (after "@", default --scale), and its maps are resized to --scale before averaging. All
+models must share --cond; post-processing runs at --scale.
 """
 import argparse
 import hashlib
@@ -186,12 +187,13 @@ def main():
     out_dir = Path(a.out) / a.run
     out_dir.mkdir(parents=True, exist_ok=True)
     if a.eval_models:
-        models = []
-        for ck in a.eval_models.split(","):
+        members = []  # (model, scale)
+        for item in a.eval_models.split(","):
+            ck, sc = (item.split("@") + [str(a.scale)])[:2]
             m = T.build_model(a.encoder, in_ch=in_ch).cuda().to(memory_format=torch.channels_last).eval()
             m.load_state_dict(torch.load(ck, map_location="cuda"))
-            models.append(m)
-        log("ensemble of", len(models))
+            members.append((m, float(sc)))
+        log("ensemble of", [(ck, sc) for (_, sc), ck in zip(members, a.eval_models.split(","))])
     else:
         from multiprocessing import Pool
 
@@ -233,14 +235,22 @@ def main():
         torch.save(model.state_dict(), out_dir / "model.pt")
         log("saved", f"{time.time() - t_start:.0f}s")
         model.eval()
-        models = [model]
+        members = [(model, a.scale)]
 
     # ---- probabilities for tune + test
     def probs_for(ids):
         out = {}
         with ThreadPoolExecutor(8) as ex:
             for k, (i, img) in enumerate(zip(ids, ex.map(load, ids))):
-                out[i] = predict(models, img, cond_of(i), a.scale)
+                ps = []
+                for m, sc in members:
+                    p = predict([m], img, cond_of(i), sc)
+                    if sc != a.scale:  # bring every member to the post-processing grid
+                        H, W = img.shape[:2]
+                        p = np.stack([cv2.resize(c.astype(np.float32), (int(round(W * a.scale)), int(round(H * a.scale))),
+                                                 interpolation=cv2.INTER_LINEAR) for c in p]).astype(np.float16)
+                    ps.append(p.astype(np.float32))
+                out[i] = (sum(ps) / len(ps)).astype(np.float16)
                 if (k + 1) % 200 == 0:
                     log("infer", k + 1, "/", len(ids))
         return out

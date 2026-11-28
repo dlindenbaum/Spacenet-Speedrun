@@ -1,0 +1,315 @@
+{
+ "spacenet2": {
+  "full_ft": {
+   "dinov3_convnext_large": {
+    "mean": 0.8827,
+    "std": 0.0012,
+    "count": 5
+   },
+   "convnext_xlarge_fb_in22k": {
+    "mean": 0.8785,
+    "std": 0.0017,
+    "count": 5
+   },
+   "convnext_large_fb_in22k": {
+    "mean": 0.8771,
+    "std": 0.0019,
+    "count": 5
+   },
+   "prithvi_eo_v2_600_tl": {
+    "mean": 0.8745,
+    "std": 0.0007,
+    "count": 5
+   },
+   "dinov3_vitl16": {
+    "mean": 0.8735,
+    "std": 0.0007,
+    "count": 5
+   },
+   "clay_v1_base": {
+    "mean": 0.8704,
+    "std": 0.0027,
+    "count": 10
+   },
+   "dofa_large_patch16_224": {
+    "mean": 0.8697,
+    "std": 0.0012,
+    "count": 10
+   },
+   "prithvi_eo_v2_300_tl": {
+    "mean": 0.8687,
+    "std": 0.0008,
+    "count": 5
+   },
+   "terramind_v1_large": {
+    "mean": 0.8686,
+    "std": 0.0034,
+    "count": 10
+   },
+   "resnet50": {
+    "mean": 0.8654,
+    "std": 0.0023,
+    "count": 5
+   },
+   "satlas_swin_b_naip_si_rgb": {
+    "mean": 0.8637,
+    "std": 0.0024,
+    "count": 5
+   },
+   "dofa_base_patch16_224": {
+    "mean": 0.8632,
+    "std": 0.0028,
+    "count": 5
+   },
+   "terramind_v1_base": {
+    "mean": 0.8603,
+    "std": 0.0019,
+    "count": 5
+   },
+   "satlas_swin_b_sentinel2_si_ms": {
+    "mean": 0.8603,
+    "std": 0.0025,
+    "count": 5
+   },
+   "satlas_resnet50_sentinel2_si_ms_satlas": {
+    "mean": 0.8592,
+    "std": 0.0011,
+    "count": 5
+   },
+   "ssl4eos12_resnet50_sentinel2_all_moco": {
+    "mean": 0.853,
+    "std": 0.004,
+    "count": 5
+   },
+   "ssl4eos12_resnet50_sentinel2_all_dino": {
+    "mean": 0.8505,
+    "std": 0.0034,
+    "count": 5
+   },
+   "ssl4eos12_resnet50_sentinel2_all_decur": {
+    "mean": 0.8452,
+    "std": 0.0026,
+    "count": 5
+   }
+  },
+  "frozen": {
+   "dinov3_vitl16": {
+    "mean": 0.8618,
+    "std": 0.0011,
+    "count": 5
+   },
+   "dinov3_convnext_large": {
+    "mean": 0.8581,
+    "std": 0.0054,
+    "count": 5
+   },
+   "convnext_xlarge_fb_in22k": {
+    "mean": 0.8569,
+    "std": 0.0048,
+    "count": 5
+   },
+   "clay_v1_base": {
+    "mean": 0.8506,
+    "std": 0.0029,
+    "count": 5
+   },
+   "dofa_large_patch16_224": {
+    "mean": 0.8486,
+    "std": 0.0017,
+    "count": 5
+   },
+   "prithvi_eo_v2_600_tl": {
+    "mean": 0.846,
+    "std": 0.0017,
+    "count": 5
+   },
+   "terramind_v1_large": {
+    "mean": 0.8288,
+    "std": 0.0012,
+    "count": 5
+   },
+   "ssl4eos12_resnet50_sentinel2_all_decur": {
+    "mean": 0.8274,
+    "std": 0.0031,
+    "count": 5
+   },
+   "satlas_resnet50_sentinel2_si_ms_satlas": {
+    "mean": 0.8144,
+    "std": 0.0057,
+    "count": 5
+   },
+   "satlas_swin_b_sentinel2_si_ms": {
+    "mean": 0.8074,
+    "std": 0.0036,
+    "count": 5
+   }
+  }
+ },
+ "spacenet7": {
+  "full_ft": {
+   "clay_v1_base": {
+    "mean": 0.6325,
+    "std": 0.006,
+    "count": 10
+   },
+   "dinov3_convnext_large": {
+    "mean": 0.6216,
+    "std": 0.0031,
+    "count": 5
+   },
+   "convnext_xlarge_fb_in22k": {
+    "mean": 0.6187,
+    "std": 0.0086,
+    "count": 5
+   },
+   "prithvi_eo_v2_600_tl": {
+    "mean": 0.6165,
+    "std": 0.004,
+    "count": 5
+   },
+   "dinov3_vitl16": {
+    "mean": 0.613,
+    "std": 0.0043,
+    "count": 5
+   },
+   "convnext_large_fb_in22k": {
+    "mean": 0.6075,
+    "std": 0.0074,
+    "count": 5
+   },
+   "satlas_swin_b_naip_si_rgb": {
+    "mean": 0.602,
+    "std": 0.0076,
+    "count": 5
+   },
+   "satlas_swin_b_sentinel2_si_ms": {
+    "mean": 0.6015,
+    "std": 0.0038,
+    "count": 5
+   },
+   "resnet50": {
+    "mean": 0.594,
+    "std": 0.0027,
+    "count": 5
+   },
+   "satlas_resnet50_sentinel2_si_ms_satlas": {
+    "mean": 0.5901,
+    "std": 0.0069,
+    "count": 5
+   },
+   "terramind_v1_large": {
+    "mean": 0.5826,
+    "std": 0.0061,
+    "count": 10
+   },
+   "dofa_base_patch16_224": {
+    "mean": 0.582,
+    "std": 0.0074,
+    "count": 5
+   },
+   "dofa_large_patch16_224": {
+    "mean": 0.5796,
+    "std": 0.0083,
+    "count": 10
+   },
+   "ssl4eos12_resnet50_sentinel2_all_dino": {
+    "mean": 0.5774,
+    "std": 0.0083,
+    "count": 5
+   },
+   "terramind_v1_base": {
+    "mean": 0.5772,
+    "std": 0.0072,
+    "count": 5
+   },
+   "ssl4eos12_resnet50_sentinel2_all_moco": {
+    "mean": 0.5736,
+    "std": 0.0035,
+    "count": 5
+   },
+   "ssl4eos12_resnet50_sentinel2_all_decur": {
+    "mean": 0.5724,
+    "std": 0.0078,
+    "count": 5
+   },
+   "prithvi_eo_v2_300_tl": {
+    "mean": 0.5541,
+    "std": 0.091,
+    "count": 5
+   }
+  },
+  "frozen": {
+   "clay_v1_base": {
+    "mean": 0.6126,
+    "std": 0.0035,
+    "count": 5
+   },
+   "dinov3_convnext_large": {
+    "mean": 0.5973,
+    "std": 0.0059,
+    "count": 5
+   },
+   "convnext_xlarge_fb_in22k": {
+    "mean": 0.5962,
+    "std": 0.0076,
+    "count": 5
+   },
+   "dinov3_vitl16": {
+    "mean": 0.5922,
+    "std": 0.0061,
+    "count": 5
+   },
+   "prithvi_eo_v2_600_tl": {
+    "mean": 0.5883,
+    "std": 0.0083,
+    "count": 5
+   },
+   "satlas_swin_b_sentinel2_si_ms": {
+    "mean": 0.5726,
+    "std": 0.0093,
+    "count": 5
+   },
+   "dofa_large_patch16_224": {
+    "mean": 0.5724,
+    "std": 0.006,
+    "count": 5
+   },
+   "ssl4eos12_resnet50_sentinel2_all_decur": {
+    "mean": 0.5608,
+    "std": 0.0061,
+    "count": 5
+   },
+   "satlas_resnet50_sentinel2_si_ms_satlas": {
+    "mean": 0.5553,
+    "std": 0.0037,
+    "count": 5
+   },
+   "terramind_v1_large": {
+    "mean": 0.5543,
+    "std": 0.0101,
+    "count": 5
+   }
+  }
+ },
+ "mean_rank_all_19_tasks_full_ft": {
+  "convnext_xlarge_fb_in22k": 4.79,
+  "dinov3_convnext_large": 5.84,
+  "convnext_large_fb_in22k": 6.0,
+  "dinov3_vitl16": 6.63,
+  "clay_v1_base": 7.42,
+  "satlas_swin_b_sentinel2_si_ms": 7.63,
+  "terramind_v1_large": 7.84,
+  "prithvi_eo_v2_600_tl": 8.74,
+  "dofa_large_patch16_224": 8.95,
+  "dofa_base_patch16_224": 9.47,
+  "satlas_swin_b_naip_si_rgb": 10.0,
+  "prithvi_eo_v2_300_tl": 10.47,
+  "terramind_v1_base": 11.16,
+  "ssl4eos12_resnet50_sentinel2_all_moco": 11.67,
+  "satlas_resnet50_sentinel2_si_ms_satlas": 11.8,
+  "resnet50": 12.16,
+  "ssl4eos12_resnet50_sentinel2_all_dino": 12.67,
+  "ssl4eos12_resnet50_sentinel2_all_decur": 13.47
+ },
+ "source": "huggingface.co/spaces/aialliance/GEO-Bench-2-Leaderboard results/*/results_and_parameters.csv; metric = Multiclass Jaccard (mIoU over building/background) for spacenet2/7"
+}

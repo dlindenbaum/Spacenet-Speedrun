@@ -1,0 +1,22 @@
+{
+ "pooled_mIoU": 0.8956,
+ "building_IoU": 0.8225,
+ "per_city": {
+  "AOI_2_Vegas": [
+   0.9148,
+   0.8624
+  ],
+  "AOI_3_Paris": [
+   0.8714,
+   0.7604
+  ],
+  "AOI_4_Shanghai": [
+   0.8833,
+   0.7965
+  ],
+  "AOI_5_Khartoum": [
+   0.8534,
+   0.7582
+  ]
+ }
+}

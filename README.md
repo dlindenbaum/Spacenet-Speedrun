@@ -226,6 +226,33 @@ Scored with our metric on our `val` tiles (`results/xdxd/`):
     the end.
   * They also need more than 46 GB of RAM for preprocessing.
 
+#### The 2nd-place entry, wleite (0.643): not rerun, assessed
+
+wleite's code (`2-wleite` in the same repository) uses no deep learning at all. It is two-stage random forests in about
+2,250 lines of self-written Java, with per-city models and no external data or OSM.
+* **Inputs:** PAN, 16-bit RGB (stretched, blurred, converted to HSL) and the raw low-resolution 8-band MS. wleite
+  found pansharpened MS worse.
+* **Stage 1, pixels:** two 60-tree forests predict "inside building" and "border" from 68 hand-made features per pixel:
+  local statistics over 1–11 px windows, texture codes, MS values and MS edges.
+* **Stage 2, polygons:**
+  * Flood-fill (inside − w·border) at 25 thresholds × 3 border weights, then take convex hulls.
+  * A 120-tree forest scores each candidate polygon on 209 features for P(IoU > 0.5).
+  * Per-city probability thresholds, then greedy non-maximum suppression.
+
+It is a hand-built version of the modern pipeline:
+* the inside and border maps are our body/border heads;
+* multi-threshold flood fill is the watershed;
+* the polygon scorer is learned proposal filtering.
+
+The author named its limits himself: candidates miss many small buildings, and convex hulls cannot fit irregular
+shapes. Learned features and non-convex masks remove both.
+
+A 1:1 rerun looks cheap and needs no code changes:
+* **Toolchain:** CPU only; Java 8 (an `eclipse-temurin:8-jre` image); about 70 GB RAM; one 32-vCPU job.
+* **Estimate:** about 5–9 h and $10–17 for all four cities. This is an estimate, not measured; a Khartoum-only pilot
+  (~$1–2) would calibrate it.
+* **Staging:** the existing XD_XD layout plus the raw `MS` product as `MUL/`.
+
 ### 6. Post-processing is saturated
 
 `scripts/pp_search.py` re-runs the watershed on the ConvNeXt-B model's saved val probabilities over:
@@ -573,6 +600,41 @@ as a public Hugging Face dataset:
 * **Explore mode:** toggle layers, colour footprints by confidence or SpaceNet coverage, and hover any building.
 * **Rebuild:** `python scripts/build_story_assets.py data/story_assets` regenerates all assets from the public
   SpaceNet strip and this repo's outputs, about 61 MB in 240 files.
+
+### 12. Cross-check: GEO-Bench-2
+
+[GEO-Bench-2](https://huggingface.co/spaces/aialliance/GEO-Bench-2-Leaderboard) benchmarks 18 backbones on 19 Earth
+observation tasks, with 5–15 seeds each. Two of the tasks are SpaceNet 2 and SpaceNet 7, scored as semantic
+segmentation:
+* mIoU over building/background pixels;
+* U-Net decoder, full fine-tuning;
+* the benchmark's own splits and preprocessing.
+
+Summary: `results/geobench2/summary.json`.
+
+| Backbone (full fine-tune, U-Net) | SpaceNet 2 mIoU | SpaceNet 7 mIoU | Mean rank, all 19 tasks |
+|---|---|---|---|
+| DINOv3 ConvNeXt-L | **0.883** | 0.622 | 5.8 |
+| ImageNet-22k ConvNeXt-XL | 0.879 | 0.619 | **4.8** |
+| ImageNet-22k ConvNeXt-L | 0.877 | 0.608 | 6.0 |
+| Prithvi-EO-2.0 600M | 0.875 | 0.617 | 8.7 |
+| DINOv3 ViT-L/16 (web) | 0.874 | 0.613 | 6.6 |
+| Clay v1 base | 0.870 | **0.633** | 7.4 |
+| TerraMind v1 large | 0.869 | 0.583 | 7.8 |
+| ResNet-50 (ImageNet) | 0.865 | 0.594 | 12.2 |
+
+* **It independently backs our encoder finding.** ImageNet-22k ConvNeXts are at or near the top on SpaceNet 2 and best
+  on average across all 19 tasks. No remote-sensing foundation model (Prithvi, TerraMind, Clay, Satlas, DOFA, SSL4EO)
+  beats them on SpaceNet 2. Our own test found the same: a satellite-pretrained DINOv3 ViT-L scored 0.716 F1 against
+  ConvNeXt-B's 0.755.
+* **Pixel mIoU hides what the SpaceNet metric shows.**
+  * On GEO-Bench-2, the 8 backbones above span only 0.018 mIoU on SpaceNet 2.
+  * On the per-building F1 metric, our ConvNeXt-B vs DINOv3 ViT-L gap is 0.04, and 2017-vs-2026 is 0.06.
+  * Separating touching buildings and matching each at IoU ≥ 0.5 is far more discriminating than labelling pixels.
+* **For scale:** our ConvNeXt-B scores **0.896 pixel mIoU** (building IoU 0.823) on our SN2 validation split, using
+  the body channel thresholded at 0.5 (`results/supervised/convnextb_pixel_miou.json`). That is above every
+  GEO-Bench-2 entry. The splits, bands and tiling differ, so it is indicative only.
+* **Frozen encoders cost 0.01–0.05 mIoU on SpaceNet 2.** Full fine-tuning, as we do, is the right default.
 
 ## What it took to win in 2017 vs. now
 

@@ -18,6 +18,11 @@ Evaluation uses the challenge metric: per-building F1 (IoU >= 0.5) pooled per ba
 --eval_models a@1.5,b@2.0,... skips training and averages the models' probabilities: each checkpoint predicts at
 its own internal scale (after "@", default --scale), and its maps are resized to --scale before averaging. All
 models must share --cond; post-processing runs at --scale.
+--pos       also feed the tile's position in the Atlanta grid (two constant planes, easting/northing scaled to 0..1),
+            cannab's third conditioning input; tall downtown buildings lean furthest
+--masks     pre-rendered compressed training masks (jobs/pack_sn4_masks.py); default <xds>/masks_s<scale*10> if
+            present. Needed for all ~950 locations at 2x: raw 1800 px masks alone would be 79 GB of RAM
+--no_eval   train and save only (model.pt + config.json); jobs/eval_sn4_ens.py scores ensembles
 """
 import argparse
 import hashlib
@@ -61,6 +66,8 @@ class CondDS(torch.utils.data.Dataset):
         rng = np.random.default_rng()
         k = rng.integers(len(self.imgs))
         img, msk = self.imgs[k], self.masks[k]
+        if isinstance(msk, bytes):  # packed: PNG-compressed bitmask, decoded per sample
+            msk = cv2.imdecode(np.frombuffer(msk, np.uint8), cv2.IMREAD_UNCHANGED)
         H, W = img.shape[:2]
         s = T.SCALE * rng.uniform(0.8, 1.25)
         src = min(int(self.crop / s), H, W)
@@ -151,6 +158,9 @@ def main():
     ap.add_argument("--no_geo_aug", action="store_true",
                     help="no flips/rot90 in training and no flip TTA: keeps the per-collect lean direction intact")
     ap.add_argument("--limit", type=int, default=0, help="smoke test: first N ids of each split")
+    ap.add_argument("--pos", action="store_true", help="tile position planes (needs --cond)")
+    ap.add_argument("--masks", default="", help="packed mask dir (default <xds>/masks_s<scale*10> if it exists)")
+    ap.add_argument("--no_eval", action="store_true", help="train and save only")
     a = ap.parse_args()
     t_start = time.time()
     sys.path.insert(0, str(Path(a.data) / "code"))
@@ -168,15 +178,24 @@ def main():
     collects = sorted({collect_of(i) for i in meta})
     cidx = {c: k for k, c in enumerate(collects)}
 
+    en = [tuple(int(x) for x in v["loc"].split("_")) for v in meta.values()]
+    pos_lo = [min(e[0] for e in en), min(e[1] for e in en)]
+    pos_hi = [max(e[0] for e in en), max(e[1] for e in en)]
+
     def cond_of(tid):
         if not a.cond:
             return None
-        v = np.zeros(1 + len(collects), np.float32)
+        v = np.zeros(1 + len(collects) + (2 if a.pos else 0), np.float32)
         v[0] = meta[tid]["angle"] / 54.0
         v[1 + cidx[collect_of(tid)]] = 1.0
+        if a.pos:
+            e, n = (int(x) for x in meta[tid]["loc"].split("_"))
+            v[-2] = (e - pos_lo[0]) / (pos_hi[0] - pos_lo[0])
+            v[-1] = (n - pos_lo[1]) / (pos_hi[1] - pos_lo[1])
         return v
 
-    in_ch = 3 + (1 + len(collects) if a.cond else 0)
+    assert a.cond or not a.pos, "--pos needs --cond"
+    in_ch = 3 + (1 + len(collects) + (2 if a.pos else 0) if a.cond else 0)
     is_tune = lambda tid: int(hashlib.md5((meta[tid]["loc"] + "sn4tune").encode()).hexdigest(), 16) % 100 < a.tune_pct
     train_ids = [i for i in sp["train"] if not is_tune(i)]
     tune_ids = [i for i in sp["train"] if is_tune(i)]
@@ -187,7 +206,10 @@ def main():
         f"({len({meta[i]['loc'] for i in tune_ids})} locations), test {len(test_ids)}, in_ch {in_ch}, scale {a.scale}")
 
     def load(i):
-        return cv2.cvtColor(cv2.imread(str(d / "images" / f"{i}.png")), cv2.COLOR_BGR2RGB)
+        # one whole-file read, then decode in memory: cv2.imread's many small reads through the bucket mount ran at
+        # ~10 MB/s (33 min for 24 k tiles); a single read runs at ~250 MB/s
+        b = np.frombuffer((d / "images" / f"{i}.png").read_bytes(), np.uint8)
+        return cv2.cvtColor(cv2.imdecode(b, cv2.IMREAD_COLOR), cv2.COLOR_BGR2RGB)
 
     out_dir = Path(a.out) / a.run
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -202,17 +224,31 @@ def main():
     else:
         from multiprocessing import Pool
 
-        with ThreadPoolExecutor(64) as ex:
+        with ThreadPoolExecutor(32) as ex:
             imgs = list(ex.map(load, train_ids))
         log("loaded images", f"{time.time() - t_start:.0f}s")
-        with Pool(16) as pool:
-            masks = pool.map(T.render_masks, [([W.loads(w) for w in labels[i]], im.shape[:2])
-                                              for i, im in zip(train_ids, imgs)], chunksize=16)
+        mdir = Path(a.masks) if a.masks else d / f"masks_s{int(round(a.scale * 10))}"
+        if (mdir / "index.json").exists():
+            import pickle
+            idx = json.loads((mdir / "index.json").read_text())
+            assert abs(idx["scale"] - a.scale) < 1e-6, (idx["scale"], a.scale)
+            need = sorted({idx["tiles"][i] for i in train_ids})
+            packed = {}
+            with ThreadPoolExecutor(8) as ex:
+                for sh in ex.map(lambda k: pickle.loads((mdir / f"shard_{k:03d}.pkl").read_bytes()), need):
+                    packed.update(sh)
+            masks = [packed[i] for i in train_ids]
+            del packed
+            log("packed masks", mdir, f"{sum(map(len, masks)) / 1e9:.2f} GB", f"{time.time() - t_start:.0f}s")
+        else:
+            with Pool(16) as pool:
+                masks = pool.map(T.render_masks, [([W.loads(w) for w in labels[i]], im.shape[:2])
+                                                  for i, im in zip(train_ids, imgs)], chunksize=16)
         conds = [cond_of(i) for i in train_ids] if a.cond else None
         log("masks", f"{time.time() - t_start:.0f}s")
         model = T.build_model(a.encoder, in_ch=in_ch).cuda().to(memory_format=torch.channels_last)
         ds = CondDS(imgs, masks, conds, a.crop, a.steps * a.bs, geo_aug=not a.no_geo_aug)
-        dl = torch.utils.data.DataLoader(ds, batch_size=a.bs, num_workers=10, drop_last=True, pin_memory=True,
+        dl = torch.utils.data.DataLoader(ds, batch_size=a.bs, num_workers=a.workers, drop_last=True, pin_memory=True,
                                          persistent_workers=True, prefetch_factor=4)
         opt = torch.optim.AdamW(model.parameters(), lr=a.lr, weight_decay=1e-4)
         warm = 500
@@ -238,7 +274,15 @@ def main():
                 run_loss = 0.0
         del dl, ds, imgs, masks  # ds holds the training images too (OOM with all ~950 locations otherwise)
         torch.save(model.state_dict(), out_dir / "model.pt")
+        cfg = {"encoder": a.encoder, "scale": a.scale, "cond": a.cond, "pos": a.pos, "no_geo_aug": a.no_geo_aug,
+               "in_ch": in_ch, "collects": collects, "pos_lo": pos_lo, "pos_hi": pos_hi, "steps": a.steps,
+               "bs": a.bs, "crop": a.crop, "lr": a.lr, "seed": a.seed, "tune_pct": a.tune_pct,
+               "n_train": len(train_ids), "xds": a.xds}
+        (out_dir / "config.json").write_text(json.dumps(cfg, indent=1))
         log("saved", f"{time.time() - t_start:.0f}s")
+        if a.no_eval:
+            log("done (no eval)")
+            return
         model.eval()
         members = [(model, a.scale)]
 

@@ -183,7 +183,7 @@ def main():
               for c in a.combos.split(";")]
     ms_f = (a.scale / 1.5) ** 2
     grid = [dict(t_mask=tm, t_seed=ts, min_seed=int(round(ms * ms_f))) for tm, ts, ms in
-            itertools.product((0.25, 0.3, 0.4), (0.7, 0.8, 0.9), (60, 120))]
+            itertools.product((0.2, 0.25, 0.3, 0.4), (0.7, 0.8, 0.9), (60, 120))]
     small = [dict(t_mask=tm, t_seed=ts, min_seed=int(round(ms * ms_f))) for tm, ts, ms in
              ((0.3, 0.8, 60), (0.4, 0.8, 120), (0.3, 0.9, 60), (0.4, 0.9, 120))]
     log(f"tune {len(tune_ids)} tiles, test {len(test_ids)}, combos {combos}, grid {len(grid)}, workers {a.workers}")

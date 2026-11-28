@@ -50,8 +50,9 @@ def collect_of(tid):
 class CondDS(torch.utils.data.Dataset):
     """train_seg.TileDS plus constant conditioning planes."""
 
-    def __init__(self, imgs, masks, conds, crop, n):
+    def __init__(self, imgs, masks, conds, crop, n, geo_aug=True):
         self.imgs, self.masks, self.conds, self.crop, self.n = imgs, masks, conds, crop, n
+        self.geo_aug = geo_aug  # flips/rot90 break off-nadir geometry (lean direction is fixed per collect)
 
     def __len__(self):
         return self.n
@@ -67,10 +68,11 @@ class CondDS(torch.utils.data.Dataset):
         im = cv2.resize(img[y0:y0 + src, x0:x0 + src], (self.crop, self.crop), interpolation=cv2.INTER_LINEAR)
         mx0, my0, msrc = int(x0 * T.SCALE), int(y0 * T.SCALE), int(src * T.SCALE)
         mk = cv2.resize(msk[my0:my0 + msrc, mx0:mx0 + msrc], (self.crop, self.crop), interpolation=cv2.INTER_NEAREST)
-        if rng.random() < 0.5:
-            im, mk = im[:, ::-1], mk[:, ::-1]
-        r = rng.integers(4)
-        im, mk = np.rot90(im, r), np.rot90(mk, r)
+        if self.geo_aug:
+            if rng.random() < 0.5:
+                im, mk = im[:, ::-1], mk[:, ::-1]
+            r = rng.integers(4)
+            im, mk = np.rot90(im, r), np.rot90(mk, r)
         im = im.astype(np.float32) / 255.0
         if rng.random() < 0.8:
             im = np.clip((im - 0.5) * rng.uniform(0.8, 1.2) + 0.5 + rng.uniform(-0.1, 0.1), 0, 1)
@@ -84,7 +86,7 @@ class CondDS(torch.utils.data.Dataset):
 
 
 @torch.no_grad()
-def predict(models, img, cond, scale):
+def predict(models, img, cond, scale, flips=True):
     """img uint8 HxWx3 (native) -> probs (3, H*scale, W*scale); 4-view flip/transpose TTA, mean over models."""
     H, W = img.shape[:2]
     h, w = int(round(H * scale)), int(round(W * scale))
@@ -98,8 +100,9 @@ def predict(models, img, cond, scale):
     x = torch.from_numpy(x).cuda()[None]
     acc, n = 0, 0
     for m in models:
-        for f, inv in ((lambda t: t, lambda t: t), (lambda t: t.flip(-1), lambda t: t.flip(-1)),
-                       (lambda t: t.flip(-2), lambda t: t.flip(-2)), (lambda t: t.transpose(-1, -2), lambda t: t.transpose(-1, -2))):
+        views = ((lambda t: t, lambda t: t), (lambda t: t.flip(-1), lambda t: t.flip(-1)),
+                 (lambda t: t.flip(-2), lambda t: t.flip(-2)), (lambda t: t.transpose(-1, -2), lambda t: t.transpose(-1, -2)))
+        for f, inv in (views if flips else views[:1]):
             xi = f(x)
             with torch.autocast("cuda", dtype=torch.bfloat16):
                 acc = acc + inv(m(xi.contiguous(memory_format=torch.channels_last)).float().sigmoid())
@@ -145,6 +148,8 @@ def main():
     ap.add_argument("--tune_pct", type=int, default=5, help="percent of training locations held out for tuning")
     ap.add_argument("--eval_models", default="", help="comma list of checkpoints: skip training, ensemble them")
     ap.add_argument("--workers", type=int, default=10)
+    ap.add_argument("--no_geo_aug", action="store_true",
+                    help="no flips/rot90 in training and no flip TTA: keeps the per-collect lean direction intact")
     ap.add_argument("--limit", type=int, default=0, help="smoke test: first N ids of each split")
     a = ap.parse_args()
     t_start = time.time()
@@ -206,7 +211,7 @@ def main():
         conds = [cond_of(i) for i in train_ids] if a.cond else None
         log("masks", f"{time.time() - t_start:.0f}s")
         model = T.build_model(a.encoder, in_ch=in_ch).cuda().to(memory_format=torch.channels_last)
-        ds = CondDS(imgs, masks, conds, a.crop, a.steps * a.bs)
+        ds = CondDS(imgs, masks, conds, a.crop, a.steps * a.bs, geo_aug=not a.no_geo_aug)
         dl = torch.utils.data.DataLoader(ds, batch_size=a.bs, num_workers=10, drop_last=True, pin_memory=True,
                                          persistent_workers=True, prefetch_factor=4)
         opt = torch.optim.AdamW(model.parameters(), lr=a.lr, weight_decay=1e-4)
@@ -244,7 +249,7 @@ def main():
             for k, (i, img) in enumerate(zip(ids, ex.map(load, ids))):
                 ps = []
                 for m, sc in members:
-                    p = predict([m], img, cond_of(i), sc)
+                    p = predict([m], img, cond_of(i), sc, flips=not a.no_geo_aug)
                     if sc != a.scale:  # bring every member to the post-processing grid
                         H, W = img.shape[:2]
                         p = np.stack([cv2.resize(c.astype(np.float32), (int(round(W * a.scale)), int(round(H * a.scale))),
@@ -284,7 +289,7 @@ def main():
     del tune_probs
     test_probs = probs_for(test_ids)
     log("test inference done", f"{time.time() - t_start:.0f}s")
-    res = {"run": a.run, "scale": a.scale, "cond": a.cond, "eval_models": a.eval_models,
+    res = {"run": a.run, "scale": a.scale, "cond": a.cond, "no_geo_aug": a.no_geo_aug, "eval_models": a.eval_models,
            "n_train": len(train_ids), "n_tune": len(tune_ids), "n_test": len(test_ids)}
     kws = [fixed] + [best[b][0] for b in BANDS]
     cs = score_many(test_probs, kws)

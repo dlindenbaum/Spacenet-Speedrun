@@ -23,13 +23,14 @@ def main():
     ap.add_argument("--out", default="/out/xds")
     ap.add_argument("--n_train", type=int, default=540)
     ap.add_argument("--workers", type=int, default=48)
+    ap.add_argument("--name", default="sn4n", help="output dataset folder under --out")
     a = ap.parse_args()
     P.TARGET_GSD = 0.5  # keep SN4's native resolution
     P.MAX_PX = 1000  # one 900 px tile per location and collect
     orig = P.Writer.__init__
 
     def init(self, out, ds):
-        orig(self, out, "sn4n")
+        orig(self, out, a.name)
 
     P.Writer.__init__ = init
     angles = {f"nadir{n}" for n in (7, 8, 10, 13, 14, 16, 19, 21, 23, 25, 27, 29, 30, 32, 34, 36, 39, 42, 44, 46, 47,

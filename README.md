@@ -490,8 +490,30 @@ How does the same recipe do against the SN4 (off-nadir, Atlanta, 27 look angles 
   * **Not finished:**
     * A second run with 2× internal upsampling (0.25 m) finished training; its model is saved in the bucket. Prepaid
       Hugging Face credit ran out before its scoring step, so it was cancelled.
-    * Its score and the 1.5× + 2× ensemble are still to come (an eval-only `train_sn4.py --eval_models` job, about
-      $1–2).
+    * Its score and the 1.5× + 2× ensemble are running now (eval-only `train_sn4.py --eval_models` jobs).
+* **Where the remaining gap is.**
+  * At nadir we are level with 5th place: 0.808 vs 0.803.
+  * The deficit is very off-nadir: 0.513 vs 0.544 (5th) and 0.602 (cannab).
+  * It is mostly recall. We find only 44 % of buildings beyond 40°, and 0.30 F1 at 53°.
+  * The labels are ground footprints, while the image shows each roof displaced along the satellite's line of sight. A
+    prediction on the visible building often misses IoU 0.5.
+  * Part of the 0.015 gap to 5th may also be test-set noise: 40 held-out locations, not the official test set.
+* **Test in progress: no flips or rotations (geometry-preserving augmentation).**
+  * **Hypothesis.** Within one collect every building leans the same way, and the footprint sits at a consistent offset
+    from the roof. Random flips and 90° rotations in training, and flip averaging at test time, show the network
+    leans in every direction. That erases exactly the per-collect geometry the look-angle input is meant to supply.
+  * **Supporting evidence:** cannab reported that flips and rotations made his score worse. Our look-angle input
+    helped most where the offset is largest: +0.12 at 46° and +0.14 at 53°, but under +0.01 at 7–10°.
+  * **Setup** (`train_sn4.py --cond --scale 1.5 --no_geo_aug`):
+    * Angle-aware model at 1.5×.
+    * No flips or rot90 in training. Scale jitter and brightness/contrast/gamma jitter stay.
+    * No flip TTA at test.
+    * Thresholds tuned per band on held-out training locations, as before.
+  * **Data:** also moves from 540 to all ~950 training locations (`prep_sn4_full.py --n_train 2000 --name sn4all`),
+    with the same 40 test locations. The two changes are deliberately combined to see whether the recipe can reach 5th
+    place. Data size alone is worth roughly +0.01 by the SN2 learning curve, so a gain concentrated beyond 40° would
+    point to the flips.
+  * **Expected:** about 2.5 h on one A100, about $7. The result will be added here.
   * **Cost of these runs:** angle-aware 1.5× run 115 min on an A100, $4.78; the cancelled 2× run about $4.60; smoke
     test $0.05.
 * **Cost:** about $4.30 in total.

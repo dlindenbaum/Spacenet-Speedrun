@@ -16,9 +16,9 @@ GDAL and cannot be installed alongside the rest of this project. It follows the 
    0 if there is no such path. A control point that could not be snapped scores 0 for every pair it starts.
    APLS_gt->prop and APLS_prop->gt are the means, and APLS is their harmonic mean (0 if either is 0).
 
-Coordinates are metres. SpaceNet 3 tiles are in EPSG:4326 at 2.7e-6 degrees per pixel, so a pixel is
-`2.7e-6 * 111320 * cos(lat)` m wide and `2.7e-6 * 110574` m high (0.20 x 0.30 m in Paris, 0.29 x 0.30 m in
-Khartoum); `pixel_scale()` gives both. The reference converts to UTM and gets the same lengths.
+Coordinates are metres. SpaceNet 3 tiles are in EPSG:4326 at 2.7e-6 degrees per pixel (SpaceNet 5: 3.11e-6 Moscow,
+2.81e-6 Mumbai), so a pixel is `deg * 111320 * cos(lat)` m wide and `deg * 110574` m high (0.20 x 0.30 m in Paris,
+0.29 x 0.30 m in Khartoum, 0.19 x 0.34 m in Moscow); `pixel_scale()` gives both. The reference converts to UTM and gets the same lengths.
 
 Deviations from the reference, all minor:
 * midpoints are injected on every edge (the reference's `is_curved_eps` switch has been set both ways across its
@@ -40,14 +40,17 @@ LINESTRING_DELTA = 50.0
 MAX_SNAP = 4.0
 MIN_PATH = 10.0
 ENDPOINT_BUFF = 0.05
-M_PER_DEG_LAT = 2.7e-6 * 110574.0
-CITY_LAT = {"AOI_2_Vegas": 36.17, "AOI_3_Paris": 48.86, "AOI_4_Shanghai": 31.23, "AOI_5_Khartoum": 15.55}
+MAX_PROP_LINES = 4000
+# city -> (latitude, degrees per pixel): SpaceNet 3 (2.7e-6) and SpaceNet 5 tiles
+CITY = {"AOI_2_Vegas": (36.17, 2.7e-6), "AOI_3_Paris": (48.86, 2.7e-6), "AOI_4_Shanghai": (31.23, 2.7e-6),
+        "AOI_5_Khartoum": (15.55, 2.7e-6), "AOI_7_Moscow": (55.72, 3.1115516441973963e-06),
+        "AOI_8_Mumbai": (19.06, 2.810439729084619e-06)}
 
 
-def pixel_scale(aoi_or_lat):
-    """(metres per pixel in x, in y) for a SpaceNet 3 tile."""
-    lat = CITY_LAT[aoi_or_lat] if isinstance(aoi_or_lat, str) else aoi_or_lat
-    return 2.7e-6 * 111320.0 * math.cos(math.radians(lat)), M_PER_DEG_LAT
+def pixel_scale(aoi):
+    """(metres per pixel in x, in y) for a SpaceNet 3 / 5 tile (EPSG:4326, square pixels in degrees)."""
+    lat, deg = CITY[aoi]
+    return deg * 111320.0 * math.cos(math.radians(lat)), deg * 110574.0
 
 
 class Graph:
@@ -69,30 +72,25 @@ class Graph:
         return sum(e[2].length for e in self.edges.values())
 
     def all_pairs(self):
-        """{node: {node: shortest path length}} for reachable pairs."""
+        """(node ids, matrix of shortest path lengths; inf where unreachable)."""
         ids = list(self.nodes)
         if not ids:
-            return {}
+            return ids, np.zeros((0, 0))
         idx = {n: k for k, n in enumerate(ids)}
         w = {}
         for u, v, line in self.edges.values():
             if u == v:
                 continue
             a, b = sorted((idx[u], idx[v]))
-            L = max(line.length, 1e-9)
-            w[(a, b)] = min(w.get((a, b), np.inf), L)
+            w[(a, b)] = min(w.get((a, b), np.inf), max(line.length, 1e-9))
         if not w:
-            return {n: {n: 0.0} for n in ids}
+            D = np.full((len(ids), len(ids)), np.inf)
+            np.fill_diagonal(D, 0)
+            return ids, D
         r = np.array([k[0] for k in w] + [k[1] for k in w])
         c = np.array([k[1] for k in w] + [k[0] for k in w])
         d = np.array(list(w.values()) * 2)
-        D = dijkstra(csr_matrix((d, (r, c)), shape=(len(ids), len(ids))), directed=False)
-        out = {}
-        for k, n in enumerate(ids):
-            row = D[k]
-            fin = np.flatnonzero(np.isfinite(row))
-            out[n] = {ids[j]: float(row[j]) for j in fin}
-        return out
+        return ids, dijkstra(csr_matrix((d, (r, c)), shape=(len(ids), len(ids))), directed=False)
 
 
 def graph_from_lines(lines, min_component=5.0, id_offset=0):
@@ -148,15 +146,16 @@ def graph_from_lines(lines, min_component=5.0, id_offset=0):
         g.nodes[u], g.nodes[v] = coords[path[0]], coords[path[-1]]
         g.add_edge(u, v, LineString([coords[k] for k in path]))
     if min_component > 0 and g.nodes:
-        ap = g.all_pairs()
-        seen, drop = set(), set()
-        for n in g.nodes:
-            if n in seen:
+        ids, D = g.all_pairs()
+        fin = np.isfinite(D)
+        seen, drop = np.zeros(len(ids), bool), set()
+        for k in range(len(ids)):
+            if seen[k]:
                 continue
-            comp = set(ap[n])
-            seen |= comp
-            if max(max(ap[m].values()) for m in comp) < min_component:
-                drop |= comp
+            comp = np.flatnonzero(fin[k])
+            seen[comp] = True
+            if D[np.ix_(comp, comp)].max() < min_component:
+                drop |= {ids[j] for j in comp}
         g.nodes = {n: p for n, p in g.nodes.items() if n not in drop}
         g.edges = {k: e for k, e in g.edges.items() if e[0] not in drop}
     return g
@@ -207,23 +206,30 @@ def with_midpoints(g, start_id, delta=LINESTRING_DELTA):
     return out
 
 
-def path_sim(native, prime, control):
-    diffs = []
-    cset = set(control)
-    for s in control:
-        if s not in native:
-            continue
-        paths = native[s]
-        if s not in prime:
-            diffs += [1.0] * sum(1 for e in paths if e != s and e in cset)
-            continue
-        pp = prime[s]
-        for e, L in paths.items():
-            if e not in cset or L < MIN_PATH:
-                continue
-            Lp = pp.get(e)
-            diffs.append(1.0 if Lp is None else min(1.0, abs(L - Lp) / L))
-    return 0.0 if not diffs else 1.0 - float(np.mean(diffs))
+def path_sim(native, prime):
+    """One direction of APLS. native = all_pairs() of the graph whose nodes are the control points;
+    prime = all_pairs() of the other graph with those control points snapped in (same node ids)."""
+    ids, Dn = native
+    pids, Dp = prime
+    if not ids:
+        return 0.0
+    pidx = {n: k for k, n in enumerate(pids)}
+    pi = np.array([pidx.get(n, -1) for n in ids])
+    fin = np.isfinite(Dn)
+    np.fill_diagonal(fin, False)
+    missing = pi < 0
+    n_missing = int(fin[missing].sum())  # unsnapped start: every reachable pair scores 0 (no length filter)
+    ok = ~missing
+    L = Dn[np.ix_(ok, np.ones(len(ids), bool))]
+    use = fin[ok] & (L >= MIN_PATH)
+    Lp = np.full(L.shape, np.inf)
+    cols = pi >= 0
+    if ok.any() and cols.any():
+        Lp[:, cols] = Dp[np.ix_(pi[ok], pi[cols])]
+    with np.errstate(invalid="ignore", divide="ignore"):
+        d = np.where(np.isfinite(Lp), np.minimum(1.0, np.abs(L - Lp) / L), 1.0)
+    n = n_missing + int(use.sum())
+    return 0.0 if n == 0 else 1.0 - (n_missing + float(d[use].sum())) / n
 
 
 def apls(gt_lines, prop_lines, scale=(1.0, 1.0)):
@@ -234,6 +240,8 @@ def apls(gt_lines, prop_lines, scale=(1.0, 1.0)):
     G = graph_from_lines(to_m(gt_lines), min_component=5.0)
     if not G.nodes:
         return None
+    if len(prop_lines) > MAX_PROP_LINES:  # degenerate proposal (e.g. an untrained model): not worth scoring
+        return dict(apls=0.0, gt_onto_prop=0.0, prop_onto_gt=0.0, too_large=True)
     P = graph_from_lines(to_m(prop_lines), min_component=3.0, id_offset=10 ** 7)
     if not P.nodes:
         return dict(apls=0.0, gt_onto_prop=0.0, prop_onto_gt=0.0)
@@ -245,8 +253,8 @@ def apls(gt_lines, prop_lines, scale=(1.0, 1.0)):
     G_prime = G.copy()
     for n, p in P_cp.nodes.items():
         insert_point(G_prime, n, p, MAX_SNAP)
-    a = path_sim(G_cp.all_pairs(), P_prime.all_pairs(), list(G_cp.nodes))
-    b = path_sim(P_cp.all_pairs(), G_prime.all_pairs(), list(P_cp.nodes))
+    a = path_sim(G_cp.all_pairs(), P_prime.all_pairs())
+    b = path_sim(P_cp.all_pairs(), G_prime.all_pairs())
     tot = 0.0 if a <= 0 or b <= 0 else 2 * a * b / (a + b)
     return dict(apls=tot, gt_onto_prop=a, prop_onto_gt=b)
 

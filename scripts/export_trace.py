@@ -24,7 +24,7 @@ SCRUB = [
     (re.compile(r'(fullname|avatarUrl|billingMode|canPay|periodEnd|isPro|emailVerified)(\\*")\s*:\s*\\*"?[^,\\}"]*'),
      r'\1\2:[redacted]'),  # also matches escaped copies inside nested JSON strings
     (re.compile(r"/avatars/[0-9a-f]+\.svg"), "[redacted]"),
-    (re.compile(r"David Lindenbaum"), "[redacted-name]"),
+    (re.compile(r"David[ ._]?Lindenbaum", re.I), "[redacted-name]"),  # name, and the e-mail local part in grep checks
     (re.compile(r"2e2c6275-[0-9a-f-]{27,}"), "[redacted-org-id]"),
 ]
 MAX_RESULT = 1500  # chars of each tool result shown in TRACE.md

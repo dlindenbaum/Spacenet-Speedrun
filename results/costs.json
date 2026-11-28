@@ -1,31 +1,31 @@
 {
  "session_span_utc": [
   "2026-11-26T00:47:23.137Z",
-  "2026-11-27T14:41:50.083Z"
+  "2026-11-28T22:57:22.645Z"
  ],
  "claude": {
   "per_model": {
    "claude-opus-5-5": {
-    "requests": 489,
-    "input": 1050,
-    "output": 387334,
-    "cache_read": 99593926,
-    "cache_write_5m": 0,
-    "cache_write_1h": 1750555,
-    "usd": 41.67,
+    "requests": 760,
+    "input": 1646,
+    "output": 690243,
+    "cache_read": 238887352,
+    "cache_write_5m": 124566,
+    "cache_write_1h": 3599181,
+    "usd": 91.01,
     "usd_breakdown": {
-     "input": 0.0,
-     "output": 7.75,
-     "cache_read": 19.92,
-     "cache_write": 14.0
+     "input": 0.01,
+     "output": 13.8,
+     "cache_read": 47.78,
+     "cache_write": 29.42
     }
    },
    "claude-haiku-5-5": {
-    "requests": 5,
-    "input": 10,
-    "output": 4023,
-    "cache_read": 36288,
-    "cache_write_5m": 45353,
+    "requests": 8,
+    "input": 18,
+    "output": 8603,
+    "cache_read": 65476,
+    "cache_write_5m": 71953,
     "cache_write_1h": 0,
     "usd": 0.01,
     "usd_breakdown": {
@@ -36,12 +36,12 @@
     }
    }
   },
-  "total_usd": 41.68,
+  "total_usd": 91.02,
   "harness_reported": {
-   "total_usd": 35.87,
-   "api_time_h": 1.03,
-   "tool_time_h": 3.07,
-   "lines_added": 2327
+   "total_usd": 90.12,
+   "api_time_h": 2.07,
+   "tool_time_h": 3.79,
+   "lines_added": 5136
   },
   "prices_per_mtok": {
    "claude-opus-5-5": {
@@ -62,15 +62,25 @@
   "note": "API list-price equivalent from per-request token usage; a subscription bills differently"
  },
  "huggingface": {
-  "jobs_total_usd": 72.14,
+  "jobs_total_usd": 111.88,
   "inference_providers_usd": 0.7,
-  "total_usd": 72.84,
-  "n_jobs": 56,
+  "total_usd": 112.58,
+  "n_jobs": 81,
   "by_group": {
    "XD_XD 2017 reproduction": {
     "jobs": 23,
     "running_min": 1151.4,
     "usd": 34.78
+   },
+   "SN4 off-nadir models": {
+    "jobs": 12,
+    "running_min": 614.5,
+    "usd": 25.29
+   },
+   "Label-budget learning curve": {
+    "jobs": 6,
+    "running_min": 308.1,
+    "usd": 12.84
    },
    "Generalist training": {
     "jobs": 3,
@@ -102,6 +112,11 @@
     "running_min": 78.3,
     "usd": 3.26
    },
+   "Full-strip evaluation and footprints": {
+    "jobs": 4,
+    "running_min": 77.3,
+    "usd": 1.61
+   },
    "SAM 2.1": {
     "jobs": 4,
     "running_min": 33.1,
@@ -113,34 +128,34 @@
     "usd": 1.11
    },
    "Other (smoke tests, checks)": {
-    "jobs": 6,
+    "jobs": 9,
     "running_min": 0.5,
     "usd": 0.0
    }
   },
   "by_flavor": {
    "a100-large": {
-    "jobs": 25,
-    "running_min": 1211.8,
-    "usd": 50.5
+    "jobs": 40,
+    "running_min": 2104.4,
+    "usd": 87.69
    },
    "a10g-large": {
-    "jobs": 13,
-    "running_min": 625.0,
-    "usd": 15.62
+    "jobs": 16,
+    "running_min": 665.9,
+    "usd": 16.64
    },
    "cpu-performance": {
-    "jobs": 2,
-    "running_min": 183.9,
-    "usd": 5.82
+    "jobs": 4,
+    "running_min": 212.0,
+    "usd": 6.71
    },
    "a10g-small": {
-    "jobs": 2,
-    "running_min": 11.9,
-    "usd": 0.2
+    "jobs": 4,
+    "running_min": 50.2,
+    "usd": 0.84
    },
    "cpu-basic": {
-    "jobs": 8,
+    "jobs": 11,
     "running_min": 15.9,
     "usd": 0.0
    },
@@ -687,9 +702,234 @@
     "stage": "COMPLETED",
     "running_min": 0.6,
     "usd": 0.0
+   },
+   {
+    "id": "6b09e66e6c5d61fff189b604",
+    "name": "python-3-11-slim-c42a9348",
+    "flavor": "cpu-basic",
+    "created": "2026-11-27T20:22",
+    "stage": "COMPLETED",
+    "running_min": 0.0,
+    "usd": 0.0
+   },
+   {
+    "id": "6b09e78d6c5d61fff189b805",
+    "name": "strip-eval",
+    "flavor": "a10g-small",
+    "created": "2026-11-27T20:26",
+    "stage": "ERROR",
+    "running_min": 1.1,
+    "usd": 0.02
+   },
+   {
+    "id": "6b09e7f66c5d61fff189b8e6",
+    "name": "strip-eval",
+    "flavor": "a10g-small",
+    "created": "2026-11-27T20:28",
+    "stage": "COMPLETED",
+    "running_min": 37.2,
+    "usd": 0.62
+   },
+   {
+    "id": "6b09f79054072e8b716aba6a",
+    "name": "footprints-test",
+    "flavor": "a10g-large",
+    "created": "2026-11-27T21:35",
+    "stage": "COMPLETED",
+    "running_min": 4.0,
+    "usd": 0.1
+   },
+   {
+    "id": "6b09f8b654072e8b716abe82",
+    "name": "vegas-footprints",
+    "flavor": "a10g-large",
+    "created": "2026-11-27T21:40",
+    "stage": "COMPLETED",
+    "running_min": 35.0,
+    "usd": 0.87
+   },
+   {
+    "id": "6b0a25286c5d61fff18a913e",
+    "name": "lc-3000",
+    "flavor": "a100-large",
+    "created": "2026-11-28T00:49",
+    "stage": "COMPLETED",
+    "running_min": 51.5,
+    "usd": 2.14
+   },
+   {
+    "id": "6b0a25266c5d61fff18a9134",
+    "name": "lc-1000",
+    "flavor": "a100-large",
+    "created": "2026-11-28T00:49",
+    "stage": "COMPLETED",
+    "running_min": 51.1,
+    "usd": 2.13
+   },
+   {
+    "id": "6b0a252454072e8b716b6848",
+    "name": "lc-300",
+    "flavor": "a100-large",
+    "created": "2026-11-28T00:49",
+    "stage": "COMPLETED",
+    "running_min": 51.2,
+    "usd": 2.13
+   },
+   {
+    "id": "6b0a252254072e8b716b683b",
+    "name": "lc-100",
+    "flavor": "a100-large",
+    "created": "2026-11-28T00:49",
+    "stage": "COMPLETED",
+    "running_min": 51.3,
+    "usd": 2.14
+   },
+   {
+    "id": "6b0a250f6c5d61fff18a90f7",
+    "name": "python-3-11-slim-c42a9348",
+    "flavor": "cpu-basic",
+    "created": "2026-11-28T00:49",
+    "stage": "COMPLETED",
+    "running_min": 0.0,
+    "usd": 0.0
+   },
+   {
+    "id": "6b0a317754072e8b716ba082",
+    "name": "lc-300-s1",
+    "flavor": "a100-large",
+    "created": "2026-11-28T01:42",
+    "stage": "COMPLETED",
+    "running_min": 51.5,
+    "usd": 2.15
+   },
+   {
+    "id": "6b0a31766c5d61fff18ac757",
+    "name": "lc-100-s1",
+    "flavor": "a100-large",
+    "created": "2026-11-28T01:42",
+    "stage": "COMPLETED",
+    "running_min": 51.5,
+    "usd": 2.15
+   },
+   {
+    "id": "6b0ae44a6c5d61fff18ce1d9",
+    "name": "prep-sn4-full",
+    "flavor": "cpu-performance",
+    "created": "2026-11-28T14:25",
+    "stage": "COMPLETED",
+    "running_min": 8.6,
+    "usd": 0.27
+   },
+   {
+    "id": "6b0ae6c454072e8b716dd809",
+    "name": "sn4-dedicated",
+    "flavor": "a100-large",
+    "created": "2026-11-28T14:35",
+    "stage": "COMPLETED",
+    "running_min": 86.3,
+    "usd": 3.59
+   },
+   {
+    "id": "6b0afb1354072e8b716e0de8",
+    "name": "sn4-eval",
+    "flavor": "a100-large",
+    "created": "2026-11-28T16:02",
+    "stage": "COMPLETED",
+    "running_min": 10.7,
+    "usd": 0.44
+   },
+   {
+    "id": "6b0b011554072e8b716e191d",
+    "name": "sn4-smoke",
+    "flavor": "a10g-large",
+    "created": "2026-11-28T16:28",
+    "stage": "COMPLETED",
+    "running_min": 1.9,
+    "usd": 0.05
+   },
+   {
+    "id": "6b0b01b954072e8b716e1a9d",
+    "name": "sn4-cond-s20",
+    "flavor": "a100-large",
+    "created": "2026-11-28T16:30",
+    "stage": "CANCELED",
+    "running_min": 108.8,
+    "usd": 4.53
+   },
+   {
+    "id": "6b0b01b754072e8b716e1a97",
+    "name": "sn4-cond-s15",
+    "flavor": "a100-large",
+    "created": "2026-11-28T16:30",
+    "stage": "COMPLETED",
+    "running_min": 114.7,
+    "usd": 4.78
+   },
+   {
+    "id": "6b0b2df46c5d61fff18db02d",
+    "name": "python-3-11-slim-c42a9348",
+    "flavor": "cpu-basic",
+    "created": "2026-11-28T19:39",
+    "stage": "COMPLETED",
+    "running_min": 0.0,
+    "usd": 0.0
+   },
+   {
+    "id": "6b0b2e1a54072e8b716eac31",
+    "name": "sn4-eval-ens",
+    "flavor": "a100-large",
+    "created": "2026-11-28T19:40",
+    "stage": "COMPLETED",
+    "running_min": 69.8,
+    "usd": 2.91
+   },
+   {
+    "id": "6b0b2e1854072e8b716eac2c",
+    "name": "sn4-eval-s20",
+    "flavor": "a100-large",
+    "created": "2026-11-28T19:40",
+    "stage": "COMPLETED",
+    "running_min": 36.9,
+    "usd": 1.54
+   },
+   {
+    "id": "6b0b2f3a6c5d61fff18db3ba",
+    "name": "sn4all",
+    "flavor": "cpu-performance",
+    "created": "2026-11-28T19:44",
+    "stage": "COMPLETED",
+    "running_min": 19.5,
+    "usd": 0.62
+   },
+   {
+    "id": "6b0b33ef6c5d61fff18dc33a",
+    "name": "sn4-noflip-all",
+    "flavor": "a100-large",
+    "created": "2026-11-28T20:05",
+    "stage": "ERROR",
+    "running_min": 0.7,
+    "usd": 0.03
+   },
+   {
+    "id": "6b0b36726c5d61fff18dca20",
+    "name": "sn4-noflip-all",
+    "flavor": "a100-large",
+    "created": "2026-11-28T20:15",
+    "stage": "ERROR",
+    "running_min": 131.0,
+    "usd": 5.46
+   },
+   {
+    "id": "6b0b55a554072e8b716f35b5",
+    "name": "sn4-noflip-all-eval",
+    "flavor": "a100-large",
+    "created": "2026-11-28T22:28",
+    "stage": "COMPLETED",
+    "running_min": 25.6,
+    "usd": 1.07
    }
   ],
   "note": "running time x list price; storage of the private dataset/bucket not included"
  },
- "grand_total_usd": 114.52
+ "grand_total_usd": 203.6
 }

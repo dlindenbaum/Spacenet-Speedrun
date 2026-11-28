@@ -203,11 +203,12 @@ code { font-family: var(--f-mono); font-size: .9em; color: var(--ink); }
 
     <section class="chapter" data-ch="sn4">
       <div class="kicker"><b>08</b> Off-nadir</div>
-      <h2>SpaceNet 4 is still a winners' game</h2>
-      <p>SpaceNet 4 photographed Atlanta from 27 look angles, from 7° to 54°. The same recipe, trained only on SN4 at its native 0.5 m, scores 0.642 on the challenge metric: per-building F1 averaged over three look-angle bands. Borrowing the winner's main idea, telling the network the look angle and the collect, plus thresholds tuned per band on held-out training locations, raises it to <strong>0.680</strong>. That's 0.015 behind 5th place and 0.05 behind cannab's winning 0.730.</p>
+      <h2>SpaceNet 4: one model reaches 5th place</h2>
+      <p>SpaceNet 4 photographed Atlanta from 27 look angles, from 7° to 54°. The same recipe, trained only on SN4 at its native 0.5 m, scores 0.642 on the challenge metric: per-building F1 averaged over three look-angle bands. Borrowing the winner's main idea, telling the network the look angle and the collect, plus thresholds tuned per band on held-out training locations, raises it to 0.680.</p>
+      <p>Then we stopped flipping and rotating the training images. Within one collect every building leans the same way, and flips hide that lean from the network. Trained that way on all ~950 locations, a single model scores <strong>0.701</strong>, ahead of 5th place (0.695) and 0.029 behind cannab's winning 0.730.</p>
       <div class="chart" id="chartE"></div>
       <details class="table"><summary>Show as table</summary><div class="tablewrap" id="tableE"></div></details>
-      <p>The look-angle input alone adds 0.031, most of it past 40°, where buildings lean and shift. Near nadir the model is now within 0.013 of first place. Very off-nadir it is still 0.09 behind, the part the winners addressed with 4 × 8-fold ensembles and a second model that filters false positives. Our test uses 40 held-out Atlanta locations, since SN4's official test labels were never released.</p>
+      <p>Each step paid off most where buildings lean. The look-angle input added 0.031, most of it past 40°. Dropping flips changed nadir by under 0.01, but added 0.06–0.09 at 52–53°. Near nadir the model already matches first place; a 2× upsampled variant scores 0.828 there, the best of any entry. Very off-nadir it is still 0.05 behind cannab, the part he addressed with 4 × 8-fold ensembles and a second model that filters false positives. Our test uses 40 held-out Atlanta locations, since SN4's official test labels were never released.</p>
     </section>
 
     <section class="chapter" data-ch="overture">
@@ -236,10 +237,10 @@ code { font-family: var(--f-mono); font-size: .9em; color: var(--ink); }
       <div class="stats">
         <div class="stat"><div class="n">$0.97</div><div class="l">GPU compute to map the full Vegas strip, 35 min billed</div></div>
         <div class="stat"><div class="n">$2.20</div><div class="l">to train the 0.755 model, 53 min on one A100</div></div>
-        <div class="stat"><div class="n">≈ $73</div><div class="l">all Hugging Face compute: 56 jobs, mostly the XD_XD rerun</div></div>
-        <div class="stat"><div class="n">≈ $42</div><div class="l">Claude, the agent that did the work, up to the write-up (API list price)</div></div>
+        <div class="stat"><div class="n">≈ $113</div><div class="l">all Hugging Face compute: 81 jobs, mostly the XD_XD rerun and SN4</div></div>
+        <div class="stat"><div class="n">≈ $91</div><div class="l">Claude, the agent that did the work (API list price)</div></div>
       </div>
-      <p>The work ran over about two days, almost all of it waiting on GPU jobs. The full session transcript, scrubbed of personal details, is in the repository's <code>trace/</code> folder. The per-job cost accounting is in <code>results/costs.json</code>.</p>
+      <p>The work ran over about three days, almost all of it waiting on GPU jobs. The full session transcript, scrubbed of personal details, is in the repository's <code>trace/</code> folder. The per-job cost accounting is in <code>results/costs.json</code>.</p>
       <p>Code and write-up: <a href="https://github.com/dlindenbaum/Spacenet-Speedrun" target="_blank" rel="noopener">github.com/dlindenbaum/Spacenet-Speedrun</a>. Footprints as GeoParquet: <a href="https://huggingface.co/datasets/Rootkit29/vegas-wv3-building-footprints" target="_blank" rel="noopener">huggingface.co/datasets/Rootkit29/vegas-wv3-building-footprints</a>. This story is public at <a href="https://huggingface.co/spaces/Rootkit29/spacenet-speedrun" target="_blank" rel="noopener">huggingface.co/spaces/Rootkit29/spacenet-speedrun</a>.</p>
     </section>
 
@@ -537,7 +538,7 @@ code { font-family: var(--f-mono); font-size: .9em; color: var(--ink); }
 // ---------------------------------------------------------------- charts (inline SVG, one x scale per chart)
 (function () {
   const css = getComputedStyle(document.documentElement);
-  const C = { s1: css.getPropertyValue("--s1").trim(), s2: css.getPropertyValue("--s2").trim(), s3: css.getPropertyValue("--s3").trim(), rule: css.getPropertyValue("--rule").trim() };
+  const C = { s1: css.getPropertyValue("--s1").trim(), s2: css.getPropertyValue("--s2").trim(), s3: css.getPropertyValue("--s3").trim(), rule: css.getPropertyValue("--rule").trim(), s4: css.getPropertyValue("--ink-3").trim() };
   const tip = document.getElementById("charttip");
   function bindTips(svg) {
     svg.addEventListener("mousemove", (e) => {
@@ -666,12 +667,12 @@ code { font-family: var(--f-mono); font-size: .9em; color: var(--ink); }
     table(document.getElementById("tableD"), ["Labelled chips", "Buildings", "F1"], [["100", "~2,100", "0.610"], ["300", "~6,000", "0.688"], ["1,000", "21,178", "0.718"], ["3,000", "61,039", "0.740"], ["9,041 (all)", "189,436", "0.755"]]);
   })();
 
-  // E: SN4 by look-angle band, dot plot (cannab, ours, baseline)
+  // E: SN4 by look-angle band, dot plot (cannab, ours, 5th place, baseline)
   (function () {
     const host = document.getElementById("chartE");
     const bands = ["Nadir ≤ 25°", "Off-nadir 26–40°", "Very off-nadir > 40°", "Overall (mean)"];
-    const S = [["cannab, 2019 winner", C.s2, [0.821, 0.766, 0.602, 0.730]], ["ConvNeXt-B + look-angle input (ours)", C.s1, [0.808, 0.720, 0.513, 0.680]],
-               ["Challenge baseline", C.s3, [0.62, 0.43, 0.22, 0.43]]];
+    const S = [["cannab, 2019 winner", C.s2, [0.821, 0.766, 0.602, 0.730]], ["ConvNeXt-B + look-angle input, no flips (ours)", C.s1, [0.814, 0.738, 0.552, 0.701]],
+               ["XD_XD, 5th place", C.s4, [0.803, 0.739, 0.544, 0.695]], ["Challenge baseline", C.s3, [0.62, 0.43, 0.22, 0.43]]];
     legend(host, S.map(([n, c]) => [c, n]));
     const w = 420, lw = 130, rh = 36, h = bands.length * rh + 24, max = 1.0, x0 = lw, x1 = w - 40;
     const X = (v) => x0 + (v / max) * (x1 - x0);
@@ -682,11 +683,12 @@ code { font-family: var(--f-mono); font-size: .9em; color: var(--ink); }
       el("text", { x: lw - 8, y: y + 4, "text-anchor": "end" }, svg).textContent = b;
       const vals = S.map((s) => s[2][i]);
       el("line", { x1: X(Math.min(...vals)), x2: X(Math.max(...vals)), y1: y, y2: y, stroke: C.rule, "stroke-width": 2 }, svg);
-      S.forEach(([n, c, v]) => el("circle", { cx: X(v[i]), cy: y, r: 4.5, fill: c, stroke: "var(--ground)", "stroke-width": 2, "data-tip": `${b} · ${n}<br>F1 <span>${fmt(v[i])}</span>` }, svg));
+      // ours drawn last, on top
+      [...S.slice(2), S[0], S[1]].forEach(([n, c, v]) => el("circle", { cx: X(v[i]), cy: y, r: 4.5, fill: c, stroke: "var(--ground)", "stroke-width": 2, "data-tip": `${b} · ${n}<br>F1 <span>${fmt(v[i])}</span>` }, svg));
       el("text", { x: X(S[1][2][i]), y: y + 18, "text-anchor": "middle", class: "v" }, svg).textContent = `${fmt(S[1][2][i])} vs ${fmt(S[0][2][i])}`;
     });
     bindTips(svg);
-    const note = document.createElement("div"); note.className = "note"; note.textContent = "Labels: ours vs the winner. Winner and baseline are the official 2019 leaderboard; ours is scored on 40 held-out locations × 27 angles.";
+    const note = document.createElement("div"); note.className = "note"; note.textContent = "Labels: ours vs the winner. Winner, 5th place and baseline are the official 2019 leaderboard; ours is scored on 40 held-out locations × 27 angles.";
     host.appendChild(note);
     table(document.getElementById("tableE"), ["Band", ...S.map((s) => s[0])], bands.map((b, i) => [b, ...S.map((s) => fmt(s[2][i]))]));
   })();

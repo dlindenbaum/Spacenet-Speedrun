@@ -53,9 +53,9 @@ model itself costs $2.26 of GPU time.
 6. **~400 labelled chips are enough to beat the 2017 winner.** That is about 8 k buildings, or 4 % of the training
    set. Returns diminish after ~1,000 chips; dense cities such as Shanghai keep improving with more labels
    ([section 6b](#6b-how-many-labelled-chips-does-it-take)).
-7. **SN4 (off-nadir) is still a winners' game.** The same single-model recipe scores 0.642 against cannab's 0.730. It
-   is close at nadir (0.79 vs 0.82) and far behind beyond 40° (0.44 vs 0.60), where the winners' look-angle inputs,
-   ensembles and false-positive filtering pay off ([section 8b](#8b-spacenet-4-head-to-head-the-off-nadir-challenge)).
+7. **SN4 (off-nadir) is still a winners' game.** The plain recipe scores 0.642 against cannab's 0.730. Adding the
+   winner's look-angle input and per-band thresholds raises it to 0.680, which is 0.015 behind 5th place. The rest of
+   the gap is very off-nadir, where the winners' ensembles and false-positive filtering pay off ([section 8b](#8b-spacenet-4-head-to-head-the-off-nadir-challenge)).
 8. **Open building data is a usable reference only where its conventions match.** Overture (Microsoft ML +
    OpenStreetMap) matches SpaceNet's Vegas labels at F1 0.80. Against it, our model holds its accuracy on 15 km² of
    unseen strip, with pixel agreement unchanged. In Paris, Shanghai and Khartoum, Overture outlines terraces,
@@ -445,7 +445,8 @@ How does the same recipe do against the SN4 (off-nadir, Atlanta, 27 look angles 
 | MaksimovKA (3rd) | 0.706 | 0.804 | 0.749 | 0.563 |
 | number13 (4th) | 0.703 | 0.804 | 0.742 | 0.561 |
 | XD_XD (5th) | 0.695 | 0.803 | 0.739 | 0.544 |
-| **ConvNeXt-B U-Net, SN4 only (ours)** | **0.642** | 0.793 | 0.691 | 0.442 |
+| **ConvNeXt-B U-Net + look-angle input, per-band thresholds (ours)** | **0.680** | 0.808 | 0.720 | 0.513 |
+| ConvNeXt-B U-Net, SN4 only, plain recipe (ours) | 0.642 | 0.793 | 0.691 | 0.442 |
 | Generalist, all four SpaceNets (ours, 0.3 m) | 0.503 | 0.735 | 0.504 | 0.271 |
 | Challenge baseline (TernausNet) | 0.43 | 0.62 | 0.43 | 0.22 |
 
@@ -469,6 +470,30 @@ How does the same recipe do against the SN4 (off-nadir, Atlanta, 27 look angles 
   * The dedicated SN4 model is +0.14 over the 4-SpaceNet generalist (0.503). The generalist saw 9 of the 27 angles,
     fewer locations, and SN4 resampled to 0.3 m.
   * It is +0.21 over the challenge baseline.
+* **Borrowing the winner's ideas closes 40 % of the gap** (`jobs/train_sn4.py`,
+  `results/transfer/sn4cond_s15_convnextb.json`):
+
+  | Change (cumulative) | Overall | Nadir | Off | Very off |
+  |---|---|---|---|---|
+  | Plain recipe | 0.642 | 0.793 | 0.691 | 0.442 |
+  | + look-angle and collect input, as cannab | 0.673 | 0.806 | 0.715 | 0.498 |
+  | + watershed thresholds tuned per band | **0.680** | 0.808 | 0.720 | 0.513 |
+
+  * **Look-angle input.** Constant input planes carry the angle and a one-hot of the 27 collects; the new first-conv
+    filters start at zero. This is the biggest single gain, +0.031. Most of it is very off-nadir (+0.056), where the
+    network can now learn each viewing geometry's lean and displacement.
+  * **Per-band thresholds.** These are tuned on 5 % of the training locations (29 whole locations, 783 tiles), held out from
+    training; the test set is never used. They add +0.008, mostly very off-nadir: stricter seeds raise precision from
+    0.59 to 0.62.
+  * **Standing:** the result is now 0.015 behind 5th place (XD_XD, 0.695) and 0.05 behind cannab, still with a single
+    model on 540 of ~1,000 training locations.
+  * **Not finished:**
+    * A second run with 2× internal upsampling (0.25 m) finished training; its model is saved in the bucket. Prepaid
+      Hugging Face credit ran out before its scoring step, so it was cancelled.
+    * Its score and the 1.5× + 2× ensemble are still to come (an eval-only `train_sn4.py --eval_models` job, about
+      $1–2).
+  * **Cost of these runs:** angle-aware 1.5× run 115 min on an A100, $4.78; the cancelled 2× run about $4.60; smoke
+    test $0.05.
 * **Cost:** about $4.30 in total.
   * Data prep: 9 min on CPU ($0.27).
   * Training: 86 min on one A100 ($3.59). Loading 14.6 k tiles from the bucket took 36 min of that, and training 48 min.
@@ -681,6 +706,7 @@ jobs/sam3_eval.py          HF Jobs (GPU): SAM 3 text-prompted segmentation
 jobs/train_seg.py          HF Jobs (GPU): supervised U-Net training, tuned watershed, val scoring
                              --extra sn4,sn6,sn8 (generalist), --bands 4,2,1,6 (multispectral), --pp (fixed thresholds)
 jobs/transfer_eval.py      HF Jobs (GPU): cross-dataset scoring per angle band / region
+jobs/train_sn4.py          HF Jobs (GPU): SN4 model with look-angle input, scale, per-band tuning, ensembles (8b)
 jobs/prep_sn4_full.py      HF Jobs (CPU): all 27 SN4 collects at native 0.5 m, location-held-out (for 8b)
 jobs/prep_ms.py            HF Jobs (CPU): 8-band PS-MS → uint8 shards aligned with the RGB shards
 jobs/xdxd/                 XD_XD 2017 reproduction: Keras-1 → PyTorch shim, data staging, 2017 OSM rebuild, run script

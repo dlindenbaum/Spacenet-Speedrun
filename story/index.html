@@ -173,7 +173,7 @@ code { font-family: var(--f-mono); font-size: .9em; color: var(--ink); }
       <ul class="facts">
         <li><span class="v">±0.004</span><span><strong>8-band multispectral</strong> vs RGB. Extra bands started at zero weight; every 95 % interval contains 0, Khartoum included.</span></li>
         <li><span class="v">+0.005</span><span><strong>Post-processing</strong>, searched with cross-validation over 36 settings, dilation and minimum area.</span></li>
-        <li><span class="v">−0.039</span><span><strong>DINOv3 satellite-pretrained ViT-L</strong> in place of ConvNeXt-B, with 3× the parameters.</span></li>
+        <li><span class="v">−0.039</span><span><strong>DINOv3 satellite-pretrained ViT-L</strong> in place of ConvNeXt-B, with 3× the parameters. The independent GEO-Bench-2 leaderboard agrees: ImageNet ConvNeXts match or beat every remote-sensing foundation model on SpaceNet 2.</span></li>
       </ul>
       <p>The gain comes from a pretrained convolutional encoder plus an output that separates touching buildings. Colour bands, OpenStreetMap layers and ensembles add nothing measurable.</p>
     </section>
@@ -204,10 +204,10 @@ code { font-family: var(--f-mono); font-size: .9em; color: var(--ink); }
     <section class="chapter" data-ch="sn4">
       <div class="kicker"><b>08</b> Off-nadir</div>
       <h2>SpaceNet 4 is still a winners' game</h2>
-      <p>SpaceNet 4 photographed Atlanta from 27 look angles, from 7° to 54°. The same recipe, trained only on SN4 at its native 0.5 m, scores <strong>0.642</strong> on the challenge metric: per-building F1 averaged over three look-angle bands. That's well above the 0.43 baseline but 0.09 behind cannab's winning 0.730.</p>
+      <p>SpaceNet 4 photographed Atlanta from 27 look angles, from 7° to 54°. The same recipe, trained only on SN4 at its native 0.5 m, scores 0.642 on the challenge metric: per-building F1 averaged over three look-angle bands. Borrowing the winner's main idea, telling the network the look angle and the collect, plus thresholds tuned per band on held-out training locations, raises it to <strong>0.680</strong>. That's 0.015 behind 5th place and 0.05 behind cannab's winning 0.730.</p>
       <div class="chart" id="chartE"></div>
       <details class="table"><summary>Show as table</summary><div class="tablewrap" id="tableE"></div></details>
-      <p>Near nadir the model is within 0.03 of first place. Past 40° it falls 0.16 behind. The winners fed the look angle into their networks, ensembled 4 models × 8 folds and filtered false positives with a second model, which is exactly where leaning, displaced buildings go wrong. Our test uses 40 held-out Atlanta locations, since SN4's official test labels were never released.</p>
+      <p>The look-angle input alone adds 0.031, most of it past 40°, where buildings lean and shift. Near nadir the model is now within 0.013 of first place. Very off-nadir it is still 0.09 behind, the part the winners addressed with 4 × 8-fold ensembles and a second model that filters false positives. Our test uses 40 held-out Atlanta locations, since SN4's official test labels were never released.</p>
     </section>
 
     <section class="chapter" data-ch="overture">
@@ -670,7 +670,7 @@ code { font-family: var(--f-mono); font-size: .9em; color: var(--ink); }
   (function () {
     const host = document.getElementById("chartE");
     const bands = ["Nadir ≤ 25°", "Off-nadir 26–40°", "Very off-nadir > 40°", "Overall (mean)"];
-    const S = [["cannab, 2019 winner", C.s2, [0.821, 0.766, 0.602, 0.730]], ["ConvNeXt-B U-Net (ours)", C.s1, [0.793, 0.691, 0.442, 0.642]],
+    const S = [["cannab, 2019 winner", C.s2, [0.821, 0.766, 0.602, 0.730]], ["ConvNeXt-B + look-angle input (ours)", C.s1, [0.808, 0.720, 0.513, 0.680]],
                ["Challenge baseline", C.s3, [0.62, 0.43, 0.22, 0.43]]];
     legend(host, S.map(([n, c]) => [c, n]));
     const w = 420, lw = 130, rh = 36, h = bands.length * rh + 24, max = 1.0, x0 = lw, x1 = w - 40;

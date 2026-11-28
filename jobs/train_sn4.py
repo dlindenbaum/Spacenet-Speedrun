@@ -236,7 +236,7 @@ def main():
                 el = time.time() - t0
                 log(f"step {step + 1}/{a.steps} loss {run_loss / 500:.4f} {(step + 1) / el:.2f} it/s")
                 run_loss = 0.0
-        del dl, imgs, masks
+        del dl, ds, imgs, masks  # ds holds the training images too (OOM with all ~950 locations otherwise)
         torch.save(model.state_dict(), out_dir / "model.pt")
         log("saved", f"{time.time() - t_start:.0f}s")
         model.eval()

@@ -26,6 +26,9 @@ try:
         def __instancecheck__(cls, other):
             return isinstance(other, torch.Tensor)
 
+        def __getattr__(cls, name):  # torch itself uses Variable._execution_engine etc.
+            return getattr(_Variable, name)
+
         def __call__(cls, data, *a, **k):
             if "volatile" in k:
                 torch.set_grad_enabled(not k.pop("volatile"))

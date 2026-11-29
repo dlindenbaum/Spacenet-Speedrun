@@ -247,25 +247,20 @@ def main():
     if a.chunk_zoom:
         return chunked(a, keys, lohi, work)
     done = []
-    with ThreadPoolExecutor(a.dl) as dl, ProcessPoolExecutor(a.cpu) as cpu:
-        pend = {}
-        for k in keys:
-            dst = work / "u8" / Path(k).name
-            if dst.exists():
-                done.append(dst)
-                continue
-            pend[dl.submit(fetch, k, work / "src" / Path(k).name)] = dst
-        conv = {}
-        for f in as_completed(pend):
-            src = f.result()
-            conv[cpu.submit(to_rgba8, str(src), str(pend[f]), lohi, a.decimate)] = (src, pend[f])
-        for i, f in enumerate(as_completed(conv)):
-            src, dst = conv[f]
-            if f.result():
-                done.append(dst)
-            src.unlink()
-            if i % 10 == 0:
-                log(f"converted {i + 1}/{len(conv)}")
+    todo = [k for k in keys if not (work / "u8" / Path(k).name).exists()]
+    done += [work / "u8" / Path(k).name for k in keys if k not in todo]
+    # batches of a few files: downloads never run far ahead of conversion, so source files do not pile up on disk
+    batch = max(a.dl, a.cpu) * 2
+    with ThreadPoolExecutor(a.dl) as dl, ProcessPoolExecutor(a.cpu, mp_context=multiprocessing.get_context("spawn")) as cpu:
+        for b0 in range(0, len(todo), batch):
+            ks = todo[b0:b0 + batch]
+            srcs = list(dl.map(lambda k: fetch(k, work / "src" / Path(k).name), ks))
+            futs = [cpu.submit(to_rgba8, str(src), str(work / "u8" / Path(k).name), lohi, a.decimate) for k, src in zip(ks, srcs)]
+            for k, src, f in zip(ks, srcs, futs):
+                if f.result():
+                    done.append(work / "u8" / Path(k).name)
+                src.unlink()
+            log(f"converted {min(b0 + batch, len(todo))}/{len(todo)}")
     vrt = work / f"{a.aoi}.vrt"
     write_vrt(sorted(done), vrt)
     t0 = time.time()

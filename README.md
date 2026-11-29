@@ -825,12 +825,13 @@ One public map combines:
 * Overture Maps buildings, roads and places (POIs).
 
 There is no tile server, API or database. The page is a static Space. All data is in the public dataset
-[`Rootkit29/spacenet-speedrun-map-data`](https://huggingface.co/datasets/Rootkit29/spacenet-speedrun-map-data), and the
-browser reads it with HTTP range requests.
+[`Rootkit29/spacenet-speedrun-map-data`](https://huggingface.co/datasets/Rootkit29/spacenet-speedrun-map-data):
+**4.74 GB in 816 files, including 4.04 M vector features and 34 gigapixels of imagery**. The browser reads it with HTTP
+range requests.
 
 | Layer | Format | Size | Content |
 |---|---|---|---|
-| WorldView-3 imagery | COG, WebP, Web Mercator | HOSTED_IMAGERY | Vegas whole strip at 0.3 m (one 0.51 GB COG). Paris, Shanghai and Khartoum at 0.3 m wherever SpaceNet tiles are (z12 chunks), plus a 2.4 m COG of each whole strip |
+| WorldView-3 imagery | 31 COGs, WebP, Web Mercator | 4.07 GB (34 gigapixels) | Vegas whole strip at 0.3 m (one 0.51 GB COG). Paris, Shanghai and Khartoum at 0.3 m wherever SpaceNet tiles are (z12 chunks), plus a 2.4 m COG of each whole strip |
 | Model buildings | GeoParquet 1.1 | 31 MB | 167k: the whole Vegas strip (section 10) and our val chips in the other three cities |
 | Model roads | GeoParquet 1.1 | 2.6 MB | 31.5k segments: the shared buildings + roads model on the SN3 / SN5 test tiles, with per-tile APLS |
 | SpaceNet labels | GeoParquet 1.1 | 37 MB | 221k SN2 buildings, 92k SN3 / SN5 road segments, 20k chips / tiles with this project's splits |
@@ -855,12 +856,16 @@ browser reads it with HTTP range requests.
 * **Signed-URL reuse:** a Hugging Face `resolve` URL redirects to a signed CDN URL valid for about an hour. The page
   resolves each file once and sends later ranges straight to the CDN, so the Hub is not hit once per tile.
 
-**Measured** (headless Chromium):
+**Measured** (headless Chromium; shares are of the 4.74 GB hosted):
 
 | View | Streamed | Share of hosted data | Requests |
 |---|---|---|---|
-| World view | 342 KB | 0.03 % | 9 |
-| A Vegas street view with imagery, model buildings, model roads, road labels and POIs | 3.1 MB | 0.26 % | 33 |
+| World view | 342 KB | 0.007 % | 9 |
+| Vegas street view: imagery, model buildings, model roads, road labels, POIs | 3.1 MB | 0.07 % | 33 |
+| Paris, whole western suburbs (z11): imagery + x-ray | 2.4 MB | 0.05 % | 85 |
+| Paris start view: imagery, labels, model buildings and roads, POIs | 4.8 MB | 0.10 % | 81 |
+| Khartoum start view with building labels | 3.2 MB | 0.07 % | 47 |
+| Moscow: model roads vs SN5 road labels | 1.1 MB | 0.02 % | 14 |
 
 The HUD on the page shows these numbers live, with the latest byte ranges. The **X-ray** button outlines the COG tiles
 and Parquet row groups that make up the view.
@@ -878,8 +883,11 @@ python scripts/map/build_manifest.py out
 **Limits:**
 * Model roads exist only on the SN3 / SN5 test tiles. A whole-strip road run, like section 10 for buildings, would
   fill the strips.
-* Outside the SpaceNet areas, imagery for Paris, Shanghai and Khartoum is only the 2.4 m strip overview. Their full
-  strips at 0.3 m would take about 5 more CPU-hours locally, or under an hour as HF CPU jobs.
+* Outside the SpaceNet areas, imagery for Paris, Shanghai and Khartoum is only the 2.4 m strip overview. Only the 24
+  z12 chunks that hold SpaceNet tiles are at 0.3 m. The other 54 chunks would take about 4 more CPU-hours locally, or
+  under an hour as HF CPU jobs.
+* Building all of this took about 3 h on the session's 4-CPU container, with no paid compute. Most of that was the
+  COG encoding (about 4 min per 0.3 m chunk).
 * Moscow and Mumbai (SN5) have labels and model roads but no imagery layer.
 
 ## What it took to win in 2017 vs. now

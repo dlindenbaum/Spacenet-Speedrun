@@ -28711,3 +28711,4383 @@ cd /home/user/Spacenet-Speedrun; grep -n "re\.\|sub\|EMAIL\|NAME\|environ" scrip
 ```
 cd /home/user/Spacenet-Speedrun; sed -i 's/(re.compile(r"[redacted-name]"), "\[redacted-name\]"),/(re.compile(r"David[ ._]?Lindenbaum", re.I), "[redacted-name]"),  # name, and the e-mail local part in grep checks/' scripts/export_trace.py; sed -n 27p scripts/export_trace.py; python3 scripts/export_trace.py /root/.claude/projects/-home-user-Spacenet-Speedrun/61e31294-75af-5952-a791-65cc8fe6ce10.jsonl trace/ 2>&1 | tail -1; grep -c -i "[redacted-name]" trace/TRACE.md; for f in trace/session.jsonl.gz trace/subagents/*.gz; do echo "$f $(zcat $f | grep -c -i '[redacted-name]\|@gmail\.com')"; done
 ```
+
+<details><summary>tool result</summary>
+
+```
+    (re.compile(r"David[ ._]?Lindenbaum", re.I), "[redacted-name]"),  # name, and the e-mail local part in grep checks
+entries 4711 leftover e-mail matches 0
+0
+trace/session.jsonl.gz 0
+trace/subagents/agent-a6f487de7fed31dbf.jsonl.gz 0
+trace/subagents/agent-ae9c49f5319284c0f.jsonl.gz 0
+trace/subagents/agent-aeca8751a9f28d996.jsonl.gz 0
+trace/subagents/agent-af744c5a9a1c4029a.jsonl.gz 0
+```
+
+</details>
+
+**Tool: Bash** — Check committed trace for the leak
+
+```
+cd /home/user/Spacenet-Speedrun; git show HEAD:trace/TRACE.md | grep -ci "[redacted-name]"; git show HEAD:trace/session.jsonl.gz | zcat | grep -ci "[redacted-name]"; git status --short | head
+```
+
+<details><summary>tool result</summary>
+
+```
+2
+3
+ M README.md
+ M results/costs.json
+ M scripts/export_trace.py
+ M scripts/session_costs.py
+ M story/index.html
+ M trace/TRACE.md
+ M trace/session.jsonl.gz
+ M trace/subagents/agent-ae9c49f5319284c0f.jsonl.gz
+ M trace/subagents/agent-af744c5a9a1c4029a.jsonl.gz
+?? results/transfer/sn4cond_noflip_all_s15.json
+```
+
+</details>
+
+**Tool: Bash** — Commit and push all updates
+
+```
+cd /home/user/Spacenet-Speedrun; git add -A README.md results/ scripts/ story/ trace/ && git commit -qm "SN4: no-flip, all-locations model scores 0.701 (ahead of 5th place); README 8b, story map, costs and trace updated
+
+- results/transfer/sn4cond_noflip_all_s15.json: 0.701 (0.814 / 0.738 / 0.552), gain grows with look angle
+- README 8b: 2x (0.695), ensemble (0.695) and no-flip results; remaining-gap analysis
+- story map chapter 08 and chart E with the 0.701 model and 5th place
+- session_costs: SN4, learning-curve and strip groups; exclude another session's jobs on the shared account
+- export_trace: also redact the e-mail local part where it appears in grep commands
+
+Co-Authored-By: Claude Opus 5.5 <[redacted-email]>
+Claude-Session: https://claude.ai/code/session_01Bpfo8JjgRjmpSjxJZ5fvjr" && for i in 1 2 3 4; do git push -q -u origin claude/loving-feynman-notiff 2>&1 && break; sleep $((i*2)); done; git log --oneline -1
+```
+
+<details><summary>tool result</summary>
+
+```
+367a19f SN4: no-flip, all-locations model scores 0.701 (ahead of 5th place); README 8b, story map, costs and trace updated
+```
+
+</details>
+
+**Tool: Bash** — Stop local server and confirm clean tree
+
+```
+pkill -f "http.server 8765"; cd /home/user/Spacenet-Speedrun; git status --short | wc -l
+```
+
+<details><summary>tool result</summary>
+
+```
+0
+```
+
+</details>
+
+### [2026-11-28 23:00:34] Claude
+
+Turning off flips and rotations worked: the single model now scores **0.701** on SN4. That beats XD_XD's 5th-place 0.695 and is 0.002 behind 4th. It is 0.029 behind cannab's winning 0.730.
+
+| SN4 model (ours) | Overall | Nadir | Off-nadir | Very off-nadir |
+|---|---|---|---|---|
+| Plain recipe | 0.642 | 0.793 | 0.691 | 0.442 |
+| + look-angle input, thresholds tuned per band | 0.680 | 0.808 | 0.720 | 0.513 |
+| 2× internal upsampling | 0.695 | **0.828** | **0.742** | 0.516 |
+| Ensemble of the 1.5× and 2× models | 0.695 | 0.821 | 0.738 | 0.527 |
+| **No flips or rotations, all ~950 locations** | **0.701** | 0.814 | 0.738 | **0.552** |
+| XD_XD (5th place) | 0.695 | 0.803 | 0.739 | 0.544 |
+| cannab (1st place) | 0.730 | 0.821 | 0.766 | 0.602 |
+
+- **The gain grows with look angle, as you predicted.** Below 16° it is zero to +0.01; at 52–53° it is +0.06 to +0.09, and 53° goes from 0.30 to 0.39. More training data alone would have helped every angle roughly evenly. I changed two things at once, though (no flips and all locations), so splitting the gain between them is an inference, not a measurement.
+- **The 2× model has the best nadir score of any entry** (0.828), but upsampling barely helps at steep angles. The ensemble is not worth doubling the inference cost.
+- **The remaining gap is very off-nadir recall.** The model finds about half the buildings beyond 40°.
+- **Cost:** the first training job ran out of memory after training finished, before it could score the test set. The saved model was scored in a separate job, and the leak is fixed in `jobs/train_sn4.py`. The two jobs together cost $6.60.
+
+**Updated and pushed:**
+- README section 8b and key finding 7 have all the SN4 results.
+- The story map's Off-nadir chapter now reads "one model reaches 5th place", and its chart includes XD_XD's 5th-place scores. It is republished on the public HF Space and the [artifact](https://claude.ai/artifact/1xCgi5w58nqEYh4p3CkDgF).
+- The cost section is refreshed: about **$204 in total**, $113 Hugging Face plus $91 Claude. I left out jobs another session ran on the same HF account (`mt_*`, `multi-smoke*`, `prep-sn5`, `prep_sn3`); those are not part of this project.
+
+**Privacy issue in the trace:** an earlier pushed version of `trace/` contained the part of your email address before the @. It appeared in two of my own scrub-check commands. The current commit removes it and the exporter now catches it, but older commits on the branch still have it. Removing it from history means rewriting the branch and force-pushing; I won't do that unless you say so.
+
+**Possible next run:** combine all three wins (no flips, all locations and 2× upsampling), at about 3 h on an A100 and roughly $8. The 2× gain was at nadir and off-nadir, and the no-flip gain was very off-nadir, so they may add up. I haven't launched it.
+
+## [2026-11-28 23:03:48] User
+
+Ultrathink. I want you to try to win spacenet 4
+
+**Tool: Bash** — Recon: load timings, hardware prices, local resources
+
+```
+cd /home/user/Spacenet-Speedrun; hf jobs logs 6b0b36726c5d61fff18dca20 2>&1 | grep -v Hint | head -12; echo ---; python3 -c "
+from huggingface_hub import HfApi
+for h in HfApi().list_jobs_hardware():
+  if any(k in h.name for k in ('a100','h100','h200','l40','a10g-large','cpu-perf','cpu-xl','cpu-upgrade')): print(h.name, round(h.unit_cost_usd*60,2), getattr(h,'cpu',None), getattr(h,'ram',None), getattr(h,'accelerator',None))
+"; nproc; free -g | head -2; df -h /home/user | tail -1
+```
+
+<details><summary>tool result</summary>
+
+```
+Downloading hf-xet (4.1MiB)
+Downloading nvidia-nvjitlink (44.5MiB)
+Downloading nvidia-cudnn-cu13 (495.1MiB)
+Downloading nvidia-cuda-cccl (3.9MiB)
+Downloading nvidia-cuda-runtime (2.2MiB)
+Downloading scipy (33.7MiB)
+Downloading numpy (15.0MiB)
+Downloading networkx (2.0MiB)
+Downloading nvidia-cusparselt-cu13 (162.3MiB)
+Downloading opencv-python-headless (60.8MiB)
+Downloading nvidia-cufile (1.3MiB)
+Downloading cuda-bindings (8.0MiB)
+---
+cpu-upgrade 0.03 8 vCPU 32 GB None
+cpu-performance 1.9 32 vCPU 256 GB None
+cpu-xl 1.0 16 vCPU 124 GB None
+a10g-large 1.5 12 vCPU 46 GB JobAccelerator(type='gpu', model='A10G', quantity='1', vram='24 GB', manufacturer='Nvidia')
+a10g-largex2 3.0 24 vCPU 92 GB JobAccelerator(type='gpu', model='A10G', quantity='2', vram='48 GB', manufacturer='Nvidia')
+a10g-largex4 5.0 48 vCPU 184 GB JobAccelerator(type='gpu', model='A10G', quantity='4', vram='96 GB', manufacturer='Nvidia')
+a100-large 2.5 12 vCPU 142 GB JobAccelerator(type='gpu', model='A100', quantity='1', vram='80 GB', manufacturer='Nvidia')
+a100x4 10.0 48 vCPU 568 GB JobAccelerator(type='gpu', model='A100', quantity='4', vram='320 GB', manufacturer='Nvidia')
+a100x8 20.0 96 vCPU 1136 GB JobAccelerator(type='gpu', model='A100', quantity='8', vram='640 GB', manufacturer='Nvidia')
+h200 5.0 23 vCPU 256 GB JobAccelerator(type='gpu', model='H200', quantity='1', vram='141 GB', manufacturer='Nvidia')
+h200x2 10.0 46 vCPU 512 GB JobAccelerator(type='gpu', model='H200', quantity='2', vram='282 GB', manufacture
+… [816 more chars]
+```
+
+</details>
+
+**Tool: Bash** — Loading timings and image sizes
+
+```
+cd /home/user/Spacenet-Speedrun; hf jobs logs 6b0b36726c5d61fff18dca20 2>&1 | grep -E "collects|loaded|masks|step 500/|saved" ; hf buckets ls Rootkit29/sn2-runs/xds/sn4n/images 2>&1 | head -5; hf buckets ls Rootkit29/sn2-runs/xds/sn4n 2>&1 | grep -v images/ | head
+```
+
+<details><summary>tool result</summary>
+
+```
+ Downloaded nvidia-cufile
+ Downloaded nvidia-cuda-runtime
+ Downloaded shapely
+ Downloaded timm
+ Downloaded networkx
+ Downloaded hf-xet
+ Downloaded pillow
+ Downloaded torchvision
+ Downloaded cuda-bindings
+ Downloaded sympy
+ Downloaded nvidia-cuda-cupti
+ Downloaded scikit-image
+ Downloaded numpy
+ Downloaded nvidia-cuda-cccl
+ Downloaded scipy
+ Downloaded nvidia-nvjitlink
+ Downloaded nvidia-cuda-nvrtc
+ Downloaded opencv-python-headless
+ Downloaded nvidia-nvshmem-cu13
+ Downloaded nvidia-cusparse
+ Downloaded nvidia-cusparselt-cu13
+ Downloaded nvidia-nccl-cu13
+ Downloaded nvidia-cufft
+ Downloaded nvidia-cusolver
+ Downloaded triton
+ Downloaded nvidia-cublas
+ Downloaded nvidia-cudnn-cu13
+ Downloaded torch
+20:17:02 collects 27, train 24299, tune 1296 (48 locations), test 1080, in_ch 31, scale 1.5
+20:50:04 loaded images 1991s
+21:00:17 masks 2605s
+21:02:54 step 500/20000 loss 1.2140 3.59 it/s
+22:09:31 saved 6759s
+     1184877  2026-11-28 14:27:40  xds/sn4n/images/nadir10-993E00_732701_3720639.png
+     1331952  2026-11-28 14:27:40  xds/sn4n/images/nadir10-993E00_732701_3721539.png
+     1429264  2026-11-28 14:27:40  xds/sn4n/images/nadir10-993E00_732701_3722439.png
+     1318783  2026-11-28 14:27:40  xds/sn4n/images/nadir10-993E00_732701_3725139.png
+     1428250  2026-11-28 14:27:40  xds/sn4n/images/nadir10-993E00_732701_3725589.png
+   602830363  2026-11-28 20:04:33  xds/sn4n/labels.json
+     3359969  2026-11-28 20:04:33  xds/sn4n/meta.json
+      878320  2026-11-28 20:04:33  xds/sn4n/splits
+… [45 more chars]
+```
+
+</details>
+
+**Tool: Read**
+
+```
+{
+ "file_path": "/home/user/Spacenet-Speedrun/jobs/train_sn4.py",
+ "limit": 160
+}
+```
+
+<details><summary>tool result</summary>
+
+```
+1	# /// script
+2	# requires-python = ">=3.10"
+3	# dependencies = [
+4	#   "torch>=2.4", "torchvision", "timm>=1.0.9", "segmentation-models-pytorch>=0.4",
+5	#   "opencv-python-headless", "shapely>=2", "scikit-image", "numpy", "tqdm", "pillow",
+6	# ]
+7	# ///
+8	"""HF Job (GPU): SpaceNet-4 (off-nadir) model with the winner's ideas added to our recipe, trained, tuned and scored
+9	in one run on the native 0.5 m set from jobs/prep_sn4_full.py.
+10	
+11	Changes against the plain recipe (0.642 mean-of-bands):
+12	  --cond      angle-aware input, as cannab: constant planes for |look angle|/54 and a one-hot of the 27 collects
+13	              (catalog ids), appended to RGB; the first conv's new filters start at zero
+14	  --scale     internal upsampling (0.5 m x scale); the SN2 model ran at 0.2 m effective, the plain SN4 run at 0.33 m
+15	  tuning      ~5 % of the TRAINING locations (whole locations, all 27 collects) are held out and used to pick the
+16	              watershed thresholds per look-angle band; the test locations are never used for any choice
+17	Evaluation uses the challenge metric: per-building F1 (IoU >= 0.5) pooled per band, mean of the three bands.
+18	--eval_models a@1.5,b@2.0,... skips training and averages the models' probabilities: each checkpoint predicts at
+19	its own internal scale (after "@", default --scale), and its maps are resized to --scale before averaging. All
+20	models must share --cond; post-processing runs at --scale.
+21	"""
+22	import argparse
+23	import hash
+… [6128 more chars]
+```
+
+</details>
+
+**Tool: Read**
+
+```
+{
+ "file_path": "/home/user/Spacenet-Speedrun/jobs/train_sn4.py",
+ "offset": 296
+}
+```
+
+<details><summary>tool result</summary>
+
+```
+296	    for name, kwb in (("fixed_pp", {b: fixed for b in BANDS}), ("tuned_pp", {b: best[b][0] for b in BANDS})):
+297	        c = defaultdict(lambda: np.zeros(3))
+298	        for b in BANDS:  # each band scored with its own setting
+299	            cb = cs[kws.index(kwb[b])]
+300	            c[b] = cb[b]
+301	            for k, v in cb.items():
+302	                if k.startswith("angle") and _band_of_angle(int(k.split(":")[1])) == b:
+303	                    c[k] = v
+304	        bands = {b: round(f1(c[b]), 4) for b in BANDS}
+305	        res[name] = {"mean_of_bands_f1": round(float(np.mean(list(bands.values()))), 4), **bands,
+306	                     "pp": {b: kwb[b] for b in BANDS},
+307	                     "precision_recall": {b: [round(c[b][0] / max(c[b][0] + c[b][1], 1), 4),
+308	                                              round(c[b][0] / max(c[b][0] + c[b][2], 1), 4)] for b in BANDS},
+309	                     "per_angle": {k.split(":")[1]: round(f1(v), 4) for k, v in sorted(c.items()) if k.startswith("angle")}}
+310	        log(name, json.dumps({k: v for k, v in res[name].items() if k not in ("per_angle", "pp")}))
+311	    res["tune_grid"] = tune_scores
+312	    res["wall_s"] = round(time.time() - t_start)
+313	    (out_dir / "sn4_results.json").write_text(json.dumps(res, indent=1))
+314	    log("done", res["wall_s"], "s")
+315	
+316	
+317	if __name__ == "__main__":
+318	    main()
+319	
+```
+
+</details>
+
+**Tool: Bash** — Inspect helper modules
+
+```
+cd /home/user/Spacenet-Speedrun; grep -n "^def \|^SCALE\|^MEAN\|^STD\|^class " jobs/train_seg.py; ls jobs/ scripts/ | head -50; grep -n "def match_tile" -A30 jobs/metric.py 2>/dev/null | head -40 || find . -name metric.py
+```
+
+<details><summary>tool result</summary>
+
+```
+35:SCALE = 1.5
+41:def log(*a):
+46:def render_masks(polys, hw=None):
+72:class TileDS(torch.utils.data.Dataset):
+106:MEAN = np.array([0.485, 0.456, 0.406], np.float32)
+107:STD = np.array([0.229, 0.224, 0.225], np.float32)
+110:def set_input_channels(n):
+118:class DinoUNet(torch.nn.Module):
+170:def widen_input(model, n):
+188:def build_model(encoder, arch="Unet", in_ch=3):
+202:def loss_fn(logits, y):
+213:def predict(model, img, tta=True):
+232:def postprocess(prob, t_mask=0.5, t_seed=0.6, min_seed=20, min_area=20, eps=1.0):
+268:def main():
+jobs/:
+__pycache__
+prep_ms.py
+prep_sn4_full.py
+sam3_eval.py
+sam_eval.py
+strip_eval.py
+strip_footprints.py
+train_seg.py
+train_sn4.py
+transfer_eval.py
+xdxd
+
+scripts/:
+__pycache__
+band_ablation.py
+build_space.py
+build_story_assets.py
+check_leakage.py
+eval_vlm.py
+export_prompts.py
+export_trace.py
+footprints_qa.py
+make_figure.py
+make_shards.py
+overlay.py
+overture_eval.py
+plot_learning_curve.py
+pp_search.py
+prepare_dataset.py
+prepare_xds.py
+session_costs.py
+strip_vs_overture.py
+```
+
+</details>
+
+**Tool: Bash** — Read render_masks, build_model, loss, postprocess
+
+```
+cd /home/user/Spacenet-Speedrun; sed -n 35,72p jobs/train_seg.py; sed -n 186,268p jobs/train_seg.py; find . -name "metric.py" -not -path "./.git/*"
+```
+
+<details><summary>tool result</summary>
+
+```
+SCALE = 1.5
+TILE = 650
+BIG = int(TILE * SCALE)  # 975
+PAD = 992
+
+
+def log(*a):
+    print(time.strftime("%H:%M:%S"), *a, flush=True)
+
+
+# ------------------------------------------------------------------ data
+def render_masks(polys, hw=None):
+    """polys in tile-px coords -> uint8 bitmask at SCALE x res: bit0 body, bit1 border, bit2 contact.
+    hw = (H, W) of the tile in pixels (default 650x650)."""
+    if isinstance(polys, tuple) and len(polys) == 2 and isinstance(polys[1], tuple):
+        polys, hw = polys
+    H, W = hw or (TILE, TILE)
+    MH, MW = int(round(H * SCALE)), int(round(W * SCALE))
+    body = np.zeros((MH, MW), np.uint8)
+    border = np.zeros((MH, MW), np.uint8)
+    count = np.zeros((MH, MW), np.uint8)
+    k3 = np.ones((3, 3), np.uint8)
+    for p in polys:
+        ext = (np.asarray(p.exterior.coords)[:, :2] * SCALE).round().astype(np.int32)
+        m = np.zeros((MH, MW), np.uint8)
+        cv2.fillPoly(m, [ext], 1)
+        for r in p.interiors:
+            cv2.fillPoly(m, [(np.asarray(r.coords)[:, :2] * SCALE).round().astype(np.int32)], 0)
+        if m.sum() == 0:
+            continue
+        body |= m
+        border |= m - cv2.erode(m, k3, iterations=2)
+        count += cv2.dilate(m, k3, iterations=3)
+    contact = ((count > 1) & (body == 0) | (count > 1) & (border > 0)).astype(np.uint8)
+    return body | (border << 1) | (contact << 2)
+
+
+class TileDS(torch.utils.data.Dataset):
+
+
+def build_model(encoder, arch="Unet", in_ch=3):
+    import segmentation_models_pytor
+… [3226 more chars]
+```
+
+</details>
+
+### [2026-11-28 23:07:45] Claude
+
+I'm planning the attempt to win SN4. Right now I'm reading the training and metric code to see where time and memory go before I design the runs.
+
+**Tool: Bash** — Read metric implementation
+
+```
+cd /home/user/Spacenet-Speedrun; cat sn2/metric.py | head -80; diff sn2/metric.py data/sn2/code/metric.py && echo same; ls data/sn2/code/
+```
+
+<details><summary>tool result</summary>
+
+```
+"""SpaceNet 2 building-footprint metric.
+
+A predicted polygon is a true positive if it has IoU >= 0.5 with a ground-truth
+polygon of the same tile; matching is one-to-one (greedy, highest IoU first, as
+in the official SpaceNet evaluator). F1 is accumulated per AOI over all tiles,
+and the overall score is the mean of the per-AOI F1 scores (as in the 2017
+challenge leaderboard).
+"""
+from __future__ import annotations
+
+from collections import defaultdict
+
+import numpy as np
+from shapely import wkt
+from shapely.geometry import Polygon, MultiPolygon
+from shapely.strtree import STRtree
+
+MIN_AREA = 20.0  # px; ignore tiny slivers on both sides (GT polygons clipped at tile edges)
+AOIS = ["AOI_2_Vegas", "AOI_3_Paris", "AOI_4_Shanghai", "AOI_5_Khartoum"]
+
+
+def aoi_of(image_id: str) -> str:
+    for a in AOIS:
+        if image_id.startswith(a):
+            return a
+    raise ValueError(image_id)
+
+
+def _clean(polys, min_area=MIN_AREA):
+    out = []
+    for p in polys:
+        if p is None or p.is_empty:
+            continue
+        if not p.is_valid:
+            p = p.buffer(0)
+        if isinstance(p, MultiPolygon):
+            p = max(p.geoms, key=lambda g: g.area)
+        if p.area >= min_area:
+            out.append(p)
+    return out
+
+
+def match_tile(gt: list[Polygon], pred: list[Polygon], iou_thr=0.5):
+    """Return (tp, fp, fn) for one tile."""
+    gt, pred = _clean(gt), _clean(pred)
+    if not gt or not pred:
+        return 0, len(pred), len(gt)
+    tree = STRtree(gt)
+    pairs = [
+… [1126 more chars]
+```
+
+</details>
+
+**Tool: Bash** — Check SN4 split construction
+
+```
+cd /home/user/Spacenet-Speedrun; grep -n "def do_sn4" -A60 scripts/prepare_xds.py | head -90; python3 -c "
+import json;s=json.load(open('/tmp/claude-0/-home-user-Spacenet-Speedrun/61e31294-75af-5952-a791-65cc8fe6ce10/scratchpad/sn4n_splits.json'));print({k:len(v) for k,v in s.items()}); print(s['test'][:3])" 2>&1 | head
+```
+
+<details><summary>tool result</summary>
+
+```
+201:def do_sn4(out, n_loc_test, n_loc_train, train_angles, workers):
+202-    w = Writer(out, "sn4")
+203-    base = "spacenet/SN4_buildings/train/AOI_6_Atlanta/"
+204-    _, collects = list_keys(base, delimiter="/")
+205-    collects = [c for c in collects if "nadir" in c]
+206-    gj = list_keys(base + "geojson_buildings/")
+207-    locs = sorted(re.search(r"_(\d+_\d+)\.geojson", k).group(1) for k in gj)
+208-    test_locs = [l for l in locs if h(l) < 100][:n_loc_test]
+209-    train_locs = [l for l in locs if h(l) >= 100][:n_loc_train]
+210-    labels = {}
+211-
+212-    def get_lab(l):
+213-        b = fetch(f"{base}geojson_buildings/SN4_buildings_train_AOI_6_Atlanta_geojson_buildings_{l}.geojson")
+214-        if not b.strip():
+215-            return l, []
+216-        g = json.loads(b)
+217-        return l, [shape(f["geometry"]) for f in g["features"] if f["geometry"]]
+218-
+219-    with ThreadPoolExecutor(workers) as ex:
+220-        labels = dict(ex.map(get_lab, test_locs + train_locs))
+221-    for c in tqdm(collects, desc="sn4 collects"):
+222-        name = c.rstrip("/").rsplit("/", 1)[1]  # nadir7_catid_...
+223-        ang = int(re.match(r"nadir(\d+)", name).group(1))
+224-        band = "NADIR" if ang <= 25 else ("OFF" if ang < 40 else "VOFF")
+225-        key = lambda l: f"{c}PS-RGBNIR/SN4_buildings_train_AOI_6_Atlanta_{name}_PS-RGBNIR_{l}.tif"
+226-        def safe_read(l):
+227-            try:
+228-                return read_raster(fetch(key(l)))
+229-            except Exception:
+
+… [1562 more chars]
+```
+
+</details>
+
+**Tool: Bash** — Launch a cheap I/O throughput test job
+
+```
+mkdir -p /tmp/claude-0/-home-user-Spacenet-Speedrun/61e31294-75af-5952-a791-65cc8fe6ce10/scratchpad/iotest && cat > /tmp/claude-0/-home-user-Spacenet-Speedrun/61e31294-75af-5952-a791-65cc8fe6ce10/scratchpad/iotest/iotest.py <<'EOF'
+# /// script
+# dependencies = []
+# ///
+import os, time, json
+from concurrent.futures import ThreadPoolExecutor
+t = time.time(); n = len(open("/out/xds/sn4n/labels.json", "rb").read()); print("labels.json", n / 1e6, "MB", round(time.time() - t, 1), "s", flush=True)
+t = time.time(); n = len(open("/out/sn4cond_noflip_all_s15/model.pt", "rb").read()); print("model.pt", n / 1e6, "MB", round(time.time() - t, 1), "s", flush=True)
+ids = sorted(os.listdir("/out/xds/sn4n/images"))[5000:5600]
+def rd(f): return len(open(f"/out/xds/sn4n/images/{f}", "rb").read())
+for thr in (64, 256):
+    sub = ids[:300] if thr == 64 else ids[300:]
+    t = time.time()
+    with ThreadPoolExecutor(thr) as ex: tot = sum(ex.map(rd, sub))
+    print("pngs", thr, "threads", len(sub), "files", round(tot / 1e6), "MB", round(time.time() - t, 1), "s", flush=True)
+EOF
+cd /tmp/claude-0/-home-user-Spacenet-Speedrun/61e31294-75af-5952-a791-65cc8fe6ce10/scratchpad/iotest && hf jobs uv run --flavor cpu-upgrade --name io-test -d -v hf://buckets/Rootkit29/sn2-runs:/out iotest.py 2>&1 | grep -o "id=[0-9a-f]*"
+```
+
+<details><summary>tool result</summary>
+
+```
+id=6b0b5f1b6c5d61fff18e4dd9
+Shell cwd was reset to /home/user/Spacenet-Speedrun
+```
+
+</details>
+
+**Tool: ToolSearch**
+
+```
+{
+ "query": "select:TaskCreate,TaskUpdate"
+}
+```
+
+<details><summary>tool result</summary>
+
+```
+
+```
+
+</details>
+
+**Tool: TaskUpdate**
+
+```
+{
+ "taskId": "11",
+ "status": "completed"
+}
+```
+
+<details><summary>tool result</summary>
+
+```
+Updated task #11 status
+```
+
+</details>
+
+**Tool: TaskUpdate**
+
+```
+{
+ "taskId": "18",
+ "status": "completed"
+}
+```
+
+<details><summary>tool result</summary>
+
+```
+Updated task #18 status
+```
+
+</details>
+
+**Tool: TaskCreate** — CPU job: PNG bytes of all tiles + 2x bitmask PNGs into shards for fast loading and low RAM
+
+```
+{
+ "subject": "SN4 win: pack data (images + 2x masks) into shards",
+ "description": "CPU job: PNG bytes of all tiles + 2x bitmask PNGs into shards for fast loading and low RAM",
+ "activeForm": "Packing SN4 data"
+}
+```
+
+<details><summary>tool result</summary>
+
+```
+Task #19 created successfully: SN4 win: pack data (images + 2x masks) into shards
+```
+
+</details>
+
+**Tool: TaskCreate** — no-flip, all locations, 2x, 40k steps; config.json per model
+
+```
+{
+ "subject": "SN4 win: train ensemble members (B, B+pos, L+pos, CLIP-B+pos)",
+ "description": "no-flip, all locations, 2x, 40k steps; config.json per model",
+ "activeForm": "Training SN4 ensemble members"
+}
+```
+
+<details><summary>tool result</summary>
+
+```
+Task #20 created successfully: SN4 win: train ensemble members (B, B+pos, L+pos, CLIP-B+pos)
+```
+
+</details>
+
+**Tool: TaskCreate** — streaming pp, wider grid, per-instance features for tune/test
+
+```
+{
+ "subject": "SN4 win: ensemble eval with instance dumps",
+ "description": "streaming pp, wider grid, per-instance features for tune/test",
+ "activeForm": "Evaluating SN4 ensemble"
+}
+```
+
+<details><summary>tool result</summary>
+
+```
+Task #21 created successfully: SN4 win: ensemble eval with instance dumps
+```
+
+</details>
+
+**Tool: TaskCreate** — LightGBM-style instance filter trained on tune (location CV), applied once to test
+
+```
+{
+ "subject": "SN4 win: local FP filter + threshold choice, final test score",
+ "description": "LightGBM-style instance filter trained on tune (location CV), applied once to test",
+ "activeForm": "Tuning post-processing locally"
+}
+```
+
+<details><summary>tool result</summary>
+
+```
+Task #22 created successfully: SN4 win: local FP filter + threshold choice, final test score
+```
+
+</details>
+
+**Tool: TaskCreate** — Report result honestly vs leaderboard
+
+```
+{
+ "subject": "SN4 win: write-up (README, story map, Space, artifact, costs), commit",
+ "description": "Report result honestly vs leaderboard",
+ "activeForm": "Writing up SN4 attempt"
+}
+```
+
+<details><summary>tool result</summary>
+
+```
+Task #23 created successfully: SN4 win: write-up (README, story map, Space, artifact, costs), commit
+```
+
+</details>
+
+**Tool: Bash** — Check I/O test results
+
+```
+sleep 45; hf jobs logs 6b0b5f1b6c5d61fff18e4dd9 2>&1 | grep -v Hint | tail -6
+```
+
+<details><summary>tool result</summary>
+
+```
+<tool_use_error>Blocked: sleep 45 followed by: hf jobs logs 6b0b5f1b6c5d61fff18e4dd9 grep -v Hint tail -6. To wait for a condition, use Monitor with an until-loop (e.g. `until <check>; do sleep 2; done`). To wait for a command you started, use run_in_background: true. Do not chain shorter sleeps to work around this block.</tool_use_error>
+```
+
+</details>
+
+**Tool: Bash** — Wait for I/O test output
+
+```
+until hf jobs logs 6b0b5f1b6c5d61fff18e4dd9 2>&1 | grep -q "256 threads"; do sleep 10; done; hf jobs logs 6b0b5f1b6c5d61fff18e4dd9 2>&1 | grep -v Hint | tail -5
+```
+
+<details><summary>tool result</summary>
+
+```
+labels.json 602.830363 MB 2.5 s
+model.pt 370.984619 MB 1.4 s
+pngs 64 threads 300 files 444 MB 1.6 s
+pngs 256 threads 300 files 458 MB 2.6 s
+```
+
+</details>
+
+**Tool: Bash** — Inspect SN4 meta and splits
+
+```
+cd /tmp/claude-0/-home-user-Spacenet-Speedrun/61e31294-75af-5952-a791-65cc8fe6ce10/scratchpad; hf buckets cp hf://buckets/Rootkit29/sn2-runs/xds/sn4n/meta.json sn4n_meta.json >/dev/null 2>&1; hf buckets cp hf://buckets/Rootkit29/sn2-runs/xds/sn4n/splits.json sn4n_splits_all.json >/dev/null 2>&1; python3 -c "
+import json,collections
+m=json.load(open('sn4n_meta.json'));k=next(iter(m));print(k,m[k]);print(len(m))
+s=json.load(open('sn4n_splits_all.json'));print({a:len(b) for a,b in s.items()})
+print(collections.Counter(v['band'] for v in m.values()))
+print(sorted({v['angle'] for v in m.values()}))
+locs={v['loc'] for v in m.values()};E=[int(l.split('_')[0]) for l in locs];N=[int(l.split('_')[1]) for l in locs];print(len(locs),min(E),max(E),min(N),max(N))
+print(collections.Counter(tuple(v.get(x) for x in ('h','w')) for v in m.values()).most_common(3))
+"
+```
+
+<details><summary>tool result</summary>
+
+```
+nadir10-993E00_732701_3729639 {'split': 'test', 'native_gsd': 0.5, 'angle': 10, 'band': 'NADIR', 'loc': '732701_3729639'}
+26675
+{'test': 1080, 'train': 25595}
+Counter({'NADIR': 10867, 'VOFF': 8892, 'OFF': 6916})
+[7, 8, 10, 13, 14, 16, 19, 21, 23, 25, 27, 29, 30, 32, 34, 36, 39, 42, 44, 46, 47, 49, 50, 52, 53]
+988 732701 748451 3720189 3743589
+[((None, None), 26675)]
+Shell cwd was reset to /home/user/Spacenet-Speedrun
+```
+
+</details>
+
+**Tool: Bash** — Check widen_input and dataset copy of train_seg
+
+```
+cd /home/user/Spacenet-Speedrun; sed -n 106,118p jobs/train_seg.py; sed -n 170,186p jobs/train_seg.py; hf jobs ps 2>&1 | head; diff <(hf download Rootkit29/spacenet2-speedrun code/train_seg.py --repo-type dataset --quiet 2>/dev/null | xargs cat) jobs/train_seg.py && echo "dataset train_seg in sync"
+```
+
+<details><summary>tool result</summary>
+
+```
+MEAN = np.array([0.485, 0.456, 0.406], np.float32)
+STD = np.array([0.229, 0.224, 0.225], np.float32)
+
+
+def set_input_channels(n):
+    """Inputs beyond RGB (multispectral bands) get a generic normalisation; RGB keeps ImageNet's."""
+    global MEAN, STD
+    MEAN = np.concatenate([MEAN[:3], np.full(n - 3, 0.45, np.float32)])
+    STD = np.concatenate([STD[:3], np.full(n - 3, 0.225, np.float32)])
+
+
+# ------------------------------------------------------------------ model / loss
+class DinoUNet(torch.nn.Module):
+def widen_input(model, n):
+    """Replace the first 3-channel conv with an n-channel one: RGB filters keep their pretrained weights,
+    extra channels start at zero, so training starts from the RGB model and must learn to use the new bands."""
+    for name, mod in model.named_modules():
+        if isinstance(mod, torch.nn.Conv2d) and mod.in_channels == 3:
+            new = torch.nn.Conv2d(n, mod.out_channels, mod.kernel_size, mod.stride, mod.padding, mod.dilation,
+                                  mod.groups, mod.bias is not None)
+            with torch.no_grad():
+                new.weight.zero_()
+                new.weight[:, :3] = mod.weight
+                if mod.bias is not None:
+                    new.bias.copy_(mod.bias)
+            parent = model.get_submodule(name.rsplit(".", 1)[0]) if "." in name else model
+            setattr(parent, name.rsplit(".", 1)[-1], new)
+            return model
+    raise RuntimeError("no 3-channel input conv found")
+
+job_id	name	image
+… [890 more chars]
+```
+
+</details>
+
+**Tool: Write**
+
+```
+# /// script
+# dependencies = ["numpy", "opencv-python-headless", "shapely>=2", "torch", "segmentation-models-pytorch", "timm"]
+# ///
+"""HF Job (CPU): pre-render the SN4 training masks once, at the model's internal scale, as PNG-compressed bitmasks.
+
+At 2x internal scale the masks of all ~25.6 k training tiles are 1800 x 1800 each, 79 GB as raw arrays: together with
+the images they no longer fit a 142 GB A100 job, and rendering them took ~10 min of every training job. Compressed,
+they are ~1-2 GB and load in about a minute.
+
+Output: <xds>/masks_s<scale*10>/shard_NNN.pkl, each a dict {tile id: PNG bytes of the uint8 bitmask
+(bit0 body, bit1 border, bit2 contact)}, plus index.json {tile id: shard}.
+"""
+import argparse
+import json
+import pickle
+import struct
+import sys
+import time
+from multiprocessing import Pool
+from pathlib import Path
+
+import cv2
+import numpy as np
+
+sys.path.insert(0, "/sn2/code")
+import train_seg as T  # noqa: E402
+
+XDS = None
+
+
+def png_hw(path):
+    with open(path, "rb") as f:
+        head = f.read(24)
+    w, h = struct.unpack(">II", head[16:24])
+    return h, w
+
+
+def work(args):
+    tid, wkts = args
+    from shapely import wkt as W
+    h, w = png_hw(XDS / "images" / f"{tid}.png")
+    m = T.render_masks(([W.loads(s) for s in wkts], (h, w)))
+    ok, buf = cv2.imencode(".png", m, [cv2.IMWRITE_PNG_COMPRESSION, 3])
+    assert ok
+    return tid, buf.tobytes()
+
+
+def main():
+    global XDS
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--xds", default="/out/xds/sn4n")
+    ap.add_argument("--scale", type=float, default=2.0)
+    ap.add_argument("--shard", type=int, default=1000)
+    ap.add_argument("--workers", type=int, default=32)
+    a = ap.parse_args()
+    t0 = time.time()
+    XDS = Path(a.xds)
+    T.SCALE = a.scale
+    cv2.setNumThreads(1)
+    labels = json.loads((XDS / "labels.json").read_text())
+    ids = json.loads((XDS / "splits.json").read_text())["train"]
+    out = XDS / f"masks_s{int(round(a.scale * 10))}"
+    out.mkdir(parents=True, exist_ok=True)
+    print(f"{len(ids)} training tiles, scale {a.scale}, -> {out}", flush=True)
+    index, shard, k, nbytes = {}, {}, 0, 0
+    with Pool(a.workers) as pool:
+        for n, (tid, b) in enumerate(pool.imap(work, ((i, labels[i]) for i in ids), chunksize=8), 1):
+            shard[tid] = b
+            index[tid] = k
+            nbytes += len(b)
+            if len(shard) == a.shard or n == len(ids):
+                (out / f"shard_{k:03d}.pkl").write_bytes(pickle.dumps(shard, protocol=5))
+                print(f"shard {k} ({n}/{len(ids)}) {nbytes / 1e9:.2f} GB {time.time() - t0:.0f}s", flush=True)
+                shard, k = {}, k + 1
+    (out / "index.json").write_text(json.dumps({"scale": a.scale, "tiles": index}))
+    # read-back check: one shard, decoded
+    t = time.time()
+    s = pickle.loads((out / "shard_000.pkl").read_bytes())
+    m = cv2.imdecode(np.frombuffer(next(iter(s.values())), np.uint8), cv2.IMREAD_UNCHANGED)
+    print("read-back", len(s), "masks", m.shape, m.dtype, int(m.max()), f"{time.time() - t:.1f}s", flush=True)
+    print("done", f"{time.time() - t0:.0f}s", flush=True)
+
+
+if __name__ == "__main__":
+    main()
+
+```
+
+<details><summary>tool result</summary>
+
+```
+File created successfully at: /home/user/Spacenet-Speedrun/jobs/pack_sn4_masks.py (file state is current in your context — no need to Read it back)
+```
+
+</details>
+
+**Tool: Bash** — Inline render_masks into pack job
+
+```
+cd /home/user/Spacenet-Speedrun; python3 - <<'EOF'
+from pathlib import Path
+p=Path("jobs/pack_sn4_masks.py");s=p.read_text()
+src=Path("jobs/train_seg.py").read_text()
+a=src.index("def render_masks(");b=src.index("class TileDS")
+fn=src[a:b].rstrip()+"\n"
+s=s.replace('# dependencies = ["numpy", "opencv-python-headless", "shapely>=2", "torch", "segmentation-models-pytorch", "timm"]','# dependencies = ["numpy", "opencv-python-headless", "shapely>=2"]')
+s=s.replace('''sys.path.insert(0, "/sn2/code")
+import train_seg as T  # noqa: E402
+
+XDS = None
+''','''XDS = None
+SCALE = 2.0
+TILE = 650
+
+
+# verbatim copy of train_seg.render_masks (kept here so this CPU job does not need torch)
+'''+fn.replace("H, W = hw or (TILE, TILE)","H, W = hw or (TILE, TILE)")+"\n")
+s=s.replace("m = T.render_masks(","m = render_masks(")
+s=s.replace("    global XDS\n","    global XDS, SCALE\n").replace("    T.SCALE = a.scale\n","    SCALE = a.scale\n")
+s=s.replace("import sys\n","")
+p.write_text(s)
+EOF
+grep -n "SCALE\|render_masks\|^import\|^from" jobs/pack_sn4_masks.py | head -30; python3 -c "import ast;ast.parse(open('jobs/pack_sn4_masks.py').read())"
+```
+
+<details><summary>tool result</summary>
+
+```
+13:import argparse
+14:import json
+15:import pickle
+16:import struct
+17:import time
+18:from multiprocessing import Pool
+19:from pathlib import Path
+21:import cv2
+22:import numpy as np
+25:SCALE = 2.0
+29:# verbatim copy of train_seg.render_masks (kept here so this CPU job does not need torch)
+30:def render_masks(polys, hw=None):
+31:    """polys in tile-px coords -> uint8 bitmask at SCALE x res: bit0 body, bit1 border, bit2 contact.
+36:    MH, MW = int(round(H * SCALE)), int(round(W * SCALE))
+42:        ext = (np.asarray(p.exterior.coords)[:, :2] * SCALE).round().astype(np.int32)
+46:            cv2.fillPoly(m, [(np.asarray(r.coords)[:, :2] * SCALE).round().astype(np.int32)], 0)
+68:    m = render_masks(([W.loads(s) for s in wkts], (h, w)))
+75:    global XDS, SCALE
+84:    SCALE = a.scale
+```
+
+</details>
+
+**Tool: Bash** — Local smoke test of the mask packer
+
+```
+cd /tmp/claude-0/-home-user-Spacenet-Speedrun/61e31294-75af-5952-a791-65cc8fe6ce10/scratchpad && rm -rf packtest && mkdir -p packtest/images && python3 - <<'EOF'
+import json, numpy as np, cv2
+ids=["nadir7-AAAAAA_1_2","nadir53-BBBBBB_3_4","nadir30-CCCCCC_5_6"]
+for i in ids: cv2.imwrite(f"packtest/images/{i}.png", np.zeros((900,900,3),np.uint8))
+lab={ids[0]:["POLYGON ((10 10, 100 10, 100 100, 10 100, 10 10))","POLYGON ((100 10, 200 10, 200 100, 100 100, 100 10))"],ids[1]:[],ids[2]:["POLYGON ((500 500, 600 500, 600 650, 500 500))"]}
+json.dump(lab,open("packtest/labels.json","w")); json.dump({"train":ids,"test":[]},open("packtest/splits.json","w"))
+EOF
+python3 /home/user/Spacenet-Speedrun/jobs/pack_sn4_masks.py --xds packtest --shard 2 --workers 2 && python3 -c "
+import pickle,cv2,numpy as np,json
+s=pickle.load(open('packtest/masks_s20/shard_000.pkl','rb'));
+for k,v in s.items():
+  m=cv2.imdecode(np.frombuffer(v,np.uint8),-1);print(k,m.shape,np.bincount(m.ravel(),minlength=8),len(v))
+print(json.load(open('packtest/masks_s20/index.json')))"
+```
+
+<details><summary>tool result</summary>
+
+```
+3 training tiles, scale 2.0, -> packtest/masks_s20
+shard 0 (2/3) 0.00 GB 1s
+shard 1 (3/3) 0.00 GB 1s
+read-back 2 masks (1800, 1800) uint8 7 0.3s
+done 1s
+nadir7-AAAAAA_1_2 (1800, 1800) [3170997   66198       0    2204      42       0       0     559] 14971
+nadir53-BBBBBB_3_4 (1800, 1800) [3240000       0       0       0       0       0       0       0] 14228
+{'scale': 2.0, 'tiles': {'nadir7-AAAAAA_1_2': 0, 'nadir53-BBBBBB_3_4': 0, 'nadir30-CCCCCC_5_6': 1}}
+Shell cwd was reset to /home/user/Spacenet-Speedrun
+```
+
+</details>
+
+**Tool: Bash** — Launch mask packing job
+
+```
+cd /home/user/Spacenet-Speedrun; hf jobs uv run --flavor cpu-performance --name sn4-pack-masks-s20 -d -v hf://buckets/Rootkit29/sn2-runs:/out jobs/pack_sn4_masks.py --scale 2.0 --workers 32 2>&1 | grep -o "id=[0-9a-f]*"
+```
+
+<details><summary>tool result</summary>
+
+```
+id=6b0b5fa96c5d61fff18e4f6c
+```
+
+</details>
+
+**Tool: Read**
+
+```
+{
+ "file_path": "/home/user/Spacenet-Speedrun/jobs/train_sn4.py",
+ "offset": 160,
+ "limit": 90
+}
+```
+
+<details><summary>tool result</summary>
+
+```
+160	    torch.manual_seed(a.seed)
+161	    np.random.seed(a.seed)
+162	    from shapely import wkt as W
+163	
+164	    d = Path(a.xds)
+165	    labels = json.loads((d / "labels.json").read_text())
+166	    meta = json.loads((d / "meta.json").read_text())
+167	    sp = json.loads((d / "splits.json").read_text())
+168	    collects = sorted({collect_of(i) for i in meta})
+169	    cidx = {c: k for k, c in enumerate(collects)}
+170	
+171	    def cond_of(tid):
+172	        if not a.cond:
+173	            return None
+174	        v = np.zeros(1 + len(collects), np.float32)
+175	        v[0] = meta[tid]["angle"] / 54.0
+176	        v[1 + cidx[collect_of(tid)]] = 1.0
+177	        return v
+178	
+179	    in_ch = 3 + (1 + len(collects) if a.cond else 0)
+180	    is_tune = lambda tid: int(hashlib.md5((meta[tid]["loc"] + "sn4tune").encode()).hexdigest(), 16) % 100 < a.tune_pct
+181	    train_ids = [i for i in sp["train"] if not is_tune(i)]
+182	    tune_ids = [i for i in sp["train"] if is_tune(i)]
+183	    test_ids = sp["test"]
+184	    if a.limit:
+185	        train_ids, tune_ids, test_ids = train_ids[:a.limit], tune_ids[:a.limit], test_ids[:a.limit]
+186	    log(f"collects {len(collects)}, train {len(train_ids)}, tune {len(tune_ids)} "
+187	        f"({len({meta[i]['loc'] for i in tune_ids})} locations), test {len(test_ids)}, in_ch {in_ch}, scale {a.scale}")
+188	
+189	    def load(i):
+190	        return cv2.cvtColor(cv2.imread(str(d / "images" / f"{i}.png")), cv2.COLOR_BGR2RGB)
+191	
+192	    out_dir = Path(a.out) /
+… [3247 more chars]
+```
+
+</details>
+
+**Tool: Bash** — Add packed masks, pos input, fast load, config, no_eval
+
+```
+cd /home/user/Spacenet-Speedrun; python3 - <<'EOF'
+from pathlib import Path
+p=Path("jobs/train_sn4.py");s=p.read_text()
+def rep(a,b,cnt=1):
+    global s
+    assert s.count(a)==cnt,(a[:80],s.count(a)); s=s.replace(a,b)
+rep('''20	models must share --cond; post-processing runs at --scale.'''[3:], '''models must share --cond; post-processing runs at --scale.
+--pos       also feed the tile's position in the Atlanta grid (two constant planes, easting/northing scaled to 0..1),
+            cannab's third conditioning input; tall downtown buildings lean furthest
+--masks     pre-rendered compressed training masks (jobs/pack_sn4_masks.py); default <xds>/masks_s<scale*10> if
+            present. Needed for all ~950 locations at 2x: raw 1800 px masks alone would be 79 GB of RAM
+--no_eval   train and save only (model.pt + config.json); jobs/eval_sn4_ens.py scores ensembles''')
+rep('''    def __getitem__(self, i):
+        rng = np.random.default_rng()
+        k = rng.integers(len(self.imgs))
+        img, msk = self.imgs[k], self.masks[k]
+''','''    def __getitem__(self, i):
+        rng = np.random.default_rng()
+        k = rng.integers(len(self.imgs))
+        img, msk = self.imgs[k], self.masks[k]
+        if isinstance(msk, bytes):  # packed: PNG-compressed bitmask, decoded per sample
+            msk = cv2.imdecode(np.frombuffer(msk, np.uint8), cv2.IMREAD_UNCHANGED)
+''')
+rep('''    ap.add_argument("--limit", type=int, default=0, help="smoke test: first N ids of each split")''','''    ap.add_argument("--limit", type=int, default=0, help="smoke test: first N ids of each split")
+    ap.add_argument("--pos", action="store_true", help="tile position planes (needs --cond)")
+    ap.add_argument("--masks", default="", help="packed mask dir (default <xds>/masks_s<scale*10> if it exists)")
+    ap.add_argument("--no_eval", action="store_true", help="train and save only")''')
+rep('''    def cond_of(tid):
+        if not a.cond:
+            return None
+        v = np.zeros(1 + len(collects), np.float32)
+        v[0] = meta[tid]["angle"] / 54.0
+        v[1 + cidx[collect_of(tid)]] = 1.0
+        return v
+
+    in_ch = 3 + (1 + len(collects) if a.cond else 0)''','''    en = [tuple(int(x) for x in v["loc"].split("_")) for v in meta.values()]
+    pos_lo = [min(e[0] for e in en), min(e[1] for e in en)]
+    pos_hi = [max(e[0] for e in en), max(e[1] for e in en)]
+
+    def cond_of(tid):
+        if not a.cond:
+            return None
+        v = np.zeros(1 + len(collects) + (2 if a.pos else 0), np.float32)
+        v[0] = meta[tid]["angle"] / 54.0
+        v[1 + cidx[collect_of(tid)]] = 1.0
+        if a.pos:
+            e, n = (int(x) for x in meta[tid]["loc"].split("_"))
+            v[-2] = (e - pos_lo[0]) / (pos_hi[0] - pos_lo[0])
+            v[-1] = (n - pos_lo[1]) / (pos_hi[1] - pos_lo[1])
+        return v
+
+    assert a.cond or not a.pos, "--pos needs --cond"
+    in_ch = 3 + (1 + len(collects) + (2 if a.pos else 0) if a.cond else 0)''')
+rep('''    def load(i):
+        return cv2.cvtColor(cv2.imread(str(d / "images" / f"{i}.png")), cv2.COLOR_BGR2RGB)
+''','''    def load(i):
+        # one whole-file read, then decode in memory: cv2.imread's many small reads through the bucket mount ran at
+        # ~10 MB/s (33 min for 24 k tiles); a single read runs at ~250 MB/s
+        b = np.frombuffer((d / "images" / f"{i}.png").read_bytes(), np.uint8)
+        return cv2.cvtColor(cv2.imdecode(b, cv2.IMREAD_COLOR), cv2.COLOR_BGR2RGB)
+''')
+rep('''        with ThreadPoolExecutor(64) as ex:
+            imgs = list(ex.map(load, train_ids))
+        log("loaded images", f"{time.time() - t_start:.0f}s")
+        with Pool(16) as pool:
+            masks = pool.map(T.render_masks, [([W.loads(w) for w in labels[i]], im.shape[:2])
+                                              for i, im in zip(train_ids, imgs)], chunksize=16)
+''','''        with ThreadPoolExecutor(32) as ex:
+            imgs = list(ex.map(load, train_ids))
+        log("loaded images", f"{time.time() - t_start:.0f}s")
+        
+… [truncated]
+```
+
+<details><summary>tool result</summary>
+
+```
+157:    ap.add_argument("--workers", type=int, default=10)
+251:        dl = torch.utils.data.DataLoader(ds, batch_size=a.bs, num_workers=a.workers, drop_last=True, pin_memory=True,
+252:                                         persistent_workers=True, prefetch_factor=4)
+311:    pool = ProcessPoolExecutor(a.workers)
+```
+
+</details>
+
+**Tool: TaskUpdate**
+
+```
+{
+ "taskId": "19",
+ "status": "in_progress"
+}
+```
+
+<details><summary>tool result</summary>
+
+```
+Updated task #19 status
+```
+
+</details>
+
+**Tool: Bash** — Check pack job progress
+
+```
+hf jobs logs 6b0b5fa96c5d61fff18e4f6c 2>&1 | grep -v Hint | grep -vi download | tail -4
+```
+
+<details><summary>tool result</summary>
+
+```
+(Bash completed with no output)
+```
+
+</details>
+
+**Tool: Bash** — Check local Python packages
+
+```
+cd /home/user/Spacenet-Speedrun; python3 -c "import skimage, shapely, cv2, scipy, sklearn; print(skimage.__version__, shapely.__version__, cv2.__version__, scipy.__version__, sklearn.__version__)"; python3 -c "import lightgbm; print(lightgbm.__version__)" 2>&1 | tail -1; python3 -c "import torch; print(torch.__version__)" 2>&1 | tail -1
+```
+
+<details><summary>tool result</summary>
+
+```
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import skimage, shapely, cv2, scipy, sklearn; print(skimage.__version__, shapely.__version__, cv2.__version__, scipy.__version__, sklearn.__version__)
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+ModuleNotFoundError: No module named 'sklearn'
+ModuleNotFoundError: No module named 'lightgbm'
+2.14.1+cpu
+```
+
+</details>
+
+**Tool: Bash** — Install sklearn and lightgbm locally
+
+```
+pip install -q scikit-learn lightgbm 2>&1 | tail -2; python3 -c "import skimage, shapely, cv2, scipy, sklearn, lightgbm; print(skimage.__version__, shapely.__version__, cv2.__version__, scipy.__version__, sklearn.__version__, lightgbm.__version__)"
+```
+
+<details><summary>tool result</summary>
+
+```
+WARNING: Running pip as the 'root' user can result in broken permissions and conflicting behaviour with the system package manager. It is recommended to use a virtual environment instead: https://pip.pypa.io/warnings/venv
+0.26.0 2.2.0 5.1.0 1.18.1 1.9.1 4.7.0
+```
+
+</details>
+
+**Tool: Write**
+
+```
+"""SN4 post-processing with per-instance features, and per-instance matching against ground truth.
+
+`postprocess_feats` returns the same polygons as train_seg.postprocess (watershed from body-minus-border-minus-contact
+seeds), but extracts each instance on its bounding box instead of the whole image (the original loop compared the
+full 1800 x 1800 label image once per building), and returns one feature row per polygon for a false-positive
+classifier, as cannab's LightGBM stage did in 2019.
+
+Feature columns (FEATS): polygon area (native px), seed size and mask size (internal px), mean/max body probability,
+mean border and contact probability, mean body probability in a ring just outside the instance (contrast),
+solidity, elongation (min/max side of the minimum-area rectangle), vertex count, touches the tile edge.
+"""
+import cv2
+import numpy as np
+from scipy import ndimage
+
+FEATS = ["area", "seed_px", "mask_px", "body_mean", "body_max", "border_mean", "contact_mean", "ring_body_mean",
+         "solidity", "elong", "n_vert", "edge"]
+MIN_AREA = 20.0  # native px, as metric.MIN_AREA
+
+
+def postprocess_feats(prob, scale, t_mask=0.5, t_seed=0.6, min_seed=20, min_area=MIN_AREA, eps=1.0):
+    """prob: float32 (3, H, W) at internal scale -> (list of shapely Polygons in native px, feature array (n, F))."""
+    from shapely.geometry import MultiPolygon, Polygon
+    from skimage.segmentation import watershed
+
+    body, border, contact = prob[0], prob[1], prob[2]
+    H, W = body.shape
+    seed = (body * (1 - border) * (1 - contact)) > t_seed
+    n, markers = cv2.connectedComponents(seed.astype(np.uint8), connectivity=4)
+    if n <= 1:
+        return [], np.zeros((0, len(FEATS)), np.float32)
+    sizes = np.bincount(markers.ravel(), minlength=n)
+    small = sizes < min_seed
+    small[0] = False
+    markers[small[markers]] = 0
+    mask = (body > t_mask) | (markers > 0)
+    lab = watershed(-body, markers, mask=mask)
+    polys, rows = [], []
+    k3 = np.ones((3, 3), np.uint8)
+    for l, sl in enumerate(ndimage.find_objects(lab), 1):
+        if sl is None:
+            continue
+        y0, y1 = max(sl[0].start - 3, 0), min(sl[0].stop + 3, H)
+        x0, x1 = max(sl[1].start - 3, 0), min(sl[1].stop + 3, W)
+        m = (lab[y0:y1, x0:x1] == l).astype(np.uint8)
+        cs, _ = cv2.findContours(m, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+        if not cs:
+            continue
+        c = max(cs, key=cv2.contourArea)
+        c = cv2.approxPolyDP(c, eps, True)
+        if len(c) < 3:
+            continue
+        pts = c[:, 0, :].astype(np.float64) + 0.5
+        pts[:, 0] += x0
+        pts[:, 1] += y0
+        p = Polygon(pts / scale)
+        if not p.is_valid:
+            p = p.buffer(0)
+            if isinstance(p, MultiPolygon):  # as metric._clean: keep the largest part
+                p = max(p.geoms, key=lambda g: g.area)
+        if p.is_empty or p.area < min_area:
+            continue
+        mb = m.astype(bool)
+        b = body[y0:y1, x0:x1]
+        ring = (cv2.dilate(m, k3, iterations=2) > 0) & ~mb
+        hull = p.convex_hull.area
+        (_, (rw, rh), _) = cv2.minAreaRect(c)
+        bx0, by0, bx1, by1 = p.bounds
+        rows.append([p.area, sizes[l], mb.sum(), b[mb].mean(), b[mb].max(), border[y0:y1, x0:x1][mb].mean(),
+                     contact[y0:y1, x0:x1][mb].mean(), b[ring].mean() if ring.any() else 0.0,
+                     p.area / hull if hull > 0 else 1.0, min(rw, rh) / max(rw, rh, 1e-6), len(c),
+                     float(bx0 < 2 or by0 < 2 or bx1 > W / scale - 2 or by1 > H / scale - 2)])
+        polys.append(p)
+    return polys, np.asarray(rows, np.float32).reshape(-1, len(FEATS))
+
+
+def match_detail(gt, pred, iou_thr=0.5):
+    """gt, pred: cleaned polygon lists. -> (tp flags per pred (bool), best IoU per pred, tp, fp, fn).
+    One-to-one greedy matching by IoU, highest first, as metric.match_tile."""
+    from shapely.strtree import STRtree
+
+    best = np.zeros(len(pred), np.float32)
+    tpf = np.zeros(len(pred), bool)
+    if not 
+… [truncated]
+```
+
+<details><summary>tool result</summary>
+
+```
+File created successfully at: /home/user/Spacenet-Speedrun/jobs/sn4_pp.py (file state is current in your context — no need to Read it back)
+```
+
+</details>
+
+**Tool: Bash** — Benchmark and verify the new post-processing
+
+```
+cat > /tmp/claude-0/-home-user-Spacenet-Speedrun/61e31294-75af-5952-a791-65cc8fe6ce10/scratchpad/bench_pp.py <<'EOF'
+import sys, time, numpy as np, cv2
+sys.path.insert(0, "jobs"); sys.path.insert(0, "sn2")
+import train_seg as T, sn4_pp as P
+from metric import match_tile, _clean
+rng = np.random.default_rng(0)
+S = 2.0; T.SCALE = S
+H = W = 1800
+body = np.zeros((H, W), np.float32); border = np.zeros_like(body); gt = []
+from shapely.geometry import box
+for _ in range(110):
+    x, y = rng.integers(0, W - 80), rng.integers(0, H - 80); w, h = rng.integers(16, 80, 2)
+    m = np.zeros((H, W), np.uint8); cv2.rectangle(m, (int(x), int(y)), (int(x + w), int(y + h)), 1, -1)
+    body = np.maximum(body, m * rng.uniform(0.5, 1.0)); border = np.maximum(border, (m - cv2.erode(m, np.ones((3, 3), np.uint8), iterations=2)) * 0.9)
+    gt.append(box(x / S, y / S, (x + w) / S, (y + h) / S))
+body = cv2.GaussianBlur(body, (0, 0), 2) + rng.normal(0, 0.05, body.shape).astype(np.float32)
+prob = np.stack([np.clip(body, 0, 1), border, np.zeros_like(body)]).astype(np.float32)
+kw = dict(t_mask=0.4, t_seed=0.7, min_seed=53)
+t = time.time(); a = T.postprocess(prob, **kw); ta = time.time() - t
+t = time.time(); b, f = P.postprocess_feats(prob, S, **kw); tb = time.time() - t
+print(f"orig {ta:.2f}s {len(a)} polys | new {tb:.2f}s {len(b)} polys, feats {f.shape}")
+ca, cb = _clean(a), b
+print("same polygons:", len(ca) == len(cb) and all(p.equals_exact(q, 1e-9) for p, q in zip(sorted(ca, key=lambda p: p.bounds), sorted(cb, key=lambda p: p.bounds))))
+print("orig match", match_tile(gt, a), "new match", P.match_detail(_clean(gt), b)[2:])
+from skimage.segmentation import watershed
+t = time.time(); seed = (prob[0] * (1 - prob[1])) > 0.7; n, mk = cv2.connectedComponents(seed.astype(np.uint8), connectivity=4); lab = watershed(-prob[0], mk, mask=(prob[0] > 0.4) | (mk > 0)); print(f"watershed alone {time.time() - t:.2f}s")
+print(np.round(f[:3], 3))
+EOF
+python3 /tmp/claude-0/-home-user-Spacenet-Speedrun/61e31294-75af-5952-a791-65cc8fe6ce10/scratchpad/bench_pp.py
+```
+
+<details><summary>tool result</summary>
+
+```
+orig 1.25s 74 polys | new 0.21s 74 polys, feats (74, 12)
+same polygons: True
+orig match (66, 8, 44) new match (66, 8, 44)
+watershed alone 0.13s
+[[4.87375e+02 1.56000e+03 1.98300e+03 8.68000e-01 1.00000e+00 1.65000e-01
+  0.00000e+00 2.13000e-01 1.00000e+00 4.16000e-01 1.00000e+01 0.00000e+00]
+ [1.05550e+03 3.68800e+03 4.33700e+03 7.71000e-01 1.00000e+00 1.01000e-01
+  0.00000e+00 2.31000e-01 9.72000e-01 9.00000e-01 1.40000e+01 0.00000e+00]
+ [3.44250e+02 5.01000e+02 1.51000e+03 6.76000e-01 8.75000e-01 1.30000e-01
+  0.00000e+00 3.76000e-01 8.29000e-01 8.91000e-01 2.10000e+01 0.00000e+00]]
+```
+
+</details>
+
+**Tool: Write**
+
+```
+# /// script
+# requires-python = ">=3.10"
+# dependencies = [
+#   "torch>=2.4", "torchvision", "timm>=1.0.9", "segmentation-models-pytorch>=0.4",
+#   "opencv-python-headless", "shapely>=2", "scikit-image", "scipy", "numpy",
+# ]
+# ///
+"""HF Job (GPU): score SpaceNet-4 ensembles and dump per-building features for a false-positive filter.
+
+Members are run directories written by `train_sn4.py --no_eval` (model.pt + config.json), or legacy checkpoints
+"path/model.pt@scale" (angle input, no position input, no flips). Each member predicts at its own internal scale with
+its own conditioning; probabilities are resized to --scale and averaged.
+
+1. Tuning tiles (~5 % of training locations, never trained on): every --combos ensemble is post-processed over the
+   full threshold grid, every single member over a small grid. The combo with the best tuned mean-of-bands F1 wins.
+2. Test tiles (the 40 held-out locations): the chosen combo over the full grid; each single member with its own
+   tuned settings.
+3. For the chosen combo, every predicted building in tune and test, for every grid setting, is written with its
+   features, best IoU and whether it is a true positive (inst_{tune,test}.npz): the FP filter and finer threshold
+   choices are then fitted offline on tune and applied to test once, with no further GPU time.
+Metric: per-building F1 at IoU >= 0.5 pooled per look-angle band, mean of the three bands (the SN4 challenge metric).
+"""
+import argparse
+import hashlib
+import itertools
+import json
+import sys
+import time
+from collections import defaultdict, deque
+from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
+from pathlib import Path
+
+import cv2
+import numpy as np
+import torch
+
+cv2.setNumThreads(1)
+BANDS = ("NADIR", "OFF", "VOFF")
+T = None
+SCALE = 2.0
+
+
+def log(*a):
+    print(time.strftime("%H:%M:%S"), *a, flush=True)
+
+
+def collect_of(tid):
+    return tid.split("_")[0]
+
+
+def f1(c):
+    tp, fp, fn = c
+    return 2 * tp / max(2 * tp + fp + fn, 1)
+
+
+def band_of(ang):
+    return "NADIR" if ang <= 25 else ("OFF" if ang < 40 else "VOFF")
+
+
+# ------------------------------------------------------------------ worker side
+def pp_task(args):
+    """One tile: for each (variant, settings, dump) post-process and match. Probabilities cross the process
+    boundary once per variant."""
+    gt_wkt, jobs = args
+    from shapely import wkt as W
+    from metric import _clean
+    import sn4_pp as P
+    gt = _clean([W.loads(s) for s in gt_wkt])
+    out = []
+    for prob, kws, dump in jobs:
+        prob = prob.astype(np.float32)
+        res = []
+        for kw in kws:
+            polys, feats = P.postprocess_feats(prob, SCALE, **kw)
+            tpf, best, tp, fp, fn = P.match_detail(gt, polys)
+            res.append(((tp, fp, fn), (feats, best, tpf) if dump else None))
+        out.append(res)
+    return len(gt), out
+
+
+def _init_worker(code_dirs, scale):
+    global SCALE
+    SCALE = scale
+    for d in code_dirs:
+        sys.path.insert(0, d)
+
+
+# ------------------------------------------------------------------ main side
+class Member:
+    def __init__(self, spec, meta, default_collects, a):
+        if "@" in spec:  # legacy checkpoint
+            ck, sc = spec.split("@")
+            cfg = {"encoder": a.encoder, "scale": float(sc), "cond": True, "pos": False, "no_geo_aug": True,
+                   "collects": default_collects}
+            cfg["in_ch"] = 3 + 1 + len(cfg["collects"])
+            self.name = Path(ck).parent.name
+        else:
+            ck = str(Path(spec) / "model.pt")
+            cfg = json.loads((Path(spec) / "config.json").read_text())
+            self.name = Path(spec).name
+        self.cfg, self.meta = cfg, meta
+        self.cidx = {c: k for k, c in enumerate(cfg["collects"])}
+        m = T.build_model(cfg["encoder"], in_ch=cfg["in_ch"]).cuda().to(memory_format=torch.channels_last).eval()
+        m.load_state_dict(torch.load(ck, map_location="cuda"))
+        self.model = m
+
+    def cond(self, tid):
+        c = self.cfg
+   
+… [truncated]
+```
+
+<details><summary>tool result</summary>
+
+```
+File created successfully at: /home/user/Spacenet-Speedrun/jobs/eval_sn4_ens.py (file state is current in your context — no need to Read it back)
+```
+
+</details>
+
+**Tool: Bash** — Fix dump index, upload sn4_pp, check pack job
+
+```
+cd /home/user/Spacenet-Speedrun; python3 - <<'EOF'
+from pathlib import Path
+p=Path("jobs/eval_sn4_ens.py");s=p.read_text()
+a='''        tids = sorted({r[0] for r in rows})
+        ti = {t: k for k, t in enumerate(tids)}'''
+assert a in s
+s=s.replace(a,'''        tids = sorted({r[0] for r in rows})
+        ti = {t: k for k, t in enumerate(tids)}
+        ngt = {r[0]: r[2] for r in rows}''')
+s=s.replace("n_gt=np.array([next(r[2] for r in rows if r[0] == t) for t in tids], np.int32))","n_gt=np.array([ngt[t] for t in tids], np.int32))")
+p.write_text(s)
+EOF
+python3 -c "import ast;ast.parse(open('jobs/eval_sn4_ens.py').read())"; hf upload Rootkit29/spacenet2-speedrun jobs/sn4_pp.py code/sn4_pp.py --repo-type dataset --commit-message "add sn4_pp (instance features)" 2>&1 | tail -1; hf jobs logs 6b0b5fa96c5d61fff18e4f6c 2>&1 | grep -v Hint | grep -vi download | tail -3
+```
+
+<details><summary>tool result</summary>
+
+```
+url=https://huggingface.co/datasets/Rootkit29/spacenet2-speedrun/commit/ea36984a3011f85d019213d81b2f706dbbf056ab
+25595 training tiles, scale 2.0, -> /out/xds/sn4n/masks_s20
+shard 0 (1000/25595) 0.04 GB 84s
+shard 1 (2000/25595) 0.07 GB 138s
+```
+
+</details>
+
+**Tool: Bash** — Smoke-test training changes
+
+```
+cd /home/user/Spacenet-Speedrun; hf jobs uv run --flavor a10g-small --name sn4-smoke-train -d -v hf://datasets/Rootkit29/spacenet2-speedrun:/sn2 -v hf://buckets/Rootkit29/sn2-runs:/out jobs/train_sn4.py --run sn4_smoke_pos --cond --pos --no_geo_aug --no_eval --scale 2.0 --limit 24 --steps 40 --bs 2 --workers 2 2>&1 | grep -o "id=[0-9a-f]*"
+```
+
+<details><summary>tool result</summary>
+
+```
+id=6b0b60a554072e8b716f54b9
+```
+
+</details>
+
+**Tool: Bash** — Verify timm encoder names
+
+```
+python3 -c "
+import timm
+for n in ['convnext_base.fb_in22k_ft_in1k','convnext_large.fb_in22k_ft_in1k','convnext_base.clip_laion2b_augreg_ft_in12k_in1k','convnextv2_base.fcmae_ft_in22k_in1k']:
+    print(n, n in timm.list_pretrained())
+print(timm.__version__)" 2>&1 | tail -5
+```
+
+<details><summary>tool result</summary>
+
+```
+convnext_base.fb_in22k_ft_in1k True
+convnext_large.fb_in22k_ft_in1k True
+convnext_base.clip_laion2b_augreg_ft_in12k_in1k True
+convnextv2_base.fcmae_ft_in22k_in1k True
+1.0.31
+```
+
+</details>
+
+**Tool: Bash** — Wait for smoke training job
+
+```
+until hf jobs inspect 6b0b60a554072e8b716f54b9 2>&1 | grep -qE "'stage': '(COMPLETED|ERROR|CANCELED)'"; do sleep 15; done; hf jobs inspect 6b0b60a554072e8b716f54b9 2>&1 | grep -oE "'stage': '[A-Z]+'[^}]*"; hf jobs logs 6b0b60a554072e8b716f54b9 2>&1 | grep -v Hint | grep -viE "download|^ *$" | tail -15
+```
+
+<details><summary>tool result</summary>
+
+```
+'stage': 'COMPLETED'
+Installed 54 packages in 1.32s
+23:16:42 collects 27, train 24, tune 24 (24 locations), test 24, in_ch 33, scale 2.0
+23:16:43 loaded images 5s
+23:16:45 masks 8s
+model.safetensors: reconstructing file: 100%|██████████|  354MB /  354MB, 32.5MB/s  
+23:17:06 saved 28s
+23:17:06 done (no eval)
+```
+
+</details>
+
+### [2026-11-28 23:17:24] Claude
+
+Training smoke test passed: 24 tiles loaded in 5 s, and the position input and config work. Next, an evaluator smoke test with two members: the smoke model and the existing 0.701 model.
+
+**Tool: Bash** — Smoke-test ensemble evaluator
+
+```
+cd /home/user/Spacenet-Speedrun; hf jobs uv run --flavor a10g-small --name sn4-smoke-ens -d -v hf://datasets/Rootkit29/spacenet2-speedrun:/sn2 -v hf://buckets/Rootkit29/sn2-runs:/out jobs/eval_sn4_ens.py --run sn4_smoke_ens --members /out/sn4_smoke_pos,/out/sn4cond_noflip_all_s15/model.pt@1.5 --combos "all;1" --limit 8 --workers 3 2>&1 | grep -o "id=[0-9a-f]*"
+```
+
+<details><summary>tool result</summary>
+
+```
+id=6b0b610954072e8b716f55e3
+```
+
+</details>
+
+### [2026-11-28 23:17:48] Claude
+
+While the evaluator smoke test runs, I'll write the false-positive filter. It runs locally for free on the per-building dumps.
+
+**Tool: Write**
+
+```
+"""SN4 false-positive filter and threshold choice, fitted on the tuning tiles only, applied once to the test tiles.
+
+cannab's 2019 winning solution ended with a LightGBM classifier that scored each predicted building and dropped the
+likely false positives. This is the same idea on the per-building dumps of jobs/eval_sn4_ens.py:
+
+  * rows: every predicted building, for every watershed setting in the grid, with its features (sn4_pp.FEATS), the
+    tile's look angle, the setting's thresholds and simple tile-level context, and whether it is a true positive;
+  * a gradient-boosted classifier P(true positive) is trained on the tuning tiles with 5-fold cross-validation
+    grouped by location (all 27 views of a location stay in one fold), giving out-of-fold scores;
+  * per look-angle band, the (watershed setting, score threshold) pair with the best out-of-fold F1 is chosen;
+  * the classifier refit on all tuning tiles scores the test buildings, and the chosen pairs give the test F1.
+
+Removing a prediction cannot create a new match here: watershed instances do not overlap, so each ground-truth
+building has at most one prediction with IoU >= 0.5, and F1 after filtering follows exactly from the kept rows.
+
+  python scripts/sn4_fpfilter.py <dir with inst_tune.npz, inst_test.npz, ens_results.json> <meta.json> <out.json>
+"""
+import json
+import sys
+from pathlib import Path
+
+import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "jobs"))
+from sn4_pp import FEATS  # noqa: E402
+
+BANDS = ("NADIR", "OFF", "VOFF")
+
+
+def band_of(ang):
+    return "NADIR" if ang <= 25 else ("OFF" if ang < 40 else "VOFF")
+
+
+def load(path, meta, grid):
+    z = np.load(path)
+    tids = z["tile_ids"]
+    ang = np.array([meta[t]["angle"] for t in tids], np.float32)
+    loc = np.array([meta[t]["loc"] for t in tids])
+    tile, setting = z["tile"], z["setting"].astype(np.int32)
+    f = z["feats"]
+    g = np.array([[s["t_mask"], s["t_seed"], s["min_seed"]] for s in grid], np.float32)
+    # tile-level context for each (tile, setting): number of buildings, mean building confidence
+    key = tile.astype(np.int64) * 1000 + setting
+    _, inv, cnt = np.unique(key, return_inverse=True, return_counts=True)
+    sum_body = np.bincount(inv, weights=f[:, FEATS.index("body_mean")])
+    X = np.column_stack([f, np.log1p(f[:, 0]), ang[tile], g[setting], cnt[inv], (sum_body / cnt)[inv]]).astype(np.float32)
+    names = FEATS + ["log_area", "angle", "t_mask", "t_seed", "min_seed", "tile_n", "tile_body_mean"]
+    return dict(X=X, names=names, tp=z["tp"].astype(bool), tile=tile, setting=setting, n_gt=z["n_gt"],
+                band=np.array([band_of(a) for a in ang]), loc=loc, tids=tids)
+
+
+def f1_of(tp, n_pred, n_gt):
+    return 2 * tp / max(n_pred + n_gt, 1)
+
+
+def band_curves(d, score, thresholds, n_set):
+    """-> {band: array (n_set, n_thr) of F1} keeping rows with score >= thr."""
+    out = {}
+    for b in BANDS:
+        tiles_b = np.where(d["band"] == b)[0]
+        n_gt = int(d["n_gt"][tiles_b].sum())
+        rows_b = np.isin(d["tile"], tiles_b)
+        F = np.zeros((n_set, len(thresholds)))
+        for s in range(n_set):
+            r = rows_b & (d["setting"] == s)
+            sc, tp = score[r], d["tp"][r]
+            for k, t in enumerate(thresholds):
+                keep = sc >= t
+                F[s, k] = f1_of(int(tp[keep].sum()), int(keep.sum()), n_gt)
+        out[b] = F
+    return out
+
+
+def main():
+    import lightgbm as lgb
+
+    src, meta_path, out_path = Path(sys.argv[1]), Path(sys.argv[2]), Path(sys.argv[3])
+    meta = json.loads(meta_path.read_text())
+    res = json.loads((src / "ens_results.json").read_text())
+    grid = res["grid"]
+    tune, test = load(src / "inst_tune.npz", meta, grid), load(src / "inst_test.npz", meta, grid)
+    print(f"tune rows {len(tune['tp']):,} on {len(tune['tids'])} tiles; test rows {len(test['tp']):,} on "
+          f"{len(test['tids'])} tiles; {len(grid)} settings")
+    params = dict(objective="binary", learning_rate=0.05, 
+… [truncated]
+```
+
+<details><summary>tool result</summary>
+
+```
+File created successfully at: /home/user/Spacenet-Speedrun/scripts/sn4_fpfilter.py (file state is current in your context — no need to Read it back)
+```
+
+</details>
+
+**Tool: Bash** — Wait for evaluator smoke test
+
+```
+until hf jobs inspect 6b0b610954072e8b716f55e3 2>&1 | grep -qE "'stage': '(COMPLETED|ERROR|CANCELED)'"; do sleep 15; done; hf jobs inspect 6b0b610954072e8b716f55e3 2>&1 | grep -oE "'stage': '[A-Z]+'[^}]*"; hf jobs logs 6b0b610954072e8b716f55e3 2>&1 | grep -v Hint | grep -viE "download|^ *$|reconstructing" | tail -25
+```
+
+<details><summary>tool result</summary>
+
+```
+'stage': 'COMPLETED'
+Installed 54 packages in 695ms
+23:18:23 members [('sn4_smoke_pos', 'tu-convnext_base.fb_in22k_ft_in1k', 2.0, True), ('sn4cond_noflip_all_s15', 'tu-convnext_base.fb_in22k_ft_in1k', 1.5, False)]
+23:18:23 tune 8 tiles, test 8, combos [[0, 1], [1]], grid 18, workers 3
+23:18:42 tune combo0 0.0 {'NADIR': np.float64(0.0), 'OFF': np.float64(0.0), 'VOFF': np.float64(0.0)}
+23:18:42 tune combo1 0.2659 {'NADIR': np.float64(0.7976), 'OFF': np.float64(0.0), 'VOFF': np.float64(0.0)}
+23:18:42 tune single0 0.0 {'NADIR': np.float64(0.0), 'OFF': np.float64(0.0), 'VOFF': np.float64(0.0)}
+23:18:42 tune single1 0.2659 {'NADIR': np.float64(0.7976), 'OFF': np.float64(0.0), 'VOFF': np.float64(0.0)}
+23:18:42 chosen combo [1] ['sn4cond_noflip_all_s15']
+23:18:52 test ens_tuned_pp 0.2623 {'NADIR': np.float64(0.7869), 'OFF': np.float64(0.0), 'VOFF': np.float64(0.0)}
+23:18:52 test ens_oracle_pp_DO_NOT_REPORT 0.2659 {'NADIR': np.float64(0.7978), 'OFF': np.float64(0.0), 'VOFF': np.float64(0.0)}
+23:18:52 test single0_sn4_smoke_pos 0.0 {'NADIR': np.float64(0.0), 'OFF': np.float64(0.0), 'VOFF': np.float64(0.0)}
+23:18:52 test single1_sn4cond_noflip_all_s15 0.2623 {'NADIR': np.float64(0.7869), 'OFF': np.float64(0.0), 'VOFF': np.float64(0.0)}
+23:18:52 done 49 s
+```
+
+</details>
+
+**Tool: Bash** — Validate dumps and FP filter script on smoke data
+
+```
+cd /tmp/claude-0/-home-user-Spacenet-Speedrun/61e31294-75af-5952-a791-65cc8fe6ce10/scratchpad && mkdir -p smoke_ens && for f in inst_tune.npz inst_test.npz ens_results.json; do hf buckets cp hf://buckets/Rootkit29/sn2-runs/sn4_smoke_ens/$f smoke_ens/$f >/dev/null 2>&1; done; python3 -c "
+import numpy as np; z=np.load('smoke_ens/inst_test.npz'); print({k:z[k].shape for k in z.files}); print(z['feats'][:2].round(3), z['tp'][:10], z['best_iou'][:10])"; cd /home/user/Spacenet-Speedrun && sed -i 's/for k in range(5):/for k in range(min(5, len(locs))):/' scripts/sn4_fpfilter.py && python3 scripts/sn4_fpfilter.py /tmp/claude-0/-home-user-Spacenet-Speedrun/61e31294-75af-5952-a791-65cc8fe6ce10/scratchpad/smoke_ens /tmp/claude-0/-home-user-Spacenet-Speedrun/61e31294-75af-5952-a791-65cc8fe6ce10/scratchpad/sn4n_meta.json /tmp/claude-0/-home-user-Spacenet-Speedrun/61e31294-75af-5952-a791-65cc8fe6ce10/scratchpad/smoke_ens/fp.json 2>&1 | tail -12; hf jobs logs 6b0b5fa96c5d61fff18e4f6c 2>&1 | grep shard | tail -1
+```
+
+<details><summary>tool result</summary>
+
+```
+{'tile_ids': (8,), 'feats': (3360, 12), 'tile': (3360,), 'setting': (3360,), 'best_iou': (3360,), 'tp': (3360,), 'n_gt': (8,)}
+[[6.606250e+02 1.270000e+03 2.733000e+03 8.970000e-01 9.970000e-01
+  4.230000e-01 0.000000e+00 1.050000e-01 9.550000e-01 5.560000e-01
+  1.800000e+01 1.000000e+00]
+ [1.216125e+03 2.748000e+03 4.992000e+03 9.320000e-01 1.000000e+00
+  4.040000e-01 0.000000e+00 8.900000e-02 9.590000e-01 5.950000e-01
+  2.200000e+01 0.000000e+00]] [ True  True  True  True  True False False False  True  True] [0.807  0.774  0.724  0.836  0.877  0.4338 0.     0.     0.678  0.875 ]
+  "mean_of_bands_f1": 0.2623,
+  "NADIR": 0.7869,
+  "OFF": 0.0,
+  "VOFF": 0.0
+ },
+ "no_filter": {
+  "mean_of_bands_f1": 0.2623,
+  "NADIR": 0.7869,
+  "OFF": 0.0,
+  "VOFF": 0.0
+ }
+}
+shard 4 (5000/25595) 0.18 GB 342s
+[This command modified 1 file you've previously read: scripts/sn4_fpfilter.py. Call Read before editing.]
+```
+
+</details>
+
+**Tool: Bash** — Wait for mask packing to finish
+
+```
+until hf jobs inspect 6b0b5fa96c5d61fff18e4f6c 2>&1 | grep -qE "'stage': '(COMPLETED|ERROR|CANCELED)'"; do sleep 30; done; hf jobs inspect 6b0b5fa96c5d61fff18e4f6c 2>&1 | grep -oE "'stage': '[A-Z]+'[^}]*"; hf jobs logs 6b0b5fa96c5d61fff18e4f6c 2>&1 | grep -v Hint | tail -4
+```
+
+<details><summary>tool result</summary>
+
+```
+Command running in background with ID: bndnp01t8. Output is being written to: /tmp/claude-0/-home-user-Spacenet-Speedrun/61e31294-75af-5952-a791-65cc8fe6ce10/tasks/bndnp01t8.output. You will be notified when it completes. To check interim output, use Read on that file path.
+```
+
+</details>
+
+**Tool: Bash** — Commit pipeline code
+
+```
+cd /home/user/Spacenet-Speedrun; git add jobs/pack_sn4_masks.py jobs/sn4_pp.py jobs/eval_sn4_ens.py scripts/sn4_fpfilter.py jobs/train_sn4.py && git commit -qm "SN4 win attempt: packed 2x masks, fast image loading, position input, ensemble evaluator with per-building dumps, FP filter
+
+- pack_sn4_masks: pre-render 2x training masks once as compressed PNG shards (79 GB raw -> ~1 GB)
+- train_sn4: whole-file image reads (cv2.imread through the bucket mount ran at ~10 MB/s), --pos, --masks,
+  --no_eval, config.json per model
+- sn4_pp: bbox-local watershed instance extraction (6x faster, identical polygons) with per-building features
+- eval_sn4_ens: ensembles of members with their own scale/conditioning, combo choice on tuning tiles,
+  per-building dumps for tune and test
+- sn4_fpfilter: LightGBM false-positive filter fitted on tuning tiles (location-grouped CV), applied once to test
+
+Co-Authored-By: Claude Opus 5.5 <[redacted-email]>
+Claude-Session: https://claude.ai/code/session_01Bpfo8JjgRjmpSjxJZ5fvjr" && git push -q -u origin claude/loving-feynman-notiff 2>&1 | tail -1; git log --oneline -1
+```
+
+<details><summary>tool result</summary>
+
+```
+ef9af1e SN4 win attempt: packed 2x masks, fast image loading, position input, ensemble evaluator with per-building dumps, FP filter
+```
+
+</details>
+
+**Tool: Bash** — Full-scale evaluator run on the 0.701 model
+
+```
+cd /home/user/Spacenet-Speedrun; hf jobs uv run --flavor a100-large --name sn4-ens-m0 -d -v hf://datasets/Rootkit29/spacenet2-speedrun:/sn2 -v hf://buckets/Rootkit29/sn2-runs:/out jobs/eval_sn4_ens.py --run sn4_ens_m0 --members /out/sn4cond_noflip_all_s15/model.pt@1.5 --scale 1.5 --workers 11 2>&1 | grep -o "id=[0-9a-f]*"
+```
+
+<details><summary>tool result</summary>
+
+```
+id=6b0b619a6c5d61fff18e556b
+```
+
+</details>
+
+**Tool: Bash** — Wait for M0 evaluator run
+
+```
+until hf jobs inspect 6b0b619a6c5d61fff18e556b 2>&1 | grep -qE "'stage': '(COMPLETED|ERROR|CANCELED)'"; do sleep 30; done; hf jobs inspect 6b0b619a6c5d61fff18e556b 2>&1 | grep -oE "'stage': '[A-Z]+'[^}]*|'running_secs': [0-9]+"; hf jobs logs 6b0b619a6c5d61fff18e556b 2>&1 | grep -v Hint | grep -E "tune|test|chosen|done|Error|Traceback|tiles 1000" | tail -12
+```
+
+<details><summary>tool result</summary>
+
+```
+Command running in background with ID: bjdu86fzk. Output is being written to: /tmp/claude-0/-home-user-Spacenet-Speedrun/61e31294-75af-5952-a791-65cc8fe6ce10/tasks/bjdu86fzk.output. You will be notified when it completes. To check interim output, use Read on that file path.
+```
+
+</details>
+
+### [2026-11-28 23:19:59] Claude
+
+Two background jobs are running: the mask packing (needed before training) and a full-scale evaluator check on the 0.701 model. I'll launch the four training runs as soon as the masks are ready.
+
+## [2026-11-28 23:31:49] User
+
+<task-notification>
+<task-id>bjdu86fzk</task-id>
+<tool-use-id>toolu_01HWpaSMveSA5efoS9aVy1EY</tool-use-id>
+<output-file>/tmp/claude-0/-home-user-Spacenet-Speedrun/61e31294-75af-5952-a791-65cc8fe6ce10/tasks/bjdu86fzk.output</output-file>
+<status>completed</status>
+<summary>Background command "Wait for M0 evaluator run" completed (exit code 0)</summary>
+</task-notification>
+
+**Tool: Bash** — Read M0 evaluator result
+
+```
+cat /tmp/claude-0/-home-user-Spacenet-Speedrun/61e31294-75af-5952-a791-65cc8fe6ce10/tasks/bjdu86fzk.output; hf jobs logs 6b0b5fa96c5d61fff18e4f6c 2>&1 | grep shard | tail -1
+```
+
+<details><summary>tool result</summary>
+
+```
+'stage': 'COMPLETED'
+'running_secs': 694
+23:21:00 tune 1296 tiles, test 1080, combos [[0]], grid 18, workers 11
+23:25:43 tiles 1000 / 1296 311s
+23:27:09 tune combo0 0.671 {'NADIR': np.float64(0.7933), 'OFF': np.float64(0.7027), 'VOFF': np.float64(0.5169)}
+23:27:11 chosen combo [0] ['sn4cond_noflip_all_s15']
+23:31:07 tiles 1000 / 1080 635s
+23:31:29 test ens_tuned_pp 0.7047 {'NADIR': np.float64(0.8143), 'OFF': np.float64(0.7396), 'VOFF': np.float64(0.5603)}
+23:31:29 test ens_oracle_pp_DO_NOT_REPORT 0.7053 {'NADIR': np.float64(0.8148), 'OFF': np.float64(0.7409), 'VOFF': np.float64(0.5603)}
+23:31:29 done 657 s
+
+[exited with code 0]
+shard 16 (17000/25595) 0.62 GB 1116s
+```
+
+</details>
+
+### [2026-11-28 23:31:59] Claude
+
+The full-scale evaluator ran in 11 minutes ($0.48). The wider grid alone moves the 0.701 model to **0.7047**. Now the false-positive filter on its per-building dumps:
+
+**Tool: Bash** — Run FP filter on M0 dumps
+
+```
+SP=/tmp/claude-0/-home-user-Spacenet-Speedrun/61e31294-75af-5952-a791-65cc8fe6ce10/scratchpad; mkdir -p $SP/ens_m0 && for f in inst_tune.npz inst_test.npz ens_results.json; do hf buckets cp hf://buckets/Rootkit29/sn2-runs/sn4_ens_m0/$f $SP/ens_m0/$f >/dev/null 2>&1; done; ls -la $SP/ens_m0; cd /home/user/Spacenet-Speedrun && time python3 scripts/sn4_fpfilter.py $SP/ens_m0 $SP/sn4n_meta.json $SP/ens_m0/fp.json 2>&1 | tail -40
+```
+
+<details><summary>tool result</summary>
+
+```
+total 18568
+drwxr-xr-x  2 root root     4096 Nov 28 23:32 .
+drwx------ 22 root root     4096 Nov 28 23:32 ..
+-rw-r--r--  1 root root     4733 Nov 28 23:32 ens_results.json
+-rw-r--r--  1 root root  7512971 Nov 28 23:32 inst_test.npz
+-rw-r--r--  1 root root 11480239 Nov 28 23:32 inst_tune.npz
+tune rows 1,335,381 on 1296 tiles; test rows 880,470 on 1080 tiles; 18 settings
+fold 0: 305,847 rows
+fold 1: 338,763 rows
+fold 2: 211,509 rows
+fold 3: 309,297 rows
+fold 4: 169,965 rows
+NADIR {'baseline_setting': 11, 'baseline_tune_f1': 0.7933, 'setting': 6, 'thr': 0.32, 'oof_tune_f1': 0.7961, 'pp': {'t_mask': 0.3, 't_seed': 0.7, 'min_seed': 60}}
+OFF {'baseline_setting': 11, 'baseline_tune_f1': 0.7027, 'setting': 8, 'thr': 0.3, 'oof_tune_f1': 0.706, 'pp': {'t_mask': 0.3, 't_seed': 0.8, 'min_seed': 60}}
+VOFF {'baseline_setting': 5, 'baseline_tune_f1': 0.5169, 'setting': 4, 'thr': 0.24, 'oof_tune_f1': 0.5255, 'pp': {'t_mask': 0.25, 't_seed': 0.9, 'min_seed': 60}}
+{
+ "gbm": {
+  "mean_of_bands_f1": 0.7128,
+  "NADIR": 0.8213,
+  "OFF": 0.7462,
+  "VOFF": 0.5709
+ },
+ "body_mean": {
+  "mean_of_bands_f1": 0.7093,
+  "NADIR": 0.819,
+  "OFF": 0.7438,
+  "VOFF": 0.5652
+ },
+ "no_filter": {
+  "mean_of_bands_f1": 0.7047,
+  "NADIR": 0.8143,
+  "OFF": 0.7396,
+  "VOFF": 0.5603
+ }
+}
+
+real	1m33.091s
+user	5m48.415s
+sys	0m1.766s
+```
+
+</details>
+
+**Tool: Bash** — Extend grid; save M0 results
+
+```
+cd /home/user/Spacenet-Speedrun; sed -i 's/itertools.product((0.25, 0.3, 0.4), (0.7, 0.8, 0.9), (60, 120))\]/itertools.product((0.2, 0.25, 0.3, 0.4), (0.7, 0.8, 0.9), (60, 120))]/' jobs/eval_sn4_ens.py; grep -n "itertools.product" jobs/eval_sn4_ens.py; mkdir -p results/sn4_win && cp /tmp/claude-0/-home-user-Spacenet-Speedrun/61e31294-75af-5952-a791-65cc8fe6ce10/scratchpad/ens_m0/ens_results.json results/sn4_win/m0_ens_results.json && cp /tmp/claude-0/-home-user-Spacenet-Speedrun/61e31294-75af-5952-a791-65cc8fe6ce10/scratchpad/ens_m0/fp.json results/sn4_win/m0_fpfilter.json
+```
+
+<details><summary>tool result</summary>
+
+```
+186:            itertools.product((0.2, 0.25, 0.3, 0.4), (0.7, 0.8, 0.9), (60, 120))]
+[This command modified 1 file you've previously read: jobs/eval_sn4_ens.py. Call Read before editing.]
+```
+
+</details>
+
+**Tool: Bash** — Wait for packing to finish
+
+```
+until hf jobs inspect 6b0b5fa96c5d61fff18e4f6c 2>&1 | grep -qE "'stage': '(COMPLETED|ERROR|CANCELED)'"; do sleep 20; done; hf jobs logs 6b0b5fa96c5d61fff18e4f6c 2>&1 | grep -v Hint | tail -3
+```
+
+<details><summary>tool result</summary>
+
+```
+shard 25 (25595/25595) 0.93 GB 1630s
+read-back 1000 masks (1800, 1800) uint8 0 0.3s
+done 1631s
+```
+
+</details>
+
+**Tool: Bash** — Verify packed masks contain buildings
+
+```
+cd /tmp/claude-0/-home-user-Spacenet-Speedrun/61e31294-75af-5952-a791-65cc8fe6ce10/scratchpad && hf buckets cp hf://buckets/Rootkit29/sn2-runs/xds/sn4n/masks_s20/shard_003.pkl shard3.pkl >/dev/null 2>&1 && python3 -c "
+import pickle,cv2,numpy as np
+s=pickle.load(open('shard3.pkl','rb')); ks=list(s)[:200]
+nz=[(cv2.imdecode(np.frombuffer(s[k],np.uint8),-1)&1).mean() for k in ks]
+print(len(s), 'tiles; frac with buildings', np.mean([v>0 for v in nz]), 'mean body frac', np.mean(nz))"; rm -f shard3.pkl
+```
+
+<details><summary>tool result</summary>
+
+```
+1000 tiles; frac with buildings 0.93 mean body frac 0.09272785339506173
+Shell cwd was reset to /home/user/Spacenet-Speedrun
+```
+
+</details>
+
+### [2026-11-28 23:40:42] Claude
+
+Masks are good: 93% of tiles have buildings, about 9% of pixels. Launching the four ensemble members in parallel. All use angle input, no flips, all ~950 locations and 2× upsampling.
+
+**Tool: Bash** — Launch four training jobs
+
+```
+cd /home/user/Spacenet-Speedrun; COMMON="--cond --no_geo_aug --no_eval --scale 2.0 --workers 10"; M="-v hf://datasets/Rootkit29/spacenet2-speedrun:/sn2 -v hf://buckets/Rootkit29/sn2-runs:/out"
+launch(){ hf jobs uv run --flavor a100-large --name "$1" -d $M jobs/train_sn4.py --run "$@" 2>&1 | grep -o "id=[0-9a-f]*" | sed "s/^/$1 /"; }
+launch sn4w_b $COMMON --steps 40000 --seed 1
+launch sn4w_b_pos $COMMON --pos --steps 40000 --seed 2
+launch sn4w_l_pos $COMMON --pos --encoder tu-convnext_large.fb_in22k_ft_in1k --steps 30000 --lr 1.5e-4 --seed 3
+launch sn4w_clip_pos $COMMON --pos --encoder tu-convnext_base.clip_laion2b_augreg_ft_in12k_in1k --steps 40000 --seed 4
+```
+
+<details><summary>tool result</summary>
+
+```
+sn4w_b id=6b0b668054072e8b716f5fef
+sn4w_b_pos id=6b0b668254072e8b716f5ff3
+sn4w_l_pos id=6b0b66846c5d61fff18e5c71
+sn4w_clip_pos id=6b0b668654072e8b716f5fff
+```
+
+</details>
+
+**Tool: TaskUpdate**
+
+```
+{
+ "taskId": "19",
+ "status": "completed"
+}
+```
+
+<details><summary>tool result</summary>
+
+```
+Updated task #19 status
+```
+
+</details>
+
+**Tool: TaskUpdate**
+
+```
+{
+ "taskId": "20",
+ "status": "in_progress"
+}
+```
+
+<details><summary>tool result</summary>
+
+```
+Updated task #20 status
+```
+
+</details>
+
+**Tool: Bash** — Wait until all four jobs reach step 1000
+
+```
+until [ $(for j in 6b0b668054072e8b716f5fef 6b0b668254072e8b716f5ff3 6b0b66846c5d61fff18e5c71 6b0b668654072e8b716f5fff; do hf jobs logs $j 2>&1 | grep -cE "step 1000/|Error|Traceback"; done | paste -sd+ | bc) -ge 4 ]; do sleep 30; done; for j in 6b0b668054072e8b716f5fef 6b0b668254072e8b716f5ff3 6b0b66846c5d61fff18e5c71 6b0b668654072e8b716f5fff; do echo "== $j"; hf jobs logs $j 2>&1 | grep -E "collects|loaded|packed|step 1000/|Error|Traceback" | tail -5; done
+```
+
+<details><summary>tool result</summary>
+
+```
+Command did not complete within its 600s timeout and was moved to the background (ID: bccwlrlsz). Output is being written to: /tmp/claude-0/-home-user-Spacenet-Speedrun/61e31294-75af-5952-a791-65cc8fe6ce10/tasks/bccwlrlsz.output. You will be notified when it completes. If it is still running after 30m in the background, it will be stopped and you will be notified. It is running now: do not start a second copy while it runs. If it is no longer needed, stop it with TaskStop. No output had been read from it when it was moved. A program that buffers its output, or a pipe into one such as tail, can keep the output file empty until the command finishes. To check interim output, use Read on that file path.
+```
+
+</details>
+
+**Tool: Bash** — Check training job progress
+
+```
+for j in 6b0b668054072e8b716f5fef 6b0b668254072e8b716f5ff3 6b0b66846c5d61fff18e5c71 6b0b668654072e8b716f5fff; do echo "== $j $(hf jobs inspect $j 2>&1 | grep -oE "'stage': '[A-Z]+'")"; hf jobs logs $j 2>&1 | grep -E "collects|loaded|packed|step [0-9]+/|Error|Traceback|Killed" | tail -3; done
+```
+
+<details><summary>tool result</summary>
+
+```
+== 6b0b668054072e8b716f5fef 'stage': 'RUNNING'
+ Downloaded nvidia-cudnn-cu13
+ Downloaded torch
+23:41:38 collects 27, train 24299, tune 1296 (48 locations), test 1080, in_ch 31, scale 2.0
+== 6b0b668254072e8b716f5ff3 'stage': 'RUNNING'
+ Downloaded nvidia-cudnn-cu13
+ Downloaded torch
+23:41:39 collects 27, train 24299, tune 1296 (48 locations), test 1080, in_ch 33, scale 2.0
+== 6b0b66846c5d61fff18e5c71 'stage': 'RUNNING'
+ Downloaded nvidia-cudnn-cu13
+ Downloaded torch
+23:41:38 collects 27, train 24299, tune 1296 (48 locations), test 1080, in_ch 33, scale 2.0
+== 6b0b668654072e8b716f5fff 'stage': 'RUNNING'
+ Downloaded nvidia-cudnn-cu13
+ Downloaded torch
+23:45:18 collects 27, train 24299, tune 1296 (48 locations), test 1080, in_ch 33, scale 2.0
+```
+
+</details>
+
+**Tool: Bash** — Check time and latest log
+
+```
+date -u +%H:%M:%S; hf jobs logs 6b0b668054072e8b716f5fef 2>&1 | tail -2
+```
+
+<details><summary>tool result</summary>
+
+```
+23:51:31
+23:41:38 collects 27, train 24299, tune 1296 (48 locations), test 1080, in_ch 31, scale 2.0
+Hint: If the job is still running, use `hf jobs logs -f 6b0b668054072e8b716f5fef` to stream new logs until it completes.
+```
+
+</details>
+
+### [2026-11-28 23:51:39] Claude
+
+All four jobs are loading images at the same time (128 GB in total), so it takes longer than the single-job test suggested. The watcher will report once they reach step 1000.
+
+**Tool: Bash** — Commit and push pending changes
+
+```
+cd /home/user/Spacenet-Speedrun; git status --short; git add -A jobs/ results/ scripts/ && git commit -qm "SN4: wider grid (t_mask 0.2), M0 evaluator + FP filter results (0.7047 -> 0.7128)
+
+Co-Authored-By: Claude Opus 5.5 <[redacted-email]>
+Claude-Session: https://claude.ai/code/session_01Bpfo8JjgRjmpSjxJZ5fvjr" && git push -q -u origin claude/loving-feynman-notiff 2>&1 | tail -1; git status --short | wc -l
+```
+
+<details><summary>tool result</summary>
+
+```
+ M jobs/eval_sn4_ens.py
+?? results/sn4_win/
+0
+```
+
+</details>
+
+### [2026-11-28 23:51:54] Claude
+
+I've started a serious attempt to beat cannab's 0.730 on SN4; the four main training runs are going now. Our best before tonight was 0.701.
+
+**What I've done so far:**
+- **Post-processing:**
+  - The watershed post-processing now runs 6× faster with identical output. That made a wider threshold grid affordable, and the grid alone moves the existing 0.701 model to 0.705.
+  - It also records every predicted building with its features, so I can run a false-positive filter like cannab's LightGBM here at no cost. That filter takes the same single model to **0.713**. Its estimate on held-out tuning locations predicted the gain before it was checked on test.
+- **Faster, lighter training data:**
+  - Image loading was slow because of how OpenCV reads files through the bucket mount. Reading each file whole fixes it.
+  - Masks at 2× for all locations would have needed 79 GB of RAM. They are now pre-rendered once into a 0.93 GB compressed set.
+- **Ensemble training is under way.** Four models are training in parallel on separate A100s. All of them use angle input, no flips, all ~950 locations and 2× upsampling, with longer training than before:
+
+  | Run | Backbone | Tile-position input | Steps |
+  |---|---|---|---|
+  | `sn4w_b` | ConvNeXt-B | no | 40k |
+  | `sn4w_b_pos` | ConvNeXt-B | yes (cannab's idea) | 40k |
+  | `sn4w_l_pos` | ConvNeXt-L | yes | 30k |
+  | `sn4w_clip_pos` | CLIP-pretrained ConvNeXt-B | yes | 40k |
+
+  The two ConvNeXt-B runs differ only in the position input, so comparing them measures it.
+
+**Next:** the training should take about 2.5–3.5 hours. After that comes one ensemble scoring job (about 30 minutes). Ensemble choice and thresholds are fitted only on the held-out tuning locations; the 40 test locations are scored once at the end. The 0.701 model joins as a fifth candidate member.
+
+**Cost:** expected about $35 of HF credit; about $2.50 is spent so far. Another session is also running four A100 jobs on the same account, so credit could run out mid-run. If it does, the jobs stop and I'll tell you.
+
+**Caveat:** a score above 0.730 would be on our 40 held-out Atlanta locations, not the official test set, whose labels were never released. I'll present it as comparable to the leaderboard, not as an official win.
+
+## [2026-11-29 00:20:58] User
+
+<task-notification>
+<task-id>bccwlrlsz</task-id>
+<tool-use-id>toolu_01NuAfPRxDE7hnFu7v6MWA5V</tool-use-id>
+<output-file>/tmp/claude-0/-home-user-Spacenet-Speedrun/61e31294-75af-5952-a791-65cc8fe6ce10/tasks/bccwlrlsz.output</output-file>
+<status>killed</status>
+<summary>Background command "Wait until all four jobs reach step 1000" was stopped after reaching its background time limit</summary>
+<note>If the work in progress still needs it, start it again with `run_in_background` and a longer `timeout`. If it already had the longest `timeout` allowed, do not restart it. Either way, report that it was stopped.</note>
+</task-notification>
+
+**Tool: Bash** — Check training job progress
+
+```
+date -u +%H:%M; for j in 6b0b668054072e8b716f5fef 6b0b668254072e8b716f5ff3 6b0b66846c5d61fff18e5c71 6b0b668654072e8b716f5fff; do echo "== $j $(hf jobs inspect $j 2>&1 | grep -oE "'stage': '[A-Z]+'[^}]*")"; hf jobs logs $j 2>&1 | grep -E "loaded|packed|step [0-9]+/|Error|Traceback|Killed" | tail -3; done
+```
+
+<details><summary>tool result</summary>
+
+```
+00:21
+== 6b0b668054072e8b716f5fef 'stage': 'ERROR', 'message': 'Job timeout'
+ Downloaded nvidia-cublas
+ Downloaded nvidia-cudnn-cu13
+ Downloaded torch
+== 6b0b668254072e8b716f5ff3 'stage': 'ERROR', 'message': 'Job timeout'
+ Downloaded nvidia-cublas
+ Downloaded nvidia-cudnn-cu13
+ Downloaded torch
+== 6b0b66846c5d61fff18e5c71 'stage': 'ERROR', 'message': 'Job timeout'
+ Downloaded nvidia-cublas
+ Downloaded nvidia-cudnn-cu13
+ Downloaded torch
+== 6b0b668654072e8b716f5fff 'stage': 'ERROR', 'message': 'Job timeout'
+ Downloaded nvidia-cublas
+ Downloaded nvidia-cudnn-cu13
+ Downloaded torch
+```
+
+</details>
+
+### [2026-11-29 00:21:10] Claude
+
+All four jobs failed with "Job timeout", and none of them ever logged "loaded images". Let me check how the earlier long jobs were launched.
+
+**Tool: Bash** — Find timeout flags used before; inspect durations
+
+```
+grep -o 'hf jobs uv run[^"]*sn4-noflip-all[^"]*' /root/.claude/projects/-home-user-Spacenet-Speedrun/61e31294-75af-5952-a791-65cc8fe6ce10.jsonl | head -3; grep -o '\-\-timeout [0-9a-z]*' /root/.claude/projects/-home-user-Spacenet-Speedrun/61e31294-75af-5952-a791-65cc8fe6ce10.jsonl | sort | uniq -c; for j in 6b0b668054072e8b716f5fef; do hf jobs inspect $j 2>&1 | grep -oE "'durations'[^}]*\}|'running_secs': [0-9]+"; hf jobs logs $j 2>&1 | grep -v Hint | tail -3; done
+```
+
+<details><summary>tool result</summary>
+
+```
+hf jobs uv run --flavor a100-large --timeout 300m -d --name sn4-noflip-all -v hf://datasets/Rootkit29/spacenet2-speedrun:/sn2 -v hf://buckets/Rootkit29/sn2-runs:/out jobs/train_sn4.py --run sn4cond_noflip_all_s15 --xds /out/xds/sn4all --cond --scale 1.5 --no_geo_aug 2>&1 | grep -oE 'id=[0-9a-f]{24}|Error.*' | head -1)\
+hf jobs uv run --flavor a100-large --timeout 300m -d --name sn4-noflip-all -v hf://datasets/Rootkit29/spacenet2-speedrun:/sn2 -v hf://buckets/Rootkit29/sn2-runs:/out jobs/train_sn4.py --run sn4cond_noflip_all_s15 --xds /out/xds/sn4all --cond --scale 1.5 --no_geo_aug 2>&1 | grep -oE 'id=[0-9a-f]{24}|Error.*' | head -1)\
+hf jobs uv run --flavor a100-large --timeout 300m -d --name sn4-noflip-all -v hf://datasets/Rootkit29/spacenet2-speedrun:/sn2 -v hf://buckets/Rootkit29/sn2-runs:/out jobs/train_sn4.py --run sn4cond_noflip_all_s15 --xds /out/xds/sn4n --cond --scale 1.5 --no_geo_aug 2>&1 | grep -oE 'id=[0-9a-f]{24}|Error.*' | head -1)\
+      8 --timeout 
+      4 --timeout 120m
+     16 --timeout 150m
+      4 --timeout 15m
+      6 --timeout 1h
+      2 --timeout 200m
+     16 --timeout 20h
+      2 --timeout 20m
+      8 --timeout 270m
+     26 --timeout 2h
+      2 --timeout 2h30m
+     10 --timeout 2m
+      4 --timeout 300m
+     12 --timeout 30m
+     12 --timeout 3h
+      8 --timeout 40m
+     11 --timeout 4h
+      4 --timeout 4h30m
+     21 --timeout 5h
+      4 --timeout 5m
+      5 --timeout 6h
+     34 --timeout 90m
+'running_secs': 1793
+ Downloaded torch
+Installed 54 packa
+… [104 more chars]
+```
+
+</details>
+
+**Tool: Bash** — Add load progress logging; relaunch one job
+
+```
+cd /home/user/Spacenet-Speedrun; python3 - <<'EOF'
+from pathlib import Path
+p=Path("jobs/train_sn4.py");s=p.read_text()
+a='''        with ThreadPoolExecutor(32) as ex:
+            imgs = list(ex.map(load, train_ids))
+'''
+assert a in s
+s=s.replace(a,'''        imgs = []
+        with ThreadPoolExecutor(32) as ex:
+            for n, im in enumerate(ex.map(load, train_ids), 1):
+                imgs.append(im)
+                if n % 2000 == 0:
+                    log(f"loaded {n}/{len(train_ids)} images", f"{time.time() - t_start:.0f}s")
+''')
+p.write_text(s)
+EOF
+COMMON="--cond --no_geo_aug --no_eval --scale 2.0 --workers 10"; M="-v hf://datasets/Rootkit29/spacenet2-speedrun:/sn2 -v hf://buckets/Rootkit29/sn2-runs:/out"
+hf jobs uv run --flavor a100-large --timeout 6h --name sn4w_b -d $M jobs/train_sn4.py --run sn4w_b $COMMON --steps 40000 --seed 1 2>&1 | grep -o "id=[0-9a-f]*"
+```
+
+<details><summary>tool result</summary>
+
+```
+id=6b0b700954072e8b716f6e9f
+```
+
+</details>
+
+**Tool: Bash** — Measure image loading rate
+
+```
+until hf jobs logs 6b0b700954072e8b716f6e9f 2>&1 | grep -qE "loaded 4000|Error|Traceback"; do sleep 20; done; date -u +%H:%M:%S; hf jobs logs 6b0b700954072e8b716f6e9f 2>&1 | grep -E "collects|loaded" | tail -4
+```
+
+<details><summary>tool result</summary>
+
+```
+00:28:35
+ Downloaded torch
+00:22:14 collects 27, train 24299, tune 1296 (48 locations), test 1080, in_ch 31, scale 2.0
+00:25:16 loaded 2000/24299 images 191s
+00:28:17 loaded 4000/24299 images 372s
+```
+
+</details>
+
+**Tool: Write**
+
+```
+# /// script
+# dependencies = []
+# ///
+"""HF Job (CPU): pack the SN4 tile PNGs (bytes as-is) into ~1 GB shards.
+
+Through the bucket mount a GPU job read the 25 k individual PNGs at ~11 files/s (37 min per training job), while
+single large files read at ~240 MB/s. Shards turn the per-job load into ~30 large reads.
+Output: <xds>/images_packed/shard_NNN.pkl ({tile id: PNG bytes}) and index.json ({tile id: shard}).
+"""
+import argparse
+import json
+import pickle
+import time
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--xds", default="/out/xds/sn4n")
+    ap.add_argument("--shard", type=int, default=800)
+    ap.add_argument("--threads", type=int, default=128)
+    a = ap.parse_args()
+    t0 = time.time()
+    d = Path(a.xds)
+    sp = json.loads((d / "splits.json").read_text())
+    ids = sp["train"] + sp["test"]
+    out = d / "images_packed"
+    out.mkdir(parents=True, exist_ok=True)
+    index, shard, k, nb = {}, {}, 0, 0
+    with ThreadPoolExecutor(a.threads) as ex:
+        for n, (tid, b) in enumerate(zip(ids, ex.map(lambda i: (d / "images" / f"{i}.png").read_bytes(), ids)), 1):
+            shard[tid] = b
+            index[tid] = k
+            nb += len(b)
+            if len(shard) == a.shard or n == len(ids):
+                (out / f"shard_{k:03d}.pkl").write_bytes(pickle.dumps(shard, protocol=5))
+                el = time.time() - t0
+                print(f"shard {k} ({n}/{len(ids)}) {nb / 1e9:.1f} GB {el:.0f}s {n / el:.0f} files/s", flush=True)
+                shard, k = {}, k + 1
+    (out / "index.json").write_text(json.dumps(index))
+    t = time.time()
+    s = pickle.loads((out / "shard_000.pkl").read_bytes())
+    print("read-back", len(s), f"{sum(map(len, s.values())) / 1e9:.2f} GB in {time.time() - t:.1f}s", flush=True)
+    print("done", f"{time.time() - t0:.0f}s", flush=True)
+
+
+if __name__ == "__main__":
+    main()
+
+```
+
+<details><summary>tool result</summary>
+
+```
+File created successfully at: /home/user/Spacenet-Speedrun/jobs/pack_sn4_images.py (file state is current in your context — no need to Read it back)
+```
+
+</details>
+
+**Tool: Bash** — Bound memory and launch image packing
+
+```
+cd /home/user/Spacenet-Speedrun; python3 - <<'EOF'
+from pathlib import Path
+p=Path("jobs/pack_sn4_images.py");s=p.read_text()
+a=s[s.index("    index, shard, k, nb = {}, {}, 0, 0"):s.index('    (out / "index.json")')]
+s=s.replace(a,'''    index, nb = {}, 0
+    with ThreadPoolExecutor(a.threads) as ex:  # one shard at a time, so memory stays at ~1 shard
+        for k, lo in enumerate(range(0, len(ids), a.shard)):
+            chunk = ids[lo:lo + a.shard]
+            shard = dict(zip(chunk, ex.map(lambda i: (d / "images" / f"{i}.png").read_bytes(), chunk)))
+            (out / f"shard_{k:03d}.pkl").write_bytes(pickle.dumps(shard, protocol=5))
+            index.update({t: k for t in chunk})
+            nb += sum(map(len, shard.values()))
+            el = time.time() - t0
+            n = lo + len(chunk)
+            print(f"shard {k} ({n}/{len(ids)}) {nb / 1e9:.1f} GB {el:.0f}s {n / el:.0f} files/s", flush=True)
+''')
+p.write_text(s)
+EOF
+python3 -c "import ast;ast.parse(open('jobs/pack_sn4_images.py').read())" && hf jobs uv run --flavor cpu-upgrade --timeout 3h --name sn4-pack-images -d -v hf://buckets/Rootkit29/sn2-runs:/out jobs/pack_sn4_images.py 2>&1 | grep -o "id=[0-9a-f]*"
+```
+
+<details><summary>tool result</summary>
+
+```
+id=6b0b71d854072e8b716f7133
+```
+
+</details>
+
+### [2026-11-29 00:29:15] Claude
+
+While it packs, I'll teach the training and evaluation scripts to read the shards.
+
+**Tool: Bash** — Add packed-image loading to train and eval
+
+```
+cd /home/user/Spacenet-Speedrun; python3 - <<'EOF'
+from pathlib import Path
+p=Path("jobs/train_sn4.py");s=p.read_text()
+a='''        imgs = []
+        with ThreadPoolExecutor(32) as ex:
+            for n, im in enumerate(ex.map(load, train_ids), 1):
+                imgs.append(im)
+                if n % 2000 == 0:
+                    log(f"loaded {n}/{len(train_ids)} images", f"{time.time() - t_start:.0f}s")
+'''
+assert a in s
+s=s.replace(a,'''        imgs = []
+        pdir = d / "images_packed"
+        if (pdir / "index.json").exists():  # ~1 GB shards: a few large reads instead of 24 k small ones
+            import pickle
+            pidx = json.loads((pdir / "index.json").read_text())
+            by_shard = defaultdict(list)
+            for i in train_ids:
+                by_shard[pidx[i]].append(i)
+            got = {}
+            dec = lambda b: cv2.cvtColor(cv2.imdecode(np.frombuffer(b, np.uint8), cv2.IMREAD_COLOR), cv2.COLOR_BGR2RGB)
+            with ThreadPoolExecutor(3) as rd, ThreadPoolExecutor(12) as dx:
+                for k, sh in zip(sorted(by_shard), rd.map(lambda k: pickle.loads((pdir / f"shard_{k:03d}.pkl")
+                                                                                  .read_bytes()), sorted(by_shard))):
+                    ids_k = by_shard[k]
+                    got.update(zip(ids_k, dx.map(dec, [sh[i] for i in ids_k])))
+                    log(f"shard {k}: {len(got)}/{len(train_ids)} images", f"{time.time() - t_start:.0f}s")
+            imgs = [got.pop(i) for i in train_ids]
+        else:
+            with ThreadPoolExecutor(32) as ex:
+                for n, im in enumerate(ex.map(load, train_ids), 1):
+                    imgs.append(im)
+                    if n % 2000 == 0:
+                        log(f"loaded {n}/{len(train_ids)} images", f"{time.time() - t_start:.0f}s")
+''')
+p.write_text(s)
+
+p=Path("jobs/eval_sn4_ens.py");s=p.read_text()
+a='''    def load(i):
+        b = np.frombuffer((d / "images" / f"{i}.png").read_bytes(), np.uint8)
+        return cv2.cvtColor(cv2.imdecode(b, cv2.IMREAD_COLOR), cv2.COLOR_BGR2RGB)
+'''
+assert a in s
+s=s.replace(a,'''    packed = {}
+    pdir = d / "images_packed"
+    if (pdir / "index.json").exists():  # read only the shards holding tune/test tiles, keep their PNG bytes
+        import pickle
+        pidx = json.loads((pdir / "index.json").read_text())
+        want = set(tune_ids) | set(test_ids)
+        for k in sorted({pidx[i] for i in want}):
+            sh = pickle.loads((pdir / f"shard_{k:03d}.pkl").read_bytes())
+            packed.update({i: b for i, b in sh.items() if i in want})
+        log("packed images", len(packed), f"{time.time() - t0:.0f}s")
+
+    def load(i):
+        b = packed.get(i) or (d / "images" / f"{i}.png").read_bytes()
+        return cv2.cvtColor(cv2.imdecode(np.frombuffer(b, np.uint8), cv2.IMREAD_COLOR), cv2.COLOR_BGR2RGB)
+''')
+p.write_text(s)
+EOF
+python3 -c "import ast;[ast.parse(open(f).read()) for f in ('jobs/train_sn4.py','jobs/eval_sn4_ens.py')]" && grep -n "^from collections" jobs/train_sn4.py; hf jobs logs 6b0b71d854072e8b716f7133 2>&1 | grep -E "shard|Error" | tail -2
+```
+
+<details><summary>tool result</summary>
+
+```
+34:from collections import defaultdict
+```
+
+</details>
+
+**Tool: Bash** — Check packing throughput
+
+```
+until hf jobs logs 6b0b71d854072e8b716f7133 2>&1 | grep -qE "shard 1 |Error|Traceback"; do sleep 15; done; hf jobs logs 6b0b71d854072e8b716f7133 2>&1 | grep -E "shard|Error" | tail -3; hf jobs logs 6b0b700954072e8b716f6e9f 2>&1 | grep -E "loaded" | tail -1
+```
+
+<details><summary>tool result</summary>
+
+```
+shard 0 (800/26675) 1.2 GB 24s 34 files/s
+shard 1 (1600/26675) 2.3 GB 48s 34 files/s
+00:28:17 loaded 4000/24299 images 372s
+```
+
+</details>
+
+**Tool: Bash** — Check training job loading
+
+```
+date -u +%H:%M:%S; hf jobs logs 6b0b700954072e8b716f6e9f 2>&1 | grep -E "loaded" | tail -2
+```
+
+<details><summary>tool result</summary>
+
+```
+00:30:37
+00:25:16 loaded 2000/24299 images 191s
+00:28:17 loaded 4000/24299 images 372s
+```
+
+</details>
+
+### [2026-11-29 00:30:45] Claude
+
+Packing reads 34 files per second, three times the training job's rate, and should finish in about 13 minutes. The first training job keeps loading the old way, finishing around 01:00.
+
+**Tool: Bash** — Wait for image packing
+
+```
+until hf jobs inspect 6b0b71d854072e8b716f7133 2>&1 | grep -qE "'stage': '(COMPLETED|ERROR|CANCELED)'"; do sleep 20; done; hf jobs inspect 6b0b71d854072e8b716f7133 2>&1 | grep -oE "'stage': '[A-Z]+'"; hf jobs logs 6b0b71d854072e8b716f7133 2>&1 | grep -v Hint | tail -3
+```
+
+<details><summary>tool result</summary>
+
+```
+Command did not complete within its 600s timeout and was moved to the background (ID: ba5qxxkrd). Output is being written to: /tmp/claude-0/-home-user-Spacenet-Speedrun/61e31294-75af-5952-a791-65cc8fe6ce10/tasks/ba5qxxkrd.output. You will be notified when it completes. If it is still running after 30m in the background, it will be stopped and you will be notified. It is running now: do not start a second copy while it runs. If it is no longer needed, stop it with TaskStop. No output had been read from it when it was moved. A program that buffers its output, or a pipe into one such as tail, can keep the output file empty until the command finishes. To check interim output, use Read on that file path.
+```
+
+</details>
+
+### [2026-11-29 00:40:48] Claude
+
+The image packing is running and should finish in a few minutes. Then I'll launch the other three ensemble members from the shards.
+
+**Tool: Bash** — Commit and push
+
+```
+cd /home/user/Spacenet-Speedrun; git add -A jobs/ && git commit -qm "SN4: pack tile PNGs into ~1 GB shards (per-file mount reads ran at ~11 files/s); train/eval read shards; load progress logs
+
+Co-Authored-By: Claude Opus 5.5 <[redacted-email]>
+Claude-Session: https://claude.ai/code/session_01Bpfo8JjgRjmpSjxJZ5fvjr" && git push -q -u origin claude/loving-feynman-notiff 2>&1 | tail -1; git status --short | wc -l
+```
+
+<details><summary>tool result</summary>
+
+```
+0
+```
+
+</details>
+
+### [2026-11-29 00:40:55] Claude
+
+The code changes are committed and pushed. The image packing is still running, and the ConvNeXt-B run (`sn4w_b`) is still loading its images. When packing finishes I'll launch the other three members from the shards.
+
+## [2026-11-29 00:41:53] User
+
+<task-notification>
+<task-id>ba5qxxkrd</task-id>
+<tool-use-id>toolu_01WSxb9m37Am36tzhNRvce29</tool-use-id>
+<output-file>/tmp/claude-0/-home-user-Spacenet-Speedrun/61e31294-75af-5952-a791-65cc8fe6ce10/tasks/ba5qxxkrd.output</output-file>
+<status>completed</status>
+<summary>Background command "Wait for image packing" completed (exit code 0)</summary>
+</task-notification>
+
+**Tool: Bash** — Check pack result and job 1
+
+```
+cat /tmp/claude-0/-home-user-Spacenet-Speedrun/61e31294-75af-5952-a791-65cc8fe6ce10/tasks/ba5qxxkrd.output; date -u +%H:%M; hf jobs logs 6b0b700954072e8b716f6e9f 2>&1 | grep -E "loaded|packed|step" | tail -2
+```
+
+<details><summary>tool result</summary>
+
+```
+'stage': 'COMPLETED'
+shard 33 (26675/26675) 36.8 GB 735s 36 files/s
+read-back 800 1.17 GB in 3.5s
+done 739s
+
+[exited with code 0]
+00:41
+00:38:34 loaded 12000/24299 images 990s
+00:41:05 loaded 14000/24299 images 1140s
+```
+
+</details>
+
+### [2026-11-29 00:42:03] Claude
+
+The shards read back at about 330 MB/s, roughly 25× faster than per-file reads. Launching the other three members with a 6-hour timeout:
+
+**Tool: Bash** — Launch remaining three members
+
+```
+cd /home/user/Spacenet-Speedrun; COMMON="--cond --no_geo_aug --no_eval --scale 2.0 --workers 10"; M="-v hf://datasets/Rootkit29/spacenet2-speedrun:/sn2 -v hf://buckets/Rootkit29/sn2-runs:/out"
+launch(){ hf jobs uv run --flavor a100-large --timeout 6h --name "$1" -d $M jobs/train_sn4.py --run "$@" 2>&1 | grep -o "id=[0-9a-f]*" | sed "s/^/$1 /"; }
+launch sn4w_b_pos $COMMON --pos --steps 40000 --seed 2
+launch sn4w_l_pos $COMMON --pos --encoder tu-convnext_large.fb_in22k_ft_in1k --steps 30000 --lr 1.5e-4 --seed 3
+launch sn4w_clip_pos $COMMON --pos --encoder tu-convnext_base.clip_laion2b_augreg_ft_in12k_in1k --steps 40000 --seed 4
+```
+
+<details><summary>tool result</summary>
+
+```
+sn4w_b_pos id=6b0b74e354072e8b716f76a1
+sn4w_l_pos id=6b0b74e56c5d61fff18e71eb
+sn4w_clip_pos id=6b0b74e76c5d61fff18e71f0
+```
+
+</details>
+
+**Tool: Bash** — Wait for all four to reach step 1000
+
+```
+J="6b0b700954072e8b716f6e9f 6b0b74e354072e8b716f76a1 6b0b74e56c5d61fff18e71eb 6b0b74e76c5d61fff18e71f0"; until [ $(for j in $J; do hf jobs logs $j 2>&1 | grep -cE "step 1000/|Error|Traceback"; done | paste -sd+ | bc) -ge 4 ]; do sleep 30; done; for j in $J; do echo "== $j"; hf jobs logs $j 2>&1 | grep -E "shard 3[0-9]:|loaded 24|packed masks|step 1000/|Error|Traceback" | tail -3; done
+```
+
+<details><summary>tool result</summary>
+
+```
+Command running in background with ID: bzgjk014u. Output is being written to: /tmp/claude-0/-home-user-Spacenet-Speedrun/61e31294-75af-5952-a791-65cc8fe6ce10/tasks/bzgjk014u.output. You will be notified when it completes. To check interim output, use Read on that file path.
+```
+
+</details>
+
+### [2026-11-29 00:42:21] Claude
+
+All four ensemble members are now running with a 6-hour timeout:
+- **`sn4w_b`:** started earlier and is still loading images the old way; about halfway through.
+- **The other three:** launched just now, reading from the new shards.
+
+A watcher will report once all four reach step 1000, which also confirms their training speed.
+
+## [2026-11-29 01:00:02] User
+
+<task-notification>
+<task-id>bzgjk014u</task-id>
+<tool-use-id>toolu_01CGN19G13rN7yZbhdmEqWZz</tool-use-id>
+<output-file>/tmp/claude-0/-home-user-Spacenet-Speedrun/61e31294-75af-5952-a791-65cc8fe6ce10/tasks/bzgjk014u.output</output-file>
+<status>completed</status>
+<summary>Background command "Wait for all four to reach step 1000" completed (exit code 0)</summary>
+</task-notification>
+
+**Tool: Bash** — Read step-1000 status
+
+```
+cat /tmp/claude-0/-home-user-Spacenet-Speedrun/61e31294-75af-5952-a791-65cc8fe6ce10/tasks/bzgjk014u.output; date -u +%H:%M
+```
+
+<details><summary>tool result</summary>
+
+```
+== 6b0b700954072e8b716f6e9f
+00:54:45 loaded 24000/24299 images 1960s
+00:55:14 packed masks /out/xds/sn4n/masks_s20 0.88 GB 1989s
+00:59:12 step 1000/40000 loss 0.7175 4.51 it/s
+== 6b0b74e354072e8b716f76a1
+00:44:14 shard 31: 24299/24299 images 85s
+00:44:18 packed masks /out/xds/sn4n/masks_s20 0.88 GB 89s
+00:48:22 step 1000/40000 loss 0.7061 4.40 it/s
+== 6b0b74e56c5d61fff18e71eb
+00:44:13 shard 31: 24299/24299 images 84s
+00:44:17 packed masks /out/xds/sn4n/masks_s20 0.88 GB 89s
+00:49:06 step 1000/30000 loss 0.7318 3.68 it/s
+== 6b0b74e76c5d61fff18e71f0
+00:44:15 shard 31: 24299/24299 images 84s
+00:44:19 packed masks /out/xds/sn4n/masks_s20 0.88 GB 87s
+00:48:06 step 1000/40000 loss 0.7939 4.74 it/s
+
+[exited with code 0]
+01:00
+```
+
+</details>
+
+**Tool: Bash** — Wait for all four training jobs to finish
+
+```
+J="6b0b700954072e8b716f6e9f 6b0b74e354072e8b716f76a1 6b0b74e56c5d61fff18e71eb 6b0b74e76c5d61fff18e71f0"; until [ $(for j in $J; do hf jobs inspect $j 2>&1 | grep -cE "'stage': '(COMPLETED|ERROR|CANCELED)'"; done | paste -sd+ | bc) -ge 4 ]; do sleep 120; done; for j in $J; do echo "== $j $(hf jobs inspect $j 2>&1 | grep -oE "'stage': '[A-Z]+'[^}]*")"; hf jobs logs $j 2>&1 | grep -E "step [0-9]+0000/|saved|done|Error|Traceback" | tail -3; done
+```
+
+<details><summary>tool result</summary>
+
+```
+Command running in background with ID: b3mhb9yk4. Output is being written to: /tmp/claude-0/-home-user-Spacenet-Speedrun/61e31294-75af-5952-a791-65cc8fe6ce10/tasks/b3mhb9yk4.output. You will be notified when it completes. To check interim output, use Read on that file path.
+```
+
+</details>
+
+**Tool: Bash** — Compare FP filter variants on tune OOF
+
+```
+cat > /tmp/claude-0/-home-user-Spacenet-Speedrun/61e31294-75af-5952-a791-65cc8fe6ce10/scratchpad/fp_variants.py <<'EOF'
+import sys, json, numpy as np, lightgbm as lgb
+sys.path.insert(0, "scripts"); sys.path.insert(0, "jobs")
+import sn4_fpfilter as F
+SP = "/tmp/claude-0/-home-user-Spacenet-Speedrun/61e31294-75af-5952-a791-65cc8fe6ce10/scratchpad/"
+meta = json.load(open(SP + "sn4n_meta.json")); res = json.load(open(SP + "ens_m0/ens_results.json"))
+tune = F.load(SP + "ens_m0/inst_tune.npz", meta, res["grid"])
+locs = np.unique(tune["loc"]); rng = np.random.default_rng(0)
+fol = dict(zip(rng.permutation(locs), np.arange(len(locs)) % 5)); fold = np.array([fol[l] for l in tune["loc"]])[tune["tile"]]
+# extra features: collect index, neighbour context within (tile, setting)
+z = np.load(SP + "ens_m0/inst_tune.npz")
+coll = np.array([sorted({t.split('_')[0] for t in meta}).index(t.split('_')[0]) for t in tune["tids"]])[tune["tile"]]
+area = tune["X"][:, 0]; key = tune["tile"].astype(np.int64) * 1000 + tune["setting"]
+_, inv = np.unique(key, return_inverse=True)
+med = np.zeros(inv.max() + 1); 
+order = np.argsort(inv); 
+for g, idx in zip(*np.unique(inv[order], return_index=True)): pass
+import pandas as pd
+df = pd.DataFrame({"g": inv, "a": area, "b": tune["X"][:, 3]})
+rel_area = (df.a / df.groupby("g").a.transform("median")).values
+rank_b = df.groupby("g").b.rank(pct=True).values
+X2 = np.column_stack([tune["X"], coll, rel_area, rank_b]).astype(np.float32)
+thr = np.round(np.arange(0.0, 0.81, 0.02), 2)
+def run(X, params, rounds, cat=None):
+    oof = np.zeros(len(fold), np.float32)
+    for k in range(5):
+        tr, va = fold != k, fold == k
+        ds = lgb.Dataset(X[tr], tune["tp"][tr].astype(np.float32), categorical_feature=cat or "auto")
+        oof[va] = lgb.train(params, ds, rounds).predict(X[va])
+    c = F.band_curves(tune, oof, thr, len(res["grid"]))
+    return {b: round(float(c[b].max()), 4) for b in F.BANDS}
+P = dict(objective="binary", learning_rate=0.05, num_leaves=63, min_data_in_leaf=200, feature_fraction=0.8, bagging_fraction=0.8, bagging_freq=1, lambda_l2=1.0, verbose=-1, num_threads=4)
+for name, X, p, r, cat in [("base", tune["X"], P, 400, None), ("+coll,rel_area,rank", X2, P, 400, [tune["X"].shape[1]]),
+                           ("+ctx, 800r lr.03", X2, {**P, "learning_rate": 0.03}, 800, [tune["X"].shape[1]])]:
+    s = run(X, p, r, cat); print(name, round(np.mean(list(s.values())), 4), s, flush=True)
+EOF
+python3 /tmp/claude-0/-home-user-Spacenet-Speedrun/61e31294-75af-5952-a791-65cc8fe6ce10/scratchpad/fp_variants.py 2>&1 | grep -v Warning
+```
+
+<details><summary>tool result</summary>
+
+```
+base 0.6759 {'NADIR': 0.7961, 'OFF': 0.706, 'VOFF': 0.5255}
++coll,rel_area,rank 0.6754 {'NADIR': 0.7961, 'OFF': 0.7053, 'VOFF': 0.5248}
++ctx, 800r lr.03 0.6753 {'NADIR': 0.7958, 'OFF': 0.7054, 'VOFF': 0.5246}
+```
+
+</details>
+
+**Tool: Bash** — Support flip-trained legacy member
+
+```
+cd /home/user/Spacenet-Speedrun; python3 - <<'EOF'
+from pathlib import Path
+p=Path("jobs/eval_sn4_ens.py");s=p.read_text()
+a='''        if "@" in spec:  # legacy checkpoint
+            ck, sc = spec.split("@")
+            cfg = {"encoder": a.encoder, "scale": float(sc), "cond": True, "pos": False, "no_geo_aug": True,
+                   "collects": default_collects}'''
+assert a in s
+s=s.replace(a,'''        if "@" in spec:  # legacy checkpoint: path@scale[@flip] (flip: trained with flips, keeps flip TTA)
+            ck, sc, *opt = spec.split("@")
+            cfg = {"encoder": a.encoder, "scale": float(sc), "cond": True, "pos": False,
+                   "no_geo_aug": "flip" not in opt, "collects": default_collects}''')
+s=s.replace('members: run dirs, or legacy ckpt@scale")','members: run dirs, or legacy ckpt@scale[@flip]")')
+p.write_text(s)
+EOF
+python3 -c "import ast;ast.parse(open('jobs/eval_sn4_ens.py').read())"; hf buckets ls Rootkit29/sn2-runs/sn4cond_s20_convnextb 2>&1 | head -3
+```
+
+<details><summary>tool result</summary>
+
+```
+   370984619  2026-11-28 18:25:52  sn4cond_s20_convnextb/model.pt
+```
+
+</details>
+
+**Tool: Bash** — Commit evaluator change
+
+```
+cd /home/user/Spacenet-Speedrun; git add -A jobs/ && git commit -qm "eval_sn4_ens: legacy members trained with flips keep flip TTA (path@scale@flip)
+
+Co-Authored-By: Claude Opus 5.5 <[redacted-email]>
+Claude-Session: https://claude.ai/code/session_01Bpfo8JjgRjmpSjxJZ5fvjr" && git push -q -u origin claude/loving-feynman-notiff 2>&1 | tail -1; git status --short | wc -l
+```
+
+<details><summary>tool result</summary>
+
+```
+0
+```
+
+</details>
+
+### [2026-11-29 01:05:30] Claude
+
+The four members are training and should finish around 03:05–03:25 UTC.
+
+- **False-positive filter:** the simple version stays. Extra features didn't improve it on the tuning tiles.
+- **Final ensemble scoring:** when training finishes, one job scores three candidate ensembles on the tuning tiles:
+  - the 4 new models;
+  - the 4 new models plus the 0.701 model;
+  - those five plus the earlier flip-trained 2× model.
+- **Test:** the best combination goes to test once, followed by the filter here.
+
+## [2026-11-29 03:00:14] User
+
+<task-notification>
+<task-id>b3mhb9yk4</task-id>
+<tool-use-id>toolu_01EL7JtHpP4cTrCgL7vraQYu</tool-use-id>
+<output-file>/tmp/claude-0/-home-user-Spacenet-Speedrun/61e31294-75af-5952-a791-65cc8fe6ce10/tasks/b3mhb9yk4.output</output-file>
+<status>killed</status>
+<summary>Background command "Wait for all four training jobs to finish" was stopped after reaching its background time limit</summary>
+<note>If the work in progress still needs it, start it again with `run_in_background` and a longer `timeout`. If it already had the longest `timeout` allowed, do not restart it. Either way, report that it was stopped.</note>
+</task-notification>
+
+### [2026-11-29 02:00:40] Context compaction summary
+
+<details><summary>summary</summary>
+
+This session is being continued from a previous conversation that ran out of context. The summary below covers the earlier portion of the conversation.
+
+<system-reminder>
+<tools-used-before-summary>Agent, Artifact, Bash, Edit, Read, SendUserFile, Skill, SubagentHandback, TaskCreate, TaskUpdate, ToolSearch, WebFetch, WebSearch, Write, mcp__claude-code-remote__request_credential</tools-used-before-summary>
+</system-reminder>
+Summary:
+1. **Primary Request and Intent:**
+   - **Overall project:** revisit SpaceNet 2/4 building footprints with 2026 tools, benchmark against the challenge winners, and write everything up (README, story map, public HF Space, artifact, cost accounting, trace).
+   - **Earlier requests, all completed:** SN4 vs the winners; improving the recipe; the ensemble; the no-flip + all-locations run ("Run that. Flipping would remove angle information."); "And update to see that test in the notes."; "add it to the story map and README when done". These were done in this segment, giving 0.701.
+   - **Most recent explicit request:** "Ultrathink. I want you to try to win spacenet 4", i.e. beat cannab's 0.730 (0.821 / 0.766 / 0.602) on the SN4 metric. After the attempt, the result should go into the README, the story map, the public HF Space and the artifact, consistent with the user's standing pattern of "add it to the story map and README when done".
+   - **Standing constraints:**
+     - Keep the user's email and personal details private, and never send them to external services.
+     - Push only to branch `claude/loving-feynman-notiff`.
+     - No PRs unless asked.
+     - No model identifiers in commits.
+     - Commits end with:
+       ```
+       Co-Authored-By: Claude Opus 5.5 <[redacted-email]>
+       Claude-Session: https://claude.ai/code/session_01Bpfo8JjgRjmpSjxJZ5fvjr
+       ```
+     - The HF dataset `Rootkit29/spacenet2-speedrun` and the bucket `Rootkit29/sn2-runs` stay private. The Space `Rootkit29/spacenet-speedrun` and the dataset `Rootkit29/vegas-wv3-building-footprints` are public.
+     - Don't work around sites that refuse automated access.
+     - The Stop hook requires committing and pushing any uncommitted changes. `data/` is gitignored.
+     - Don't force-push or rewrite history without the user's OK. I told the user that old commits still contain the email local part in trace/ and offered a history rewrite; it was not requested.
+
+2. **Key Technical Concepts:**
+   - **SN4 metric:** per-building F1 at IoU ≥ 0.5, pooled per look-angle band (NADIR ≤ 25°, OFF 26–39°, VOFF ≥ 40°); the score is the mean of the three bands.
+   - **Splits:** test is 40 hash-chosen locations × 27 collects (1,080 tiles). Tune is 5% of training locations by `md5(loc+"sn4tune")%100<5`: 48 locations, 1,296 tiles. Training is 24,299 tiles, and sn4n is now the all-locations set (25,595 train incl. tune, 988 locations).
+   - **Model:** U-Net (smp) with timm ConvNeXt encoders; body/border/contact heads, then watershed.
+   - **Conditioning planes:** angle/54 plus a one-hot over 27 collects, plus optional position planes (easting/northing scaled 0–1, E 732701–748451, N 3720189–3743589), added via `widen_input` with zero init. No flips/rot90 (`--no_geo_aug`); 2× internal scale.
+   - **HF Jobs:**
+     - Mounts: `-v hf://datasets/Rootkit29/spacenet2-speedrun:/sn2 -v hf://buckets/Rootkit29/sn2-runs:/out`.
+     - Always pass `--timeout` (the default is 30 min).
+     - Prices: a100-large $2.50/h (12 vCPU, 142 GB); cpu-performance $1.90/h; cpu-upgrade $0.03/h; h200 $5/h; a100x4 $10/h.
+   - **Bucket mount I/O:** per-file reads are slow in GPU jobs (about 11 files/s); large single files are fast (about 240–330 MB/s). Hence the packed shards.
+   - **FP filter:** LightGBM on per-building features. Cross-validation uses 5 folds grouped by location on the tune set. Each band gets a chosen (setting, score threshold) pair, applied once to test. The filter is exact because watershed instances don't overlap.
+
+3. **Files and Code Sections:**
+   - **jobs/train_sn4.py** (modified):
+     - Docstring additions for `--pos`, `--masks`, `--no_eval`.
+     - `CondDS.__getitem__` decodes mask bytes: `if isinstance(msk, bytes): msk = cv2.imdecode(np.frombuffer(msk, np.uint8), cv2.IMREAD_UNCHANGED)`.
+     - New args: `--pos`, `--masks`, `--no_eval`.
+     - `cond_of` appends the pos planes; `in_ch = 3 + (1 + len(collects) + (2 if a.pos else 0) if a.cond else 0)`.
+     - `load()` uses read_bytes then imdecode.
+     - Training-image loading reads from `<xds>/images_packed` shards when its index.json exists: 3 reader threads plus 12 decode threads, logged per shard. Otherwise it falls back to per-file reads with progress logs.
+     - Masks are loaded from `<xds>/masks_s20` shards, asserting the scale matches. Otherwise it renders them.
+     - The DataLoader uses `a.workers`.
+     - After training, saves `config.json` (encoder, scale, cond, pos, no_geo_aug, in_ch, collects, pos_lo, pos_hi, steps, bs, crop, lr, seed, tune_pct, n_train, xds). With `--no_eval` it returns.
+     - Fix: `del dl, ds, imgs, masks`.
+   - **jobs/pack_sn4_masks.py** (new):
+     - CPU job with an inlined copy of `render_masks` (SCALE global).
+     - Reads PNG headers for H/W and renders 2× bitmasks as PNG (compression 3).
+     - Writes `/out/xds/sn4n/masks_s20/shard_NNN.pkl` (1,000 tiles each) and `index.json` `{"scale":2.0,"tiles":{tid:shard}}`.
+     - Ran: 25,595 tiles, 0.93 GB, 1,631 s.
+   - **jobs/pack_sn4_images.py** (new):
+     - Packs PNG bytes of train+test (26,675 tiles) into `/out/xds/sn4n/images_packed/shard_NNN.pkl`: 800 per shard, 34 shards, 36.8 GB.
+     - Uses 128 reader threads, one shard at a time; writes `index.json {tid: shard}`.
+     - Ran at 36 files/s in 735 s; read-back 1.17 GB in 3.5 s.
+   - **jobs/sn4_pp.py** (new; also uploaded to dataset `code/sn4_pp.py`):
+     - `FEATS = ["area","seed_px","mask_px","body_mean","body_max","border_mean","contact_mean","ring_body_mean","solidity","elong","n_vert","edge"]`.
+     - `postprocess_feats(prob, scale, t_mask, t_seed, min_seed, min_area=20, eps=1.0) -> (polys, feats)`: bbox-local instance extraction via `ndimage.find_objects`, cleaning MultiPolygons to the largest part.
+     - `match_detail(gt, pred) -> (tp flags, best IoU, tp, fp, fn)`.
+     - Verified identical polygons and matches to the original postprocess, 6× faster (0.21 s vs 1.25 s per setting at 1800²).
+   - **jobs/eval_sn4_ens.py** (new):
+     - `Member` class: either a run dir with config.json, or a legacy `path@scale[@flip]` spec (`no_geo_aug = "flip" not in opt`). Per-member cond, flip TTA only for flip-trained members, outputs resized to the pp scale with torch bilinear.
+     - Args: `--members`, `--combos "all;0,1,..."`, `--scale 2.0`, `--workers 11`, `--no_singles`, `--limit`, `--tune_pct 5`.
+     - Grid: `itertools.product((0.2, 0.25, 0.3, 0.4), (0.7, 0.8, 0.9), (60, 120))`, with min_seed × (scale/1.5)², giving 24 settings.
+     - Small grid for single members: 4 settings.
+     - Streaming pp via ProcessPoolExecutor, with backpressure of 2×workers.
+     - Tune phase: all combos on the full grid with dumps, singles on the small grid. The best combo is chosen by tuned mean of bands, and its `inst_tune.npz` is saved.
+     - Test phase: the chosen combo on the full grid with dump (`inst_test.npz`), plus singles with their tuned settings.
+     - Writes `ens_results.json` with tune/test summaries and `ens_oracle_pp_DO_NOT_REPORT`.
+     - Loads packed images for tune/test if shards exist.
+     - npz fields: tile_ids, feats, tile, setting, best_iou, tp, n_gt.
+   - **scripts/sn4_fpfilter.py** (new):
+     - Usage: `python scripts/sn4_fpfilter.py <dir with inst_tune.npz, inst_test.npz, ens_results.json> <meta.json> <out.json>`.
+     - Features: FEATS + log_area, angle, t_mask, t_seed, min_seed, tile_n, tile_body_mean.
+     - LightGBM (lr 0.05, 63 leaves, min_data 200, 400 rounds), 5-fold location-grouped OOF (`range(min(5, len(locs)))`).
+     - Per band, chooses (setting, threshold) by OOF, then refits on all tune and scores test.
+     - Reports gbm, body_mean-only filter and no_filter results, plus feature gains.
+   - **results/sn4_win/m0_ens_results.json** and **results/sn4_win/m0_fpfilter.json**: M0 evaluator and filter results.
+   - **README.md** (updated earlier this segment):
+     - 8b: added the no-flip 0.701 row (above XD_XD), the 2×/ensemble side-branch table, the no-flip section with a per-angle gain table, the remaining-gap section and costs.
+     - Key finding 7 rewritten.
+     - Cost section refreshed: total ≈ $203.6 = Claude $91.02 + HF jobs $111.88 + $0.70; 81 jobs.
+     - Trace notes: about 4,700 entries, four helper agents.
+   - **story/index.html** (updated earlier this segment):
+     - Chapter 08 retitled "SpaceNet 4: one model reaches 5th place", with 0.701 text.
+     - Chart E series: cannab, ours `[0.814, 0.738, 0.552, 0.701]`, "XD_XD, 5th place" `C.s4` (`--ink-3`) `[0.803, 0.739, 0.544, 0.695]`, baseline. Ours is drawn last via `[...S.slice(2), S[0], S[1]].forEach`.
+     - Cost stats: ≈ $113 HF, ≈ $91 Claude, "about three days".
+   - **scripts/session_costs.py:** CANCEL_END `"6b0b01b954072e8b716e1a9d": "2026-11-28T18:34:35"`; `OTHER_SESSION_PREFIXES = ("mt_", "multi-smoke", "prep-sn5", "prep_sn3")` are skipped; new groups for SN4, learning curve (`lc-`), strip and footprints.
+   - **scripts/export_trace.py:** `(re.compile(r"David[ ._]?Lindenbaum", re.I), "[redacted-name]")`.
+   - **results/transfer/sn4cond_noflip_all_s15.json:** the 0.701 results.
+
+4. **Errors and fixes:**
+   - **No-flip job OOM-killed at test inference:** the training `ds` still held the images. Fixed with `del dl, ds, imgs, masks` and an eval-only rerun ($1.12).
+   - **Story chart syntax error:** an inline `//` comment broke an arrow function. Moved the comment to its own line.
+   - **Trace leak:** the email local part was inside grep commands. Fixed with the regex above; it remains in git history (the user was told).
+   - **Cost script:** another session's jobs were counted, and the cancelled s20 job had 0 minutes. Fixed with the exclusion list and CANCEL_END.
+   - **Four training jobs launched without `--timeout`:** they failed with "Job timeout" after 30 min (about $5 wasted). Relaunched with `--timeout 6h`. Remember to always pass `--timeout`.
+   - **Slow image loading** (11 files/s, about 33 min per job) even with read_bytes: the io-test of 300 files was misleading. Fixed by packing images into shards (load now 85 s).
+   - **2× masks for all locations would OOM** (79 GB): fixed with pre-rendered compressed mask shards.
+   - **Tool error:** chaining `sleep` is blocked; use until-loops or background commands.
+
+5. **Problem Solving:**
+   - **SN4 progress:**
+     - plain 0.642;
+     - +angle input 0.673 → tuned 0.680;
+     - 2× model 0.695; 1.5×+2× ensemble 0.695;
+     - no-flip + all locations 0.7012;
+     - same model with the wider grid in the new evaluator: 0.7047 (0.8143 / 0.7396 / 0.5603);
+     - plus the LightGBM FP filter: **0.7128** (0.8213 / 0.7462 / 0.5709); the body_mean-only filter gives 0.7093.
+   - **FP filter choices on M0 (tune OOF):** NADIR setting 6 (0.3/0.7/60), thr 0.32; OFF setting 8 (0.3/0.8/60), thr 0.30; VOFF setting 4 (0.25/0.9/60), thr 0.24. Extra features (collect id, relative area, rank) did not help OOF, so the base filter is kept.
+   - **M0 evaluator run:** 11 min, $0.48.
+   - **Leaderboard:** cannab 0.730, selim_sef 0.723, MaksimovKA 0.706, number13 0.703, XD_XD 0.695, baseline 0.43.
+
+6. **All user messages:**
+   - (Earlier in the session: many requests; see the prior summary.)
+   - "Run that. Flipping would remove angle information."
+   - "And update to see that test in the notes."
+   - "add it to the story map and README when done"
+   - "Ultrathink. I want you to try to win spacenet 4"
+
+7. **Pending Tasks:**
+   - Wait for the four training jobs (watcher b3mhb9yk4, 2 h timeout):
+
+     | Run | Job ID | Steps | Expected end (UTC) |
+     |---|---|---|---|
+     | sn4w_b | 6b0b700954072e8b716f6e9f | 40k | ~03:25 |
+     | sn4w_b_pos | 6b0b74e354072e8b716f76a1 | 40k | ~03:20 |
+     | sn4w_l_pos | 6b0b74e56c5d61fff18e71eb | 30k | ~03:05 |
+     | sn4w_clip_pos | 6b0b74e76c5d61fff18e71f0 | 40k | ~03:10 |
+
+     Each run writes `/out/<run>/model.pt` and `config.json`.
+   - Launch the ensemble eval, then download `ens_results.json`, `inst_tune.npz` and `inst_test.npz` to the scratchpad and run sn4_fpfilter.py with `scratchpad/sn4n_meta.json`.
+   - Report the result honestly against the leaderboard: our 40-location test, not the official one, and no cross-view fusion.
+   - Write-up:
+     - README new section on the win attempt;
+     - key findings;
+     - costs (rerun session_costs.py);
+     - trace (rerun export_trace.py);
+     - story map chapter 08 and chart E;
+     - rebuild and upload the Space: `python3 scripts/build_space.py data/story_assets /tmp/claude-0/-home-user-Spacenet-Speedrun/61e31294-75af-5952-a791-65cc8fe6ce10/scratchpad/space_build --upload Rootkit29/spacenet-speedrun`;
+     - republish the artifact (file `/home/user/Spacenet-Speedrun/story/index.html`, URL https://claude.ai/artifact/1xCgi5w58nqEYh4p3CkDgF);
+     - commit and push.
+   - Tasks #20–#23 are in the task list.
+
+8. **Current Work:**
+   - All four ensemble members are training on A100s with `--cond --no_geo_aug --no_eval --scale 2.0 --workers 10 --timeout 6h`:
+     - sn4w_b: ConvNeXt-B, no pos, seed 1, 40k steps.
+     - sn4w_b_pos: ConvNeXt-B, pos, seed 2, 40k steps.
+     - sn4w_l_pos: ConvNeXt-L (`tu-convnext_large.fb_in22k_ft_in1k`), pos, 30k steps, lr 1.5e-4, seed 3.
+     - sn4w_clip_pos: `tu-convnext_base.clip_laion2b_augreg_ft_in12k_in1k`, pos, 40k steps, seed 4.
+   - At step 1000 the speeds were 4.51, 4.40, 3.68 and 4.74 it/s.
+   - Last action: committed "eval_sn4_ens: legacy members trained with flips keep flip TTA (path@scale@flip)". The working tree is clean.
+
+9. **Optional Next Step:**
+   - When watcher b3mhb9yk4 reports all four COMPLETED, launch the ensemble evaluation:
+     ```
+     hf jobs uv run --flavor a100-large --timeout 3h --name sn4-ens-final -d -v hf://datasets/Rootkit29/spacenet2-speedrun:/sn2 -v hf://buckets/Rootkit29/sn2-runs:/out jobs/eval_sn4_ens.py --run sn4_ens_final --members /out/sn4w_b,/out/sn4w_b_pos,/out/sn4w_l_pos,/out/sn4w_clip_pos,/out/sn4cond_noflip_all_s15/model.pt@1.5,/out/sn4cond_s20_convnextb/model.pt@2.0@flip --combos "0,1,2,3;0,1,2,3,4;0,1,2,3,4,5" --scale 2.0 --workers 11
+     ```
+   - Then run `scripts/sn4_fpfilter.py` locally on its dumps to get the final test score versus cannab's 0.730. This continues the user's request "I want you to try to win spacenet 4"; afterwards, write it up in the README and story map and republish, per "add it to the story map and README when done".
+   - If any training job errored (check the watcher output), relaunch it with `--timeout 6h`; image and mask shards are now in place.
+
+If you need specific details from before compaction (like exact code snippets, error messages, or content you generated), read the full transcript at: /root/.claude/projects/-home-user-Spacenet-Speedrun/61e31294-75af-5952-a791-65cc8fe6ce10.jsonl
+Continue the conversation from where it left off without asking the user any further questions. Resume directly — do not acknowledge the summary, do not recap what was happening, do not preface with "I'll continue" or similar. Pick up the last task as if the break never happened.
+
+The messages after this summary are the most recent messages from before compaction, kept verbatim. The summary was written without seeing them, so something it says has not happened yet may already have happened in them.
+
+</details>
+
+**Tool: Bash** — Check status and last log lines of the four training jobs
+
+```
+cd /home/user/Spacenet-Speedrun; for j in 6b0b700954072e8b716f6e9f 6b0b74e354072e8b716f76a1 6b0b74e56c5d61fff18e71eb 6b0b74e76c5d61fff18e71f0; do echo "$j $(hf jobs inspect $j 2>/dev/null | python3 -c 'import json,sys; d=json.load(sys.stdin); d=d[0] if isinstance(d,list) else d; print(d["status"]["stage"])')"; hf jobs logs $j 2>/dev/null | tail -2; done; date -u
+```
+
+<details><summary>tool result</summary>
+
+```
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json,sys; d=json.load(sys.stdin); d=d[0] if isinstance(d,list) else d; print(d["status"]["stage"])
+                       ~~~~~~~~~^^^^^^^^^^^
+  File "/usr/local/lib/python3.13/json/__init__.py", line 298, in load
+    return loads(fp.read(),
+        cls=cls, object_hook=object_hook,
+        parse_float=parse_float, parse_int=parse_int,
+        parse_constant=parse_constant, object_pairs_hook=object_pairs_hook, **kw)
+  File "/usr/local/lib/python3.13/json/__init__.py", line 352, in loads
+    return _default_decoder.decode(s)
+           ~~~~~~~~~~~~~~~~~~~~~~~^^^
+  File "/usr/local/lib/python3.13/json/decoder.py", line 345, in decode
+    obj, end = self.raw_decode(s, idx=_w(s, 0).end())
+               ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.13/json/decoder.py", line 363, in raw_decode
+    raise JSONDecodeError("Expecting value", s, err.value) from None
+json.decoder.JSONDecodeError: Expecting value: line 1 column 1 (char 0)
+6b0b700954072e8b716f6e9f 
+02:57:30 step 37000/40000 loss 0.4669 5.05 it/s
+02:59:06 step 37500/40000 loss 0.4758 5.06 it/s
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json,sys; d=json.load(sys.stdin); d=d[0] if isinstance(d,list) else d; print(d["status"]["stage"])
+                       ~~~~~~~~~^^^^^^^^^^^
+  File "/usr/local/lib/python3.13/json/__init__.py", line 298, in load
+    return loads(fp.read(),
+ 
+… [3165 more chars]
+```
+
+</details>
+
+**Tool: Bash** — Wait until the remaining three training jobs finish
+
+```
+cd /home/user/Spacenet-Speedrun; until for j in 6b0b700954072e8b716f6e9f 6b0b74e354072e8b716f76a1 6b0b74e76c5d61fff18e71f0; do hf jobs logs $j 2>/dev/null | grep -q "done (no eval)\|Traceback\|Error" || exit 1; done; do sleep 60; done; for j in 6b0b700954072e8b716f6e9f 6b0b74e354072e8b716f76a1 6b0b74e76c5d61fff18e71f0; do hf jobs logs $j | tail -3; done
+```
+
+<details><summary>tool result</summary>
+
+```
+Command running in background with ID: buhavqc33. Output is being written to: /tmp/claude-0/-home-user-Spacenet-Speedrun/61e31294-75af-5952-a791-65cc8fe6ce10/tasks/buhavqc33.output. You will be notified when it completes. To check interim output, use Read on that file path.
+Session cwd remains /home/user/Spacenet-Speedrun; directory changes made by the backgrounded command do not apply to subsequent commands.
+```
+
+</details>
+
+**Tool: Bash** — Check the evaluator handles position planes
+
+```
+cd /home/user/Spacenet-Speedrun; grep -n "pos\|def cond\|class Member" jobs/eval_sn4_ens.py | head -40
+```
+
+<details><summary>tool result</summary>
+
+```
+8:"""HF Job (GPU): score SpaceNet-4 ensembles and dump per-building features for a false-positive filter.
+11:"path/model.pt@scale" (angle input, no position input, no flips). Each member predicts at its own internal scale with
+14:1. Tuning tiles (~5 % of training locations, never trained on): every --combos ensemble is post-processed over the
+19:   features, best IoU and whether it is a true positive (inst_{tune,test}.npz): the FP filter and finer threshold
+62:    """One tile: for each (variant, settings, dump) post-process and match. Probabilities cross the process
+74:            polys, feats = P.postprocess_feats(prob, SCALE, **kw)
+89:class Member:
+93:            cfg = {"encoder": a.encoder, "scale": float(sc), "cond": True, "pos": False,
+107:    def cond(self, tid):
+112:        if c.get("pos"):
+114:            v[-2] = (e - c["pos_lo"][0]) / (c["pos_hi"][0] - c["pos_lo"][0])
+115:            v[-1] = (n - c["pos_lo"][1]) / (c["pos_hi"][1] - c["pos_lo"][1])
+120:        """-> float32 (3, *out_hw) probabilities at the post-processing scale."""
+125:        im = ((im - T.MEAN[:3]) / T.STD[:3]).transpose(2, 0, 1)
+135:                      (lambda t: t.transpose(-1, -2), lambda t: t.transpose(-1, -2))]
+156:    ap.add_argument("--scale", type=float, default=2.0, help="post-processing scale")
+181:    log("members", [(m.name, m.cfg["encoder"], m.cfg["scale"], m.cfg.get("pos")) for m in members])
+276:    res = {"members": [{"name": m.name, **{k: m.cfg.get(k) for k in ("encoder", "scale"
+… [33 more chars]
+```
+
+</details>
+
+### [2026-11-29 03:00:49] Claude
+
+Three of the four models are close to done (training step ~38–39.5k of 40k); I'll launch the ensemble evaluation when they finish.
+
+**Tool: Bash** — Peek at watcher output
+
+```
+sleep 1; cat /tmp/claude-0/-home-user-Spacenet-Speedrun/61e31294-75af-5952-a791-65cc8fe6ce10/tasks/buhavqc33.output
+```
+
+<details><summary>tool result</summary>
+
+```
+[exited with code 1]
+```
+
+</details>
+
+**Tool: Bash** — Wait until the remaining three training jobs finish
+
+```
+cd /home/user/Spacenet-Speedrun; cat > /tmp/claude-0/-home-user-Spacenet-Speedrun/61e31294-75af-5952-a791-65cc8fe6ce10/scratchpad/wait3.sh <<'EOF'
+alldone() { for j in 6b0b700954072e8b716f6e9f 6b0b74e354072e8b716f76a1 6b0b74e76c5d61fff18e71f0; do hf jobs logs $j 2>/dev/null | grep -q "done (no eval)\|Traceback" || return 1; done; return 0; }
+until alldone; do sleep 60; done
+for j in 6b0b700954072e8b716f6e9f 6b0b74e354072e8b716f76a1 6b0b74e76c5d61fff18e71f0; do hf jobs logs $j | tail -3; done
+EOF
+bash /tmp/claude-0/-home-user-Spacenet-Speedrun/61e31294-75af-5952-a791-65cc8fe6ce10/scratchpad/wait3.sh
+```
+
+<details><summary>tool result</summary>
+
+```
+Command running in background with ID: b6x9hjukn. Output is being written to: /tmp/claude-0/-home-user-Spacenet-Speedrun/61e31294-75af-5952-a791-65cc8fe6ce10/tasks/b6x9hjukn.output. You will be notified when it completes. To check interim output, use Read on that file path.
+Session cwd remains /home/user/Spacenet-Speedrun; directory changes made by the backgrounded command do not apply to subsequent commands.
+```
+
+</details>
+
+### [2026-11-29 03:00:57] Claude
+
+The wait script is running again (the first one exited by mistake). The evaluation job goes out once all three remaining models report done.
+
+## [2026-11-29 03:07:37] User
+
+<task-notification>
+<task-id>b6x9hjukn</task-id>
+<tool-use-id>toolu_01NCafbeEawexEPKr2YavmD8</tool-use-id>
+<output-file>/tmp/claude-0/-home-user-Spacenet-Speedrun/61e31294-75af-5952-a791-65cc8fe6ce10/tasks/b6x9hjukn.output</output-file>
+<status>completed</status>
+<summary>Background command "Wait until the remaining three training jobs finish" completed (exit code 0)</summary>
+</task-notification>
+
+**Tool: Bash** — Show training results and launch the final ensemble evaluation job
+
+```
+cd /home/user/Spacenet-Speedrun; cat /tmp/claude-0/-home-user-Spacenet-Speedrun/61e31294-75af-5952-a791-65cc8fe6ce10/tasks/b6x9hjukn.output; hf buckets ls Rootkit29/sn2-runs 2>/dev/null | grep sn4w | head; hf jobs uv run --flavor a100-large --timeout 3h --name sn4-ens-final -d -v hf://datasets/Rootkit29/spacenet2-speedrun:/sn2 -v hf://buckets/Rootkit29/sn2-runs:/out jobs/eval_sn4_ens.py --run sn4_ens_final --members /out/sn4w_b,/out/sn4w_b_pos,/out/sn4w_l_pos,/out/sn4w_clip_pos,/out/sn4cond_noflip_all_s15/model.pt@1.5,/out/sn4cond_s20_convnextb/model.pt@2.0@flip --combos "0,1,2,3;0,1,2,3,4;0,1,2,3,4,5" --scale 2.0 --workers 11
+```
+
+<details><summary>tool result</summary>
+
+```
+Hint: If the job is still running, use `hf jobs logs -f 6b0b700954072e8b716f6e9f` to stream new logs until it completes.
+03:07:02 step 40000/40000 loss 0.4659 5.07 it/s
+03:07:09 saved 9904s
+03:07:09 done (no eval)
+Hint: If the job is still running, use `hf jobs logs -f 6b0b74e354072e8b716f76a1` to stream new logs until it completes.
+03:06:59 step 40000/40000 loss 0.4769 4.68 it/s
+03:07:05 saved 8656s
+03:07:05 done (no eval)
+Hint: If the job is still running, use `hf jobs logs -f 6b0b74e76c5d61fff18e71f0` to stream new logs until it completes.
+03:00:40 step 40000/40000 loss 0.5115 4.90 it/s
+03:00:45 saved 8273s
+03:00:45 done (no eval)
+
+[exited with code 0]
+              2026-11-29 03:07:18  sn4w_b/
+              2026-11-29 03:07:13  sn4w_b_pos/
+              2026-11-29 03:00:52  sn4w_clip_pos/
+              2026-11-29 02:55:44  sn4w_l_pos/
+Job configuration:
+  script   jobs/eval_sn4_ens.py
+  args     --run sn4_ens_final --members /out/sn4w_b,/out/sn4w_b_pos,/out/sn4w_l_pos,/out/sn4w_clip_pos,/out/sn4cond_noflip_all_s15/model.pt@1.5,/out/sn4cond_s20_convnextb/model.pt@2.0@flip --combos '0,1,2,3;0,1,2,3,4;0,1,2,3,4,5' --scale 2.0 --workers 11
+  image    ghcr.io/astral-sh/uv:python3.12-bookworm
+  flavor   a100-large
+  timeout  3h
+  volumes  hf://datasets/Rootkit29/spacenet2-speedrun:/sn2
+           hf://buckets/Rootkit29/sn2-runs:/out
+  labels   name=sn4-ens-final
+/usr/local/lib/python3.13/site-packages/huggingface_hub/utils/_experimental.py:59: UserWarning: 'HfApi.run_uv_job' is
+… [682 more chars]
+```
+
+</details>
+
+**Tool: Bash** — Wait for the ensemble evaluation job to finish
+
+```
+cd /home/user/Spacenet-Speedrun; until hf jobs logs 6b0b970454072e8b716f9c57 2>/dev/null | grep -q "^.*done\|Traceback\|Error"; do sleep 90; done; hf jobs logs 6b0b970454072e8b716f9c57 | tail -40
+```
+
+<details><summary>tool result</summary>
+
+```
+Command running in background with ID: btgh7h23n. Output is being written to: /tmp/claude-0/-home-user-Spacenet-Speedrun/61e31294-75af-5952-a791-65cc8fe6ce10/tasks/btgh7h23n.output. You will be notified when it completes. To check interim output, use Read on that file path.
+Session cwd remains /home/user/Spacenet-Speedrun; directory changes made by the backgrounded command do not apply to subsequent commands.
+```
+
+</details>
+
+**Tool: ToolSearch**
+
+```
+{
+ "query": "select:TaskUpdate"
+}
+```
+
+<details><summary>tool result</summary>
+
+```
+
+```
+
+</details>
+
+**Tool: TaskUpdate**
+
+```
+{
+ "taskId": "20",
+ "status": "completed"
+}
+```
+
+<details><summary>tool result</summary>
+
+```
+Updated task #20 status
+```
+
+</details>
+
+**Tool: TaskUpdate**
+
+```
+{
+ "taskId": "21",
+ "status": "in_progress"
+}
+```
+
+<details><summary>tool result</summary>
+
+```
+Updated task #21 status
+```
+
+</details>
+
+**Tool: Bash** — Check early logs of the evaluation job
+
+```
+cd /home/user/Spacenet-Speedrun; hf jobs logs 6b0b970454072e8b716f9c57 2>/dev/null | tail -8; grep -n "log(\"" jobs/eval_sn4_ens.py | grep -i done
+```
+
+<details><summary>tool result</summary>
+
+```
+ Downloaded pillow
+ Downloaded torchvision
+ Downloaded cuda-bindings
+ Downloaded sympy
+ Downloaded nvidia-cuda-cupti
+ Downloaded scikit-image
+ Downloaded numpy
+ Downloaded nvidia-cuda-cccl
+314:    log("done", res["wall_s"], "s")
+```
+
+</details>
+
+### [2026-11-29 03:08:04] Claude
+
+The four new models finished training. The final ensemble evaluation job is now running on an A100; it should take under an hour.
+
+**Tool: Bash** — Check the evaluation watcher output
+
+```
+cat /tmp/claude-0/-home-user-Spacenet-Speedrun/61e31294-75af-5952-a791-65cc8fe6ce10/tasks/btgh7h23n.output | tail -5
+```
+
+<details><summary>tool result</summary>
+
+```
+(Bash completed with no output)
+```
+
+</details>
+
+### [2026-11-29 03:08:08] Claude
+
+The four new models have finished training, and the final evaluation job is running on an A100. There's no score yet. I expect results in under an hour.
+
+The job is scoring three candidate ensembles on the tuning tiles:
+- the four new models;
+- the four new models plus the 0.701 model;
+- those five plus the earlier 2× model that was trained with flips.
+
+Only the combination that scores best on the tuning tiles goes to the 40-location test set, and it goes once. After that I'll run the false-positive filter here and compare the result with cannab's 0.730.
+
+## [2026-11-29 05:04:50] User
+
+<task-notification>
+<task-id>btgh7h23n</task-id>
+<tool-use-id>toolu_017nmWd7Xddc7FVeN6AFpUBw</tool-use-id>
+<output-file>/tmp/claude-0/-home-user-Spacenet-Speedrun/61e31294-75af-5952-a791-65cc8fe6ce10/tasks/btgh7h23n.output</output-file>
+<status>completed</status>
+<summary>Background command "Wait for the ensemble evaluation job to finish" completed (exit code 0)</summary>
+</task-notification>
+
+**Tool: Bash** — Show evaluation job result
+
+```
+tail -40 /tmp/claude-0/-home-user-Spacenet-Speedrun/61e31294-75af-5952-a791-65cc8fe6ce10/tasks/btgh7h23n.output; date -u
+```
+
+<details><summary>tool result</summary>
+
+```
+model.safetensors: reconstructing file:   0%|          |  0.00B /  354MB            [Amodel.safetensors: downloading bytes:           |  0.00B            model.safetensors: downloading bytes:           |  310kB            
+model.safetensors: reconstructing file:   0%|          | 1.37MB /  354MB            [Amodel.safetensors: downloading bytes: ██████▎   |  223MB, 17.8MB/s  
+model.safetensors: reconstructing file: 100%|██████████|  354MB /  354MB, 23.0MB/s  [Amodel.safetensors: downloading bytes: ██████████|  336MB, 29.6MB/s  model.safetensors: downloading bytes: ██████████|  336MB, 29.6MB/s  
+model.safetensors: reconstructing file: 100%|██████████|  354MB /  354MB, 32.2MB/s  
+03:09:29 members [('sn4w_b', 'tu-convnext_base.fb_in22k_ft_in1k', 2.0, False), ('sn4w_b_pos', 'tu-convnext_base.fb_in22k_ft_in1k', 2.0, True), ('sn4w_l_pos', 'tu-convnext_large.fb_in22k_ft_in1k', 2.0, True), ('sn4w_clip_pos', 'tu-convnext_base.clip_laion2b_augreg_ft_in12k_in1k', 2.0, True), ('sn4cond_noflip_all_s15', 'tu-convnext_base.fb_in22k_ft_in1k', 1.5, False), ('sn4cond_s20_convnextb', 'tu-convnext_base.fb_in22k_ft_in1k', 2.0, False)]
+03:09:29 tune 1296 tiles, test 1080, combos [[0, 1, 2, 3], [0, 1, 2, 3, 4], [0, 1, 2, 3, 4, 5]], grid 24, workers 11
+03:12:38 packed images 2376 253s
+03:22:30 tiles 200 / 1296 845s
+03:33:05 tiles 400 / 1296 1480s
+03:43:50 tiles 600 / 1296 2125s
+03:54:02 tiles 800 / 1296 2737s
+04:04:37 tiles 1000 / 1296 3373s
+04:15:49 tiles 1200 / 1296 4045s
+04:21:16 tune 
+… [2348 more chars]
+```
+
+</details>
+
+### [2026-11-29 05:05:01] Claude
+
+Before the filter, the four-model ensemble scores **0.7426** on our test (0.842 / 0.772 / 0.613). Now the false-positive filter.
+
+**Tool: Bash** — Download the ensemble dumps from the bucket
+
+```
+cd /home/user/Spacenet-Speedrun; S=/tmp/claude-0/-home-user-Spacenet-Speedrun/61e31294-75af-5952-a791-65cc8fe6ce10/scratchpad; mkdir -p $S/ens_final; hf buckets ls Rootkit29/sn2-runs/sn4_ens_final 2>&1 | head; for f in ens_results.json inst_tune.npz inst_test.npz; do hf buckets cp hf://buckets/Rootkit29/sn2-runs/sn4_ens_final/$f $S/ens_final/$f 2>&1 | tail -1; done; ls -la $S/ens_final
+```
+
+<details><summary>tool result</summary>
+
+```
+       21158  2026-11-29 05:04:49  sn4_ens_final/ens_results.json
+     9940315  2026-11-29 05:04:49  sn4_ens_final/inst_test.npz
+    15164479  2026-11-29 04:21:22  sn4_ens_final/inst_tune.npz
+src=hf://buckets/Rootkit29/sn2-runs/sn4_ens_final/ens_results.json dst=/tmp/claude-0/-home-user-Spacenet-Speedrun/61e31294-75af-5952-a791-65cc8fe6ce10/scratchpad/ens_final/ens_results.json
+src=hf://buckets/Rootkit29/sn2-runs/sn4_ens_final/inst_tune.npz dst=/tmp/claude-0/-home-user-Spacenet-Speedrun/61e31294-75af-5952-a791-65cc8fe6ce10/scratchpad/ens_final/inst_tune.npz
+src=hf://buckets/Rootkit29/sn2-runs/sn4_ens_final/inst_test.npz dst=/tmp/claude-0/-home-user-Spacenet-Speedrun/61e31294-75af-5952-a791-65cc8fe6ce10/scratchpad/ens_final/inst_test.npz
+total 24552
+drwxr-xr-x  2 root root     4096 Nov 29 05:05 .
+drwx------ 23 root root     4096 Nov 29 05:05 ..
+-rw-r--r--  1 root root    21158 Nov 29 05:05 ens_results.json
+-rw-r--r--  1 root root  9940315 Nov 29 05:05 inst_test.npz
+-rw-r--r--  1 root root 15164479 Nov 29 05:05 inst_tune.npz
+```
+
+</details>
+
+**Tool: Bash** — Run the false-positive filter on the final ensemble dumps
+
+```
+cd /home/user/Spacenet-Speedrun; S=/tmp/claude-0/-home-user-Spacenet-Speedrun/61e31294-75af-5952-a791-65cc8fe6ce10/scratchpad; mkdir -p results/sn4_win; cp $S/ens_final/ens_results.json results/sn4_win/final_ens_results.json; python3 scripts/sn4_fpfilter.py $S/ens_final $S/sn4n_meta.json results/sn4_win/final_fpfilter.json 2>&1 | tail -30
+```
+
+<details><summary>tool result</summary>
+
+```
+tune rows 1,761,144 on 1296 tiles; test rows 1,161,924 on 1080 tiles; 24 settings
+fold 0: 404,312 rows
+fold 1: 447,804 rows
+fold 2: 282,816 rows
+fold 3: 403,300 rows
+fold 4: 222,912 rows
+NADIR {'baseline_setting': 12, 'baseline_tune_f1': 0.8136, 'setting': 18, 'thr': 0.32, 'oof_tune_f1': 0.8199, 'pp': {'t_mask': 0.4, 't_seed': 0.7, 'min_seed': 107}}
+OFF {'baseline_setting': 16, 'baseline_tune_f1': 0.7418, 'setting': 12, 'thr': 0.3, 'oof_tune_f1': 0.7486, 'pp': {'t_mask': 0.3, 't_seed': 0.7, 'min_seed': 107}}
+VOFF {'baseline_setting': 23, 'baseline_tune_f1': 0.5691, 'setting': 22, 'thr': 0.24, 'oof_tune_f1': 0.5758, 'pp': {'t_mask': 0.4, 't_seed': 0.9, 'min_seed': 107}}
+{
+ "gbm": {
+  "mean_of_bands_f1": 0.7508,
+  "NADIR": 0.8446,
+  "OFF": 0.7853,
+  "VOFF": 0.6225
+ },
+ "body_mean": {
+  "mean_of_bands_f1": 0.7455,
+  "NADIR": 0.8413,
+  "OFF": 0.7803,
+  "VOFF": 0.6149
+ },
+ "no_filter": {
+  "mean_of_bands_f1": 0.7426,
+  "NADIR": 0.8422,
+  "OFF": 0.7724,
+  "VOFF": 0.6132
+ }
+}
+```
+
+</details>
+
+**Tool: Bash** — Verify tuning tiles are excluded from training
+
+```
+cd /home/user/Spacenet-Speedrun; grep -n "tune_pct\|sn4tune" jobs/train_sn4.py jobs/eval_sn4_ens.py | head -20; python3 -c "
+import json;r=json.load(open('results/sn4_win/final_ens_results.json'));print(r.keys());print(r['members'])"
+```
+
+<details><summary>tool result</summary>
+
+```
+jobs/train_sn4.py:155:    ap.add_argument("--tune_pct", type=int, default=5, help="percent of training locations held out for tuning")
+jobs/train_sn4.py:199:    is_tune = lambda tid: int(hashlib.md5((meta[tid]["loc"] + "sn4tune").encode()).hexdigest(), 16) % 100 < a.tune_pct
+jobs/train_sn4.py:300:               "bs": a.bs, "crop": a.crop, "lr": a.lr, "seed": a.seed, "tune_pct": a.tune_pct,
+jobs/eval_sn4_ens.py:157:    ap.add_argument("--tune_pct", type=int, default=5)
+jobs/eval_sn4_ens.py:175:    is_tune = lambda tid: int(hashlib.md5((meta[tid]["loc"] + "sn4tune").encode()).hexdigest(), 16) % 100 < a.tune_pct
+dict_keys(['members', 'combos', 'grid', 'n_tune', 'n_test', 'tune', 'chosen_combo', 'test', 'wall_s'])
+[{'name': 'sn4w_b', 'encoder': 'tu-convnext_base.fb_in22k_ft_in1k', 'scale': 2.0, 'pos': False, 'no_geo_aug': True, 'steps': 40000}, {'name': 'sn4w_b_pos', 'encoder': 'tu-convnext_base.fb_in22k_ft_in1k', 'scale': 2.0, 'pos': True, 'no_geo_aug': True, 'steps': 40000}, {'name': 'sn4w_l_pos', 'encoder': 'tu-convnext_large.fb_in22k_ft_in1k', 'scale': 2.0, 'pos': True, 'no_geo_aug': True, 'steps': 30000}, {'name': 'sn4w_clip_pos', 'encoder': 'tu-convnext_base.clip_laion2b_augreg_ft_in12k_in1k', 'scale': 2.0, 'pos': True, 'no_geo_aug': True, 'steps': 40000}, {'name': 'sn4cond_noflip_all_s15', 'encoder': 'tu-convnext_base.fb_in22k_ft_in1k', 'scale': 1.5, 'pos': False, 'no_geo_aug': True, 'steps': None}, {'name': 'sn4cond_s20_convnextb', 'encoder': 'tu-convnext_base.fb_in22k_ft
+… [72 more chars]
+```
+
+</details>
+
+**Tool: Bash** — Inspect how training excludes tune locations
+
+```
+cd /home/user/Spacenet-Speedrun; sed -n 195,215p jobs/train_sn4.py; hf jobs logs 6b0b74e354072e8b716f76a1 2>/dev/null | grep -i "train\b\|tiles\|tune" | head -5
+```
+
+<details><summary>tool result</summary>
+
+```
+        return v
+
+    assert a.cond or not a.pos, "--pos needs --cond"
+    in_ch = 3 + (1 + len(collects) + (2 if a.pos else 0) if a.cond else 0)
+    is_tune = lambda tid: int(hashlib.md5((meta[tid]["loc"] + "sn4tune").encode()).hexdigest(), 16) % 100 < a.tune_pct
+    train_ids = [i for i in sp["train"] if not is_tune(i)]
+    tune_ids = [i for i in sp["train"] if is_tune(i)]
+    test_ids = sp["test"]
+    if a.limit:
+        train_ids, tune_ids, test_ids = train_ids[:a.limit], tune_ids[:a.limit], test_ids[:a.limit]
+    log(f"collects {len(collects)}, train {len(train_ids)}, tune {len(tune_ids)} "
+        f"({len({meta[i]['loc'] for i in tune_ids})} locations), test {len(test_ids)}, in_ch {in_ch}, scale {a.scale}")
+
+    def load(i):
+        # one whole-file read, then decode in memory: cv2.imread's many small reads through the bucket mount ran at
+        # ~10 MB/s (33 min for 24 k tiles); a single read runs at ~250 MB/s
+        b = np.frombuffer((d / "images" / f"{i}.png").read_bytes(), np.uint8)
+        return cv2.cvtColor(cv2.imdecode(b, cv2.IMREAD_COLOR), cv2.COLOR_BGR2RGB)
+
+    out_dir = Path(a.out) / a.run
+    out_dir.mkdir(parents=True, exist_ok=True)
+00:42:57 collects 27, train 24299, tune 1296 (48 locations), test 1080, in_ch 33, scale 2.0
+```
+
+</details>
+
+**Tool: Edit**
+
+```
+{
+ "replace_all": false,
+ "file_path": "/home/user/Spacenet-Speedrun/scripts/sn4_fpfilter.py",
+ "old_string": "    print(json.dumps(test_f, indent=1))\n    imp = dict(zip(tune[\"names\"], final.feature_importance(\"gain\").round(0).tolist()))\n    out = {\"choice\": choice, \"test\": test_f, \"feature_gain\": dict(sorted(imp.items(), key=lambda kv: -kv[1])),",
+ "new_string": "    print(json.dumps(test_f, indent=1))\n\n    # how much does the score depend on which locations were drawn? Resample locations with replacement (all 27\n    # views of a location move together) and recompute the mean-of-bands F1 with the choices fixed.\n    def per_loc_counts(d, score):\n        locs = np.unique(d[\"loc\"])\n        li = {l: k for k, l in enumerate(locs)}\n        C = np.zeros((len(locs), len(BANDS), 3))  # tp, n_pred, n_gt\n        for bi, b in enumerate(BANDS):\n            c = choice[b]\n            keep = (d[\"setting\"] == c[\"setting\"]) & (score >= c[\"thr\"])\n            for t in np.where(d[\"band\"] == b)[0]:\n                C[li[d[\"loc\"][t]], bi, 2] += d[\"n_gt\"][t]\n            rows = np.where(keep & (d[\"band\"][d[\"tile\"]] == b))[0]\n            lt = np.array([li[x] for x in d[\"loc\"][d[\"tile\"][rows]]], int)\n            np.add.at(C[:, bi, 0], lt, d[\"tp\"][rows])\n            np.add.at(C[:, bi, 1], lt, 1)\n        return C\n\n    def score_of(C):\n        s = C.sum(0)\n        return float(np.mean(2 * s[:, 0] / np.maximum(s[:, 1] + s[:, 2], 1)))\n\n    boot = {}\n    for name, d, sc in ((\"test\", test, score_test), (\"tune_oof\", tune, oof)):\n        C = per_loc_counts(d, sc)\n        r = np.random.default_rng(1)\n        bs = np.array([score_of(C[r.integers(0, len(C), len(C))]) for _ in range(2000)])\n        boot[name] = {\"locations\": int(len(C)), \"score\": round(score_of(C), 4),\n                      \"p2.5\": round(float(np.percentile(bs, 2.5)), 4), \"p97.5\": round(float(np.percentile(bs, 97.5)), 4),\n                      \"frac_above_0.730\": round(float((bs > 0.730).mean()), 3)}\n        C_all = C if name == \"test\" else np.concatenate([C_all, C])\n    boot[\"tune_oof+test\"] = {\"locations\": int(len(C_all)), \"score\": round(score_of(C_all), 4)}\n    print(json.dumps(boot, indent=1))\n\n    imp = dict(zip(tune[\"names\"], final.feature_importance(\"gain\").round(0).tolist()))\n    out = {\"choice\": choice, \"test\": test_f, \"location_bootstrap\": boot,\n           \"feature_gain\": dict(sorted(imp.items(), key=lambda kv: -kv[1])),"
+}
+```
+
+<details><summary>tool result</summary>
+
+```
+The file /home/user/Spacenet-Speedrun/scripts/sn4_fpfilter.py has been updated successfully. (file state is current in your context — no need to Read it back)
+```
+
+</details>
+
+**Tool: Bash** — Rerun the filter with the location bootstrap
+
+```
+cd /home/user/Spacenet-Speedrun; S=/tmp/claude-0/-home-user-Spacenet-Speedrun/61e31294-75af-5952-a791-65cc8fe6ce10/scratchpad; python3 scripts/sn4_fpfilter.py $S/ens_final $S/sn4n_meta.json results/sn4_win/final_fpfilter.json 2>&1 | tail -22
+```
+
+<details><summary>tool result</summary>
+
+```
+ }
+}
+{
+ "test": {
+  "locations": 40,
+  "score": 0.7508,
+  "p2.5": 0.7183,
+  "p97.5": 0.7821,
+  "frac_above_0.730": 0.9
+ },
+ "tune_oof": {
+  "locations": 48,
+  "score": 0.7148,
+  "p2.5": 0.6962,
+  "p97.5": 0.7334,
+  "frac_above_0.730": 0.05
+ },
+ "tune_oof+test": {
+  "locations": 88,
+  "score": 0.7292
+ }
+}
+```
+
+</details>
+
+**Tool: Bash** — Find README sections and caveat wording on the SN4 test set
+
+```
+cd /home/user/Spacenet-Speedrun; grep -n "official test\|test labels\|not released\|private test" README.md | head; grep -n "^## \|^### " README.md | sed -n 1,200p | grep -n "8b\|SN4\|SpaceNet 4\|Key\|Cost\|Trace" 
+```
+
+<details><summary>tool result</summary>
+
+```
+32:| *XD_XD, 2017 winner (official test set; [leaderboard](#target-to-beat-2017-final-leaderboard))* | *SN2 train* | *0.693* |
+85:* **Splits.** The official test labels were never released, so everything is scored on a held-out 10 % of the public
+176:| XD_XD, 2017 winner (official test set) | 0.885 | 0.745 | 0.597 | 0.544 | 0.693 |
+395:    angle bands. Our generalist scores 0.74 / 0.50 / 0.27, but on our own location-held-out split, not the official test
+440:* **Caveat:** the official test labels were never released, so our test locations differ from the official test set.
+542:  * Differences of ~0.01 are within test-set noise: 40 held-out locations, not the official test set.
+594:* drops every 650 px window within ~100 m of any SpaceNet chip, train or official test;
+893:* **`val` is not the official test set.** Use the XD_XD rerun rows for exact like-for-like comparison.
+1:22:## Key findings
+14:428:### 8b. SpaceNet 4 head to head: the off-nadir challenge
+21:804:## Cost: Claude and Hugging Face
+```
+
+</details>
+
+**Tool: Bash** — Read key findings and the SN4 section of the README
+
+```
+cd /home/user/Spacenet-Speedrun; sed -n 22,60p README.md; echo ----; sed -n 428,600p README.md
+```
+
+<details><summary>tool result</summary>
+
+```
+## Key findings
+
+| Approach (scored on our held-out SN2 `val`, 1,037 tiles, unless noted) | SpaceNet training data | Overall F1 |
+|---|---|---|
+| **ConvNeXt-B U-Net, RGB, 1 model, 53 min on 1×A100 (~$2.20)** | SN2 train | **0.755** |
+| … with per-city post-processing (2-fold cross-validated on val) | SN2 train | 0.761 |
+| … with all 8 multispectral bands | SN2 train | 0.752 |
+| … EfficientNetV2-M encoder / ensemble of both | SN2 train | 0.731 / 0.752 |
+| … trained on SN2 + SN4 + SN6 + SN8 ("generalist") | SN2, SN4, SN6, SN8 | 0.738 |
+| … DINOv3 ViT-L satellite-pretrained encoder | SN2 train | 0.716 |
+| *XD_XD, 2017 winner (official test set; [leaderboard](#target-to-beat-2017-final-leaderboard))* | *SN2 train* | *0.693* |
+| XD_XD's code retrained on our split: Paris / Khartoum only | SN2 train | 0.697 / 0.512 |
+| **SAM 3, text prompt "building", zero-shot** | **none** | **0.642** |
+| Gemma 4 31B boxes → SAM 2.1, zero-shot (100-tile `eval_small`) | none | 0.462 |
+| ConvNeXt-B U-Net trained on SN4 + SN6 + SN8 only (SN2 cities unseen) | SN4, SN6, SN8 | 0.325 |
+| Gemma 4 31B boxes alone, zero-shot (`eval_small`) | none | 0.279 |
+
+1. **We win now.** A single RGB ConvNeXt-B U-Net trained for under an hour scores 0.755 against XD_XD's 0.693, and leads
+   in all four cities. On identical tiles (XD_XD's own code retrained on our split) the lead is about 0.10 in both
+   cities we could finish.
+2. **The 2017 winner's extra inputs no longer matter.** 8-band multispectral input gives no g
+… [13388 more chars]
+```
+
+</details>
+
+### [2026-11-29 05:10:08] Claude
+
+Tuning tiles are clean, so the result stands; the caveat is location-sampling noise. I'll update costs first.
+
+**Tool: Bash** — Inspect the cost-accounting script's grouping
+
+```
+cd /home/user/Spacenet-Speedrun; sed -n 1,60p scripts/session_costs.py | head -80; grep -n "sn4\|SN4" scripts/session_costs.py | head -30
+```
+
+<details><summary>tool result</summary>
+
+```
+"""What this project cost: Claude (the agent that did the work) and Hugging Face (the compute).
+
+Claude: token usage of every API request recorded in the session transcript(s), de-duplicated by message id,
+priced at Anthropic list prices (API-equivalent; a Claude subscription is billed differently). Also reports
+the running total the Claude Code harness itself recorded (`cost-state` entries).
+
+Hugging Face: every HF Job on the account (huggingface_hub `list_jobs`), billed running time x the flavor's
+per-minute price from `list_jobs_hardware`. Inference Providers spend for the VLM benchmark is taken from the
+per-call costs recorded at the time (results/vlm_*.json tables in the README).
+
+  python scripts/session_costs.py ~/.claude/projects/<project>/<session>.jsonl results/costs.json
+"""
+import collections
+import json
+import sys
+from pathlib import Path
+
+# $ per million tokens: input, output, cache read, cache write (5 min), cache write (1 h)
+PRICES = {
+    "claude-opus-5-5": dict(inp=4.00, out=20.00, read=0.20, w5m=5.00, w1h=8.00),
+    "claude-haiku-5-5": dict(inp=0.10, out=0.50, read=0.01, w5m=0.125, w1h=0.20),
+}
+# Cancelled jobs report neither running_secs nor finished_at. End times from the session record:
+# my `hf jobs cancel` calls, or (two jobs) the last log write when prepaid credit ran out and the platform
+# cancelled them; the two earliest are upper bounds (the next launch).
+CANCEL_END = {
+    "6b08e4d954072e8b7168b64b": "2026-11-27T04:05:00", "6b08e4d96c5d61fff1880e4
+… [2034 more chars]
+```
+
+</details>
+
+**Tool: Bash** — See job grouping and recent jobs
+
+```
+cd /home/user/Spacenet-Speedrun; sed -n 105,140p scripts/session_costs.py; hf jobs ps -a 2>/dev/null | head -30
+```
+
+<details><summary>tool result</summary>
+
+```
+            run = max(0.0, (end - j.started_at).total_seconds())
+        jobs.append(dict(id=j.id, name=(j.labels or {}).get("name", ""), flavor=j.flavor,
+                         created=j.created_at.isoformat()[:16], stage=j.status.stage, running_min=round(run / 60, 1),
+                         usd=round(run / 60 * price.get(j.flavor, 0), 2)))
+    jobs.sort(key=lambda r: r["created"])
+    return jobs, price
+
+
+def group(name):
+    n = name.lower()
+    for key, label in (("xdxd", "XD_XD 2017 reproduction"), ("osm", "XD_XD 2017 reproduction"),
+                       ("cudatest", "XD_XD 2017 reproduction"), ("sam3", "SAM 3"), ("sam", "SAM 2.1"),
+                       ("xfer", "Transfer / generalisation evals"), ("prep-xds", "Generalisation data prep"),
+                       ("xds", "Generalisation data prep"), ("generalist", "Generalist training"),
+                       ("nosn2", "No-SN2 training"), ("ms", "Multispectral ablation"), ("prep-ms", "Multispectral ablation"),
+                       ("vscan", "Multispectral ablation"), ("vcheck", "Multispectral ablation"),
+                       ("dino", "DINOv3"), ("sn4", "SN4 off-nadir models"), ("lc-", "Label-budget learning curve"),
+                       ("strip", "Full-strip evaluation and footprints"), ("footprints", "Full-strip evaluation and footprints"), ("convnext", "Supervised SN2 models"), ("effv2", "Supervised SN2 models"),
+                       ("ens", "Supervised SN2 models"), ("seg", "Supervised SN2 models")):
+  
+… [5510 more chars]
+```
+
+</details>
+
+### [2026-11-29 05:10:16] Claude
+
+Some of these jobs come from another session (albu, road). I'll exclude them from the cost accounting.
+
+**Tool: Bash** — List job names not obviously from this project
+
+```
+cd /home/user/Spacenet-Speedrun; hf jobs ps -a 2>/dev/null | awk -F'\t' '{print $2}' | sort | uniq -c | sort -rn | awk '{print $2}' | grep -iv "^sn\|^xdxd\|^xfer\|^sam\|^convnext\|^ms\|^dino\|^lc-\|^strip\|^gen\|^prep" | tr '\n' ' '; echo; grep -n "OTHER_SESSION_PREFIXES" scripts/session_costs.py
+```
+
+<details><summary>tool result</summary>
+
+```
+albu-smoke python-3-11-slim-c42a9348 albu-prep vscan-cde30636 vegas-footprints vcheck-3e43d135 road-smoke road-probs-r3 rn_s15_kp rn_r34_512 rn_512_kp rn_1024_kp rn_1024 nosn2 name multi-smoke3 multi-smoke2 multi-smoke mt_r5_20k mt_r3_20k mt_br_40k mt_br_20k mt_b_20k mt_all_40k io-test footprints-test cudatest albu-fold3 albu-fold2 albu-fold1 albu-fold0 albu-env 
+37:OTHER_SESSION_PREFIXES = ("mt_", "multi-smoke", "prep-sn5", "prep_sn3")
+99:        if (j.labels or {}).get("name", "").startswith(OTHER_SESSION_PREFIXES):
+```
+
+</details>
+
+**Tool: Bash** — Exclude other-session jobs and recompute project costs
+
+```
+cd /home/user/Spacenet-Speedrun; sed -i 's/OTHER_SESSION_PREFIXES = ("mt_", "multi-smoke", "prep-sn5", "prep_sn3")/OTHER_SESSION_PREFIXES = ("mt_", "multi-smoke", "prep-sn5", "prep_sn3", "albu", "road", "rn_")/' scripts/session_costs.py; sed -i 's|# Jobs on the same Hugging Face account launched by a different, unrelated session (multi-task SN3/SN5 work).|# Jobs on the same Hugging Face account launched by a different, unrelated session (multi-task SN3/SN5 and road work).|' scripts/session_costs.py; python3 scripts/session_costs.py /root/.claude/projects/-home-user-Spacenet-Speedrun/61e31294-75af-5952-a791-65cc8fe6ce10.jsonl results/costs.json 2>&1 | tail -40
+```
+
+<details><summary>tool result</summary>
+
+```
+   "claude-opus-5-5": {
+    "inp": 4.0,
+    "out": 20.0,
+    "read": 0.2,
+    "w5m": 5.0,
+    "w1h": 8.0
+   },
+   "claude-haiku-5-5": {
+    "inp": 0.1,
+    "out": 0.5,
+    "read": 0.01,
+    "w5m": 0.125,
+    "w1h": 0.2
+   }
+  },
+  "note": "API list-price equivalent from per-request token usage; a subscription bills differently"
+ },
+ "grand_total_usd": 248.91
+}
+HF jobs 96 total $ 147.43
+  SN4 off-nadir models                 {'jobs': 26, 'running_min': 1487.9, 'usd': 60.84}
+  XD_XD 2017 reproduction              {'jobs': 23, 'running_min': 1151.4, 'usd': 34.78}
+  Label-budget learning curve          {'jobs': 6, 'running_min': 308.1, 'usd': 12.84}
+  Generalist training                  {'jobs': 3, 'running_min': 205.5, 'usd': 8.57}
+  Multispectral ablation               {'jobs': 7, 'running_min': 186.6, 'usd': 7.6}
+  Supervised SN2 models                {'jobs': 4, 'running_min': 150.2, 'usd': 6.26}
+  DINOv3                               {'jobs': 1, 'running_min': 129.5, 'usd': 5.4}
+  Transfer / generalisation evals      {'jobs': 5, 'running_min': 94.2, 'usd': 3.78}
+  No-SN2 training                      {'jobs': 1, 'running_min': 78.3, 'usd': 3.26}
+  Full-strip evaluation and footprints {'jobs': 4, 'running_min': 77.3, 'usd': 1.61}
+  SAM 2.1                              {'jobs': 4, 'running_min': 33.1, 'usd': 1.38}
+  SAM 3                                {'jobs': 2, 'running_min': 26.7, 'usd': 1.11}
+  Other (smoke tests, checks)          {'jobs': 10, 'running_min': 0.9, 'usd': 
+… [494 more chars]
+```
+
+</details>
+
+**Tool: Bash** — Summarize Claude cost and HF jobs of the win attempt
+
+```
+cd /home/user/Spacenet-Speedrun; python3 -c "
+import json;c=json.load(open('results/costs.json'));print([k for k in c]); 
+print(c['claude'].get('total_usd'), c['claude'].get('span'), c.get('hf_jobs',{}).keys() if isinstance(c.get('hf_jobs'),dict) else '')
+jobs=c['hf_jobs']['jobs'] if 'jobs' in c.get('hf_jobs',{}) else c['jobs']
+t=0
+for j in jobs:
+  if j['created']>='2026-11-28T20' : print(j['created'],j['name'],j['flavor'],j['stage'],j['running_min'],j['usd']); t+=j['usd']
+print('since',t)"
+```
+
+<details><summary>tool result</summary>
+
+```
+Exit code 1
+['session_span_utc', 'claude', 'huggingface', 'grand_total_usd']
+100.78 None 
+Traceback (most recent call last):
+  File "<string>", line 4, in <module>
+    jobs=c['hf_jobs']['jobs'] if 'jobs' in c.get('hf_jobs',{}) else c['jobs']
+                                                                    ~^^^^^^^^
+KeyError: 'jobs'
+```
+
+</details>
+
+**Tool: Bash** — List HF jobs of the win attempt with costs
+
+```
+cd /home/user/Spacenet-Speedrun; python3 -c "
+import json;c=json.load(open('results/costs.json'));h=c['huggingface'];print(h.keys(), c['session_span_utc'])
+t=0
+for j in h['jobs']:
+  if j['created']>='2026-11-28T19' : print(j['created'],j['name'],j['flavor'],j['stage'],j['running_min'],j['usd']); t+=j['usd']
+print('since',round(t,2))"
+```
+
+<details><summary>tool result</summary>
+
+```
+dict_keys(['jobs_total_usd', 'inference_providers_usd', 'total_usd', 'n_jobs', 'by_group', 'by_flavor', 'price_per_min', 'jobs', 'note']) ['2026-11-26T00:47:23.137Z', '2026-11-29T05:10:23.946Z']
+2026-11-28T19:39 python-3-11-slim-c42a9348 cpu-basic COMPLETED 0.0 0.0
+2026-11-28T19:40 sn4-eval-ens a100-large COMPLETED 69.8 2.91
+2026-11-28T19:40 sn4-eval-s20 a100-large COMPLETED 36.9 1.54
+2026-11-28T19:44 sn4all cpu-performance COMPLETED 19.5 0.62
+2026-11-28T20:05 sn4-noflip-all a100-large ERROR 0.7 0.03
+2026-11-28T20:15 sn4-noflip-all a100-large ERROR 131.0 5.46
+2026-11-28T22:28 sn4-noflip-all-eval a100-large COMPLETED 25.6 1.07
+2026-11-28T23:09 io-test cpu-upgrade COMPLETED 0.4 0.0
+2026-11-28T23:11 sn4-pack-masks-s20 cpu-performance COMPLETED 27.3 0.86
+2026-11-28T23:15 sn4-smoke-train a10g-small COMPLETED 1.2 0.02
+2026-11-28T23:17 sn4-smoke-ens a10g-small COMPLETED 1.4 0.02
+2026-11-28T23:19 sn4-ens-m0 a100-large COMPLETED 11.6 0.48
+2026-11-28T23:40 sn4w_clip_pos a100-large ERROR 29.9 1.25
+2026-11-28T23:40 sn4w_l_pos a100-large ERROR 29.9 1.25
+2026-11-28T23:40 sn4w_b_pos a100-large ERROR 29.9 1.25
+2026-11-28T23:40 sn4w_b a100-large ERROR 29.9 1.25
+2026-11-29T00:21 sn4w_b a100-large COMPLETED 165.8 6.91
+2026-11-29T00:29 sn4-pack-images cpu-upgrade COMPLETED 12.5 0.01
+2026-11-29T00:42 sn4w_clip_pos a100-large COMPLETED 138.6 5.77
+2026-11-29T00:42 sn4w_l_pos a100-large COMPLETED 133.4 5.56
+2026-11-29T00:42 sn4w_b_pos a100-large COMPLETED 145.0 6.04
+2026-11-29T03:07 sn4-ens-final a1
+… [41 more chars]
+```
+
+</details>
+
+**Tool: Bash** — Read README cost section and intro
+
+```
+cd /home/user/Spacenet-Speedrun; sed -n 800,900p README.md; sed -n 1,21p README.md
+```
+
+<details><summary>tool result</summary>
+
+```
+python scripts/pp_search.py --probs val_probs_u8.npz --out results/supervised/pp_search_convnextb.json
+python scripts/band_ablation.py <dir with val_predictions csvs> results/supervised/band_ablation.json
+ʼʼʼ
+
+## Cost: Claude and Hugging Face
+
+Computed by `scripts/session_costs.py` → `results/costs.json`. Inputs are the session transcript (token usage of every
+Claude API request) and the Hugging Face job records (`list_jobs` × the per-minute price in `list_jobs_hardware`). The
+session ran from 2026-11-26 00:47 to 2026-11-28 22:57 UTC.
+
+| | Cost |
+|---|---|
+| Claude (agent doing all the work), API list-price equivalent | **$91.02** |
+| Hugging Face Jobs (81 jobs: 35.1 A100-hours, 11.1 A10G-large hours, CPU) | **$111.88** |
+| Hugging Face Inference Providers (VLM benchmark) | $0.70 |
+| **Total** | **≈ $203.6** |
+
+**Claude.**
+
+| Model | Requests | Input tokens | Output tokens | Cache reads | Cache writes (1 h) | Cost |
+|---|---|---|---|---|---|---|
+| Claude Opus 5.5 (main agent and the wleite research agent) | 760 | 1.6 k | 690 k | 238.9 M | 3.60 M | $91.01 |
+| Claude Haiku 5.5 (small helper agents) | 8 | – | 9 k | 65 k | 72 k (5 min) | $0.01 |
+
+* **Prices are API list prices** (Opus 5.5: $4 in / $20 out per MTok, $0.20 cache read, $8 for 1-hour cache writes).
+  The work ran through Claude Code, so actual billing depends on the plan; these numbers are what the same tokens cost
+  on the API.
+* **Most of the cost is re-reading context, not writing.** The output (code, analysis, th
+… [5915 more chars]
+```
+
+</details>
+
+**Tool: Bash** — Print Claude cost breakdown
+
+```
+cd /home/user/Spacenet-Speedrun; python3 -c "
+import json;c=json.load(open('results/costs.json'));cl=c['claude'];print(json.dumps({k:v for k,v in cl.items() if k!='prices'},indent=0)[:2500]);h=c['huggingface'];print(h['by_flavor']);print(h['by_group']['SN4 off-nadir models'])"
+```
+
+<details><summary>tool result</summary>
+
+```
+{
+"per_model": {
+"claude-opus-5-5": {
+"requests": 886,
+"input": 1916,
+"output": 809914,
+"cache_read": 264290565,
+"cache_write_5m": 124566,
+"cache_write_1h": 3885880,
+"usd": 100.77,
+"usd_breakdown": {
+"input": 0.01,
+"output": 16.2,
+"cache_read": 52.86,
+"cache_write": 31.71
+}
+},
+"claude-haiku-5-5": {
+"requests": 8,
+"input": 18,
+"output": 8603,
+"cache_read": 65476,
+"cache_write_5m": 71953,
+"cache_write_1h": 0,
+"usd": 0.01,
+"usd_breakdown": {
+"input": 0.0,
+"output": 0.0,
+"cache_read": 0.0,
+"cache_write": 0.01
+}
+}
+},
+"total_usd": 100.78,
+"harness_reported": {
+"total_usd": 90.12,
+"api_time_h": 2.07,
+"tool_time_h": 3.79,
+"lines_added": 5136
+},
+"prices_per_mtok": {
+"claude-opus-5-5": {
+"inp": 4.0,
+"out": 20.0,
+"read": 0.2,
+"w5m": 5.0,
+"w1h": 8.0
+},
+"claude-haiku-5-5": {
+"inp": 0.1,
+"out": 0.5,
+"read": 0.01,
+"w5m": 0.125,
+"w1h": 0.2
+}
+},
+"note": "API list-price equivalent from per-request token usage; a subscription bills differently"
+}
+{'a100-large': {'jobs': 50, 'running_min': 2935.4, 'usd': 122.33}, 'a10g-large': {'jobs': 16, 'running_min': 665.9, 'usd': 16.64}, 'cpu-performance': {'jobs': 5, 'running_min': 239.3, 'usd': 7.57}, 'a10g-small': {'jobs': 6, 'running_min': 52.8, 'usd': 0.88}, 'cpu-upgrade': {'jobs': 5, 'running_min': 20.4, 'usd': 0.01}, 'cpu-basic': {'jobs': 11, 'running_min': 15.9, 'usd': 0.0}, 'l40sx1': {'jobs': 3, 'running_min': 0.0, 'usd': 0.0}}
+{'jobs': 26, 'running_min': 1487.9, 'usd': 60.84}
+```
+
+</details>
+
+### [2026-11-29 05:10:46] Claude
+
+The result is 0.751 on our test against cannab's 0.730. Pooled over the tuning and test locations it comes to 0.729, so it's a tie rather than a clear win. Writing it up in the README now.
+
+**Tool: Bash** — Add the SN4 win attempt to the README
+
+```
+cd /home/user/Spacenet-Speedrun; python3 - <<'EOF'
+from pathlib import Path
+p = Path("README.md"); s = p.read_text()
+def rep(old, new):
+    global s
+    assert s.count(old) == 1, old[:60]
+    s = s.replace(old, new)
+
+rep("""(Claude Code, Opus 5.5) over about 38 hours of wall-clock time.""", """(Claude Code, Opus 5.5) over about three days of wall-clock time.""")
+rep("""**Total cost ≈ $204: $113 Hugging Face + $91 Claude**""", """**Total cost ≈ $249: $147 Hugging Face + $101 Claude**""")
+
+rep("""7. **SN4 (off-nadir) is still a winners' game, but a single model now places 5th.** The plain recipe scores 0.642
+   against cannab's 0.730. The winner's look-angle input and per-band thresholds raise it to 0.680. Dropping flips and
+   rotations (they mirror the lean every collect shares) and training on all ~950 locations reach **0.701**, ahead of
+   XD_XD's 5th-place 0.695 and 0.002 behind 4th. The rest of the gap to cannab is very off-nadir recall
+   ([section 8b](#8b-spacenet-4-head-to-head-the-off-nadir-challenge)).""",
+"""7. **SN4 (off-nadir): a 2026 ensemble reaches the 2019 winner's level, but it is not a clear win.** The plain recipe
+   scores 0.642 against cannab's 0.730. The winner's look-angle input, no flips or rotations (they mirror the lean
+   every collect shares), all ~950 training locations and 2× upsampling bring a single model to 0.725–0.737. Four such
+   models plus a LightGBM false-positive filter score **0.751 on our 40 test locations**, ahead of cannab in all three
+   look-angle bands. But the same pipeline scores 0.715 on the 48 held-out tuning locations, and **0.729 pooled over all
+   88**. Which locations are drawn moves the score by ±0.03, more than the margin, and the official test labels were
+   never released. So this is parity with first place, not a win
+   ([section 8b](#8b-spacenet-4-head-to-head-the-off-nadir-challenge)).""")
+
+rep("""| cannab (1st) | **0.730** | 0.821 | **0.766** | **0.602** |
+| selim_sef (2nd) | 0.723 | **0.822** | 0.765 | 0.583 |""",
+"""| **4-model ensemble + LightGBM false-positive filter (ours, our 40 test locations)** | **0.751** | **0.845** | **0.785** | **0.623** |
+| *same pipeline, 48 tuning locations (out-of-fold filter)* | *0.715* | *0.820* | *0.749* | *0.576* |
+| 4-model ensemble, no filter (ours) | 0.743 | 0.842 | 0.772 | 0.613 |
+| Best single model: ConvNeXt-B, 2×, no flips, angle + position input (ours) | 0.737 | 0.836 | 0.771 | 0.605 |
+| cannab (1st) | 0.730 | 0.821 | 0.766 | 0.602 |
+| selim_sef (2nd) | 0.723 | 0.822 | 0.765 | 0.583 |""")
+
+rep("""*Leaderboard: CosmiQ Works / SpaceNet 4 results. Ours: `results/transfer/sn4full_convnextb.json` (plain),
+`sn4cond_s15_convnextb.json`, `sn4cond_s20_eval.json`, `sn4cond_noflip_all_s15.json`.*""",
+"""*Leaderboard: CosmiQ Works / SpaceNet 4 results. Ours: `results/transfer/sn4full_convnextb.json` (plain),
+`sn4cond_s15_convnextb.json`, `sn4cond_s20_eval.json`, `sn4cond_noflip_all_s15.json`, and
+`results/sn4_win/final_ens_results.json` and `final_fpfilter.json` (ensemble and filter). The tuning-locations row uses
+the filter's out-of-fold scores; its per-band values are the tuning F1s of the chosen settings.*""")
+
+rep("""* **Unlike SN2, a single modern model does not beat the SN4 winners.** It is 0.09 behind cannab and 0.05 behind
+  5th place.""",
+"""The bullets below follow the runs in order. The first ones describe the plain recipe, before any of the winners'
+ideas were added; the win attempt is [at the end](#trying-to-win-four-models-and-a-false-positive-filter).
+
+* **Unlike SN2, the plain recipe does not beat the SN4 winners.** It is 0.09 behind cannab and 0.05 behind
+  5th place.""")
+
+rep("""  * **The obvious next run** combines all three wins: no flips, all locations and 2× upsampling. That is about 3 h on an
+    A100, about $8. The 2× gain was at nadir and off-nadir and the no-flip gain was very off-nadir, so they may add up.""",
+"""  * **The obvious next run** combines all three wins: no flips, all locations and 2× upsamplin
+… [truncated]
+```
+
+<details><summary>tool result</summary>
+
+```
+(Bash completed with no output)
+```
+
+</details>
+
+### [2026-11-29 05:11:34] Claude
+
+I'll correct a few figures and remove two claims I haven't verified.
+
+**Tool: Bash** — Fix figures and drop unverified claims in the README
+
+```
+cd /home/user/Spacenet-Speedrun; python3 - <<'EOF'
+from pathlib import Path
+p = Path("README.md"); s = p.read_text()
+def rep(old, new):
+    global s
+    assert s.count(old) == 1, old[:60]
+    s = s.replace(old, new)
+rep("The four new members alone were best (0.708 on tuning, vs 0.708\nand 0.708; the older models add nothing).",
+    "The four new members alone were best (0.7082 on tuning, vs 0.7080\nand 0.7076: the older models add nothing).")
+rep("Every model in this section scores 0.02–0.04 lower on the tuning locations than on test",
+    "Every model in this section scores 0.03–0.05 lower on the tuning locations than on test")
+rep("**What it took beyond the 0.701 model:** 2× upsampling (members are about 2.2× slower than 1.5× per step), position\ninput,",
+    "**What it took beyond the 0.701 model:** 2× upsampling, position input,")
+rep(" Also not copied: his\nauxiliary output for occluded buildings, and any use of the other views of the same location. Neither cannab nor we\nfused the 27 views at test time.",
+    " Not copied: his auxiliary\noutput for occluded buildings. Not tried: using the other 26 views of the same location at test time.")
+rep("(`scripts/sn4_fpfilter.py`, run locally, about 3 min of CPU)", "(`scripts/sn4_fpfilter.py`, run locally on CPU)")
+rep("It gives identical polygons 6× faster, so 24 settings × 4 members × 2,376 tiles fit in\n  one 2-hour job.",
+    "It gives identical polygons 6× faster. That let one 2-hour job score 24 settings for three candidate\n  ensembles and six single models on 2,376 tiles.")
+p.write_text(s)
+EOF
+grep -n "0.7082\|0.03–0.05\|Not tried" README.md | head
+```
+
+<details><summary>tool result</summary>
+
+```
+224:* **The reproduction looks faithful, not tuned.** It lands 0.03–0.05 below the leaderboard scores, which is plausible
+601:plus the 0.701 model, plus the flip-trained 2× model. The four new members alone were best (0.7082 on tuning, vs 0.7080
+624:  interval of 0.696–0.733. Every model in this section scores 0.03–0.05 lower on the tuning locations than on test, so
+633:output for occluded buildings. Not tried: using the other 26 views of the same location at test time.
+```
+
+</details>
+
+**Tool: Bash** — Update README cost tables and gap heading
+
+```
+cd /home/user/Spacenet-Speedrun; python3 - <<'EOF'
+from pathlib import Path
+p = Path("README.md"); s = p.read_text()
+def rep(old, new):
+    global s
+    assert s.count(old) == 1, old[:60]
+    s = s.replace(old, new)
+rep("* **Where the remaining gap is (0.029 to cannab).**", "* **Where the gap was at 0.701 (0.029 to cannab), before the win attempt.**")
+rep("""session ran from 2026-11-26 00:47 to 2026-11-28 22:57 UTC.
+
+| | Cost |
+|---|---|
+| Claude (agent doing all the work), API list-price equivalent | **$91.02** |
+| Hugging Face Jobs (81 jobs: 35.1 A100-hours, 11.1 A10G-large hours, CPU) | **$111.88** |
+| Hugging Face Inference Providers (VLM benchmark) | $0.70 |
+| **Total** | **≈ $203.6** |""",
+"""session ran from 2026-11-26 00:47 to 2026-11-29 05:10 UTC.
+
+| | Cost |
+|---|---|
+| Claude (agent doing all the work), API list-price equivalent | **$100.78** |
+| Hugging Face Jobs (96 jobs: 48.9 A100-hours, 11.1 A10G-large hours, CPU) | **$147.43** |
+| Hugging Face Inference Providers (VLM benchmark) | $0.70 |
+| **Total** | **≈ $248.9** |""")
+rep("""| Claude Opus 5.5 (main agent and the wleite research agent) | 760 | 1.6 k | 690 k | 238.9 M | 3.60 M | $91.01 |""",
+"""| Claude Opus 5.5 (main agent and the wleite research agent) | 886 | 1.9 k | 810 k | 264.3 M | 3.89 M | $100.77 |""")
+rep("""* **Most of the cost is re-reading context, not writing.** The output (code, analysis, this README) is $13.80. Cache
+  reads of the growing conversation are $47.78 and cache writes $29.42: every step of a long agent session re-reads the
+  history from cache.
+* **The harness agrees.** Claude Code's own running total was $90.12 at its last checkpoint, which came before the final
+  write-up turns.
+* **About 2 hours of model time against 4 hours of tool time.** Most of the ~70 h wall clock was waiting on GPU jobs.""",
+"""* **Most of the cost is re-reading context, not writing.** The output (code, analysis, this README) is $16.20. Cache
+  reads of the growing conversation are $52.86 and cache writes $31.71: every step of a long agent session re-reads the
+  history from cache.
+* **The harness roughly agrees.** Claude Code's own running total was $90.12 at its last recorded checkpoint, which
+  came before the SN4 win attempt; the session was continued after a context compaction.
+* **Hours of model time against days of wall clock.** At that checkpoint the model had used about 2 hours and its tools
+  about 4. Most of the ~76 h wall clock was waiting on GPU jobs.""")
+rep("""| SN4 off-nadir models (data prep, plain, angle-aware 1.5× and 2×, ensemble, no-flip; incl. an OOM-killed run) | 12 | 10.2 h | $25.29 |
+| XD_XD 2017 reproduction (incl. OSM planet rebuild, failed environment attempts, cancelled Vegas/Shanghai) | 23 | 19.2 h | $34.78 |""",
+"""| SN4 off-nadir models (plain, angle-aware, no-flip, then the win attempt: packing, 4 members, ensemble; incl. an OOM-killed run and 4 timed-out launches) | 26 | 24.8 h | $60.84 |
+| XD_XD 2017 reproduction (incl. OSM planet rebuild, failed environment attempts, cancelled Vegas/Shanghai) | 23 | 19.2 h | $34.78 |""") if False else None
+s = s.replace("""| XD_XD 2017 reproduction (incl. OSM planet rebuild, failed environment attempts, cancelled Vegas/Shanghai) | 23 | 19.2 h | $34.78 |
+| SN4 off-nadir models (data prep, plain, angle-aware 1.5× and 2×, ensemble, no-flip; incl. an OOM-killed run) | 12 | 10.2 h | $25.29 |""",
+"""| SN4 off-nadir models (plain, angle-aware, no-flip, then the win attempt: data packing, 4 members, ensemble; incl. an OOM-killed run and 4 timed-out launches) | 26 | 24.8 h | $60.84 |
+| XD_XD 2017 reproduction (incl. OSM planet rebuild, failed environment attempts, cancelled Vegas/Shanghai) | 23 | 19.2 h | $34.78 |""")
+rep("| Smoke tests and checks | 9 | – | $0.00 |", "| Smoke tests and checks | 10 | – | $0.00 |")
+rep("""| a100-large (A100 80 GB) | $2.50/h | 40 | 35.1 h | $87.69 |
+| a10g-large | $1.50/h | 16 | 11.1 h | $16.64 |
+| cpu-performance | $1.90/h | 4 | 3.5 h | $6.71 |
+| a10g-small, cpu-basi
+… [truncated]
+```
+
+<details><summary>tool result</summary>
+
+```
+934:| SN4 off-nadir models (plain, angle-aware, no-flip, then the win attempt: data packing, 4 members, ensemble; incl. an OOM-killed run and 4 timed-out launches) | 26 | 24.8 h | $60.84 |
+935:| XD_XD 2017 reproduction (incl. OSM planet rebuild, failed environment attempts, cancelled Vegas/Shanghai) | 23 | 19.2 h | $34.78 |
+```
+
+</details>
+
+**Tool: Bash** — Find stale cost and ranking mentions
+
+```
+cd /home/user/Spacenet-Speedrun; grep -n '\$20[34]\|\$113\|\$111\|\$91\b\|5th place\|places 5th' README.md story/index.html | head -20
+```
+
+<details><summary>tool result</summary>
+
+```
+README.md:473:  5th place.
+README.md:516:* **No flips or rotations: the test that reached 5th place** (`train_sn4.py --cond --scale 1.5 --no_geo_aug`,
+README.md:528:    same 40 test locations. The two changes were deliberately combined to see whether the recipe could reach 5th place.
+README.md:531:    * Very off-nadir is 0.552 (+0.039), ahead of 5th place's 0.544. Recall there rises from 44 % to 50 %, and precision
+story/index.html:206:      <h2>SpaceNet 4: one model reaches 5th place</h2>
+story/index.html:208:      <p>Then we stopped flipping and rotating the training images. Within one collect every building leans the same way, and flips hide that lean from the network. Trained that way on all ~950 locations, a single model scores <strong>0.701</strong>, ahead of 5th place (0.695) and 0.029 behind cannab's winning 0.730.</p>
+story/index.html:240:        <div class="stat"><div class="n">≈ $113</div><div class="l">all Hugging Face compute: 81 jobs, mostly the XD_XD rerun and SN4</div></div>
+story/index.html:241:        <div class="stat"><div class="n">≈ $91</div><div class="l">Claude, the agent that did the work (API list price)</div></div>
+story/index.html:670:  // E: SN4 by look-angle band, dot plot (cannab, ours, 5th place, baseline)
+story/index.html:675:               ["XD_XD, 5th place", C.s4, [0.803, 0.739, 0.544, 0.695]], ["Challenge baseline", C.s3, [0.62, 0.43, 0.22, 0.43]]];
+story/index.html:691:    const note = document.createElement("div"); note.className = "note"
+… [170 more chars]
+```
+
+</details>
+
+**Tool: TaskUpdate**
+
+```
+{
+ "taskId": "21",
+ "status": "completed"
+}
+```
+
+<details><summary>tool result</summary>
+
+```
+Updated task #21 status
+```
+
+</details>
+
+**Tool: TaskUpdate**
+
+```
+{
+ "taskId": "22",
+ "status": "completed"
+}
+```
+
+<details><summary>tool result</summary>
+
+```
+Updated task #22 status
+```
+
+</details>
+
+**Tool: TaskUpdate**
+
+```
+{
+ "taskId": "23",
+ "status": "in_progress"
+}
+```
+
+<details><summary>tool result</summary>
+
+```
+Updated task #23 status
+```
+
+</details>
+
+**Tool: Bash** — Read the story map chapter 08 and chart E
+
+```
+cd /home/user/Spacenet-Speedrun; sed -n 200,245p story/index.html; sed -n 665,700p story/index.html
+```
+
+<details><summary>tool result</summary>
+
+```
+      <details class="table"><summary>Show as table</summary><div class="tablewrap" id="tableC"></div></details>
+      <p>New cities still need local labels. A model trained on SN4, SN6 and SN8 alone scores <strong>0.325</strong> on the SN2 cities, about half of zero-shot SAM 3.</p>
+    </section>
+
+    <section class="chapter" data-ch="sn4">
+      <div class="kicker"><b>08</b> Off-nadir</div>
+      <h2>SpaceNet 4: one model reaches 5th place</h2>
+      <p>SpaceNet 4 photographed Atlanta from 27 look angles, from 7° to 54°. The same recipe, trained only on SN4 at its native 0.5 m, scores 0.642 on the challenge metric: per-building F1 averaged over three look-angle bands. Borrowing the winner's main idea, telling the network the look angle and the collect, plus thresholds tuned per band on held-out training locations, raises it to 0.680.</p>
+      <p>Then we stopped flipping and rotating the training images. Within one collect every building leans the same way, and flips hide that lean from the network. Trained that way on all ~950 locations, a single model scores <strong>0.701</strong>, ahead of 5th place (0.695) and 0.029 behind cannab's winning 0.730.</p>
+      <div class="chart" id="chartE"></div>
+      <details class="table"><summary>Show as table</summary><div class="tablewrap" id="tableE"></div></details>
+      <p>Each step paid off most where buildings lean. The look-angle input added 0.031, most of it past 40°. Dropping flips changed nadir by under 0.01, but added 0.06
+… [6615 more chars]
+```
+
+</details>
+
+### [2026-11-29 05:12:10] Claude
+
+Updating story chapter 08 and its chart:
+
+**Tool: Bash** — Update story map chapter 08, chart E and cost stats
+
+```
+cd /home/user/Spacenet-Speedrun; python3 - <<'EOF'
+from pathlib import Path
+p = Path("story/index.html"); s = p.read_text()
+def rep(old, new):
+    global s
+    assert s.count(old) == 1, old[:60]
+    s = s.replace(old, new)
+rep("<h2>SpaceNet 4: one model reaches 5th place</h2>", "<h2>SpaceNet 4: level with the 2019 winner</h2>")
+rep("""a single model scores <strong>0.701</strong>, ahead of 5th place (0.695) and 0.029 behind cannab's winning 0.730.</p>""",
+"""a single model scores 0.701, ahead of 5th place (0.695) and 0.029 behind cannab's winning 0.730.</p>
+      <p>To close the rest we went for the winner's level. We trained four models at 2× resolution, three of them also told where each tile sits in the city. We kept the best combination, chosen on held-out training locations, and added cannab's last trick: a classifier that drops likely false positives. On our 40 test locations it scores <strong>0.751</strong>, ahead of cannab in every band.</p>""")
+rep("""<p>Each step paid off most where buildings lean. The look-angle input added 0.031, most of it past 40°. Dropping flips changed nadir by under 0.01, but added 0.06–0.09 at 52–53°. Near nadir the model already matches first place; a 2× upsampled variant scores 0.828 there, the best of any entry. Very off-nadir it is still 0.05 behind cannab, the part he addressed with 4 × 8-fold ensembles and a second model that filters false positives. Our test uses 40 held-out Atlanta locations, since SN4's official test labels were never released.</p>""",
+"""<p>Each step paid off most where buildings lean. The look-angle input added 0.031, most of it past 40°. Dropping flips changed nadir by under 0.01, but added 0.06–0.09 at 52–53°.</p>
+      <p>But call it a tie, not a win. The same pipeline scores 0.715 on the 48 held-out tuning locations, and 0.729 pooled over all 88 held-out locations, level with cannab's 0.730. Which locations happen to be drawn moves the score by about ±0.03, more than the margin. SN4's official test labels were never released, so no split we can make reproduces his test exactly.</p>""")
+rep("""  // E: SN4 by look-angle band, dot plot (cannab, ours, 5th place, baseline)""", """  // E: SN4 by look-angle band, dot plot (cannab, ours on test, ours on the tuning locations, baseline)""")
+rep("""const S = [["cannab, 2019 winner", C.s2, [0.821, 0.766, 0.602, 0.730]], ["ConvNeXt-B + look-angle input, no flips (ours)", C.s1, [0.814, 0.738, 0.552, 0.701]],
+               ["XD_XD, 5th place", C.s4, [0.803, 0.739, 0.544, 0.695]], ["Challenge baseline", C.s3, [0.62, 0.43, 0.22, 0.43]]];""",
+"""const S = [["cannab, 2019 winner", C.s2, [0.821, 0.766, 0.602, 0.730]], ["4 models + false-positive filter (ours, 40 test locations)", C.s1, [0.845, 0.785, 0.623, 0.751]],
+               ["Same pipeline, 48 tuning locations", C.s4, [0.820, 0.749, 0.576, 0.715]], ["Challenge baseline", C.s3, [0.62, 0.43, 0.22, 0.43]]];""")
+rep("""note.textContent = "Labels: ours vs the winner. Winner, 5th place and baseline are the official 2019 leaderboard; ours is scored on 40 held-out locations × 27 angles.";""",
+"""note.textContent = "Labels: ours on test vs the winner. Winner and baseline are the official 2019 leaderboard; ours is scored on held-out Atlanta locations × 27 angles. Pooled over all 88 held-out locations ours is 0.729.";""")
+rep("""<div class="stat"><div class="n">≈ $113</div><div class="l">all Hugging Face compute: 81 jobs, mostly the XD_XD rerun and SN4</div></div>
+        <div class="stat"><div class="n">≈ $91</div>""",
+"""<div class="stat"><div class="n">≈ $147</div><div class="l">all Hugging Face compute: 96 jobs, mostly SN4 and the XD_XD rerun</div></div>
+        <div class="stat"><div class="n">≈ $101</div>""")
+p.write_text(s)
+EOF
+grep -n "sn4\|SN4\|0.701\|5th" story/index.html | grep -v "^20[5-9]:\|^21[0-9]:" | head -20
+```
+
+<details><summary>tool result</summary>
+
+```
+198:      <p>Adding the SN4 (Atlanta, 27 look angles), SN6 (Rotterdam) and SN8 (Louisiana, Germany) training sets costs 0.017 on SN2 and roughly doubles F1 elsewhere. Test areas are held out by location, and SN6 was re-split geographically after an overlap audit caught leakage.</p>
+201:      <p>New cities still need local labels. A model trained on SN4, SN6 and SN8 alone scores <strong>0.325</strong> on the SN2 cities, about half of zero-shot SAM 3.</p>
+204:    <section class="chapter" data-ch="sn4">
+242:        <div class="stat"><div class="n">≈ $147</div><div class="l">all Hugging Face compute: 96 jobs, mostly SN4 and the XD_XD rerun</div></div>
+329:    sn4:        { view: "general",    layers: { chips: false, gt: false, overture: false, model: true }, color: "conf" },
+622:  const Cd = [["SN2 val (in domain)", 0.755, 0.738], ["SN4 Atlanta, nadir", 0.394, 0.735], ["SN4 off-nadir", 0.195, 0.504],
+623:    ["SN4 very off-nadir", 0.025, 0.271], ["SN6 Rotterdam", 0.335, 0.436], ["SN8 Louisiana", 0.534, 0.809], ["SN8 Germany", 0.107, 0.581]];
+626:    legend(host, [[C.s2, "trained on SN2 only"], [C.s1, "trained on SN2 + SN4 + SN6 + SN8"]]);
+672:  // E: SN4 by look-angle band, dot plot (cannab, ours on test, ours on the tuning locations, baseline)
+```
+
+</details>
+
+**Tool: Bash** — Look for other SN4 mentions in story and Space builder
+
+```
+cd /home/user/Spacenet-Speedrun; grep -n "off-nadir\|Off-nadir\|cannab" story/index.html | head; grep -n "0.701\|off-nadir\|SN4" scripts/build_space.py | head
+```
+
+<details><summary>tool result</summary>
+
+```
+205:      <div class="kicker"><b>08</b> Off-nadir</div>
+208:      <p>Then we stopped flipping and rotating the training images. Within one collect every building leans the same way, and flips hide that lean from the network. Trained that way on all ~950 locations, a single model scores 0.701, ahead of 5th place (0.695) and 0.029 behind cannab's winning 0.730.</p>
+209:      <p>To close the rest we went for the winner's level. We trained four models at 2× resolution, three of them also told where each tile sits in the city. We kept the best combination, chosen on held-out training locations, and added cannab's last trick: a classifier that drops likely false positives. On our 40 test locations it scores <strong>0.751</strong>, ahead of cannab in every band.</p>
+213:      <p>But call it a tie, not a win. The same pipeline scores 0.715 on the 48 held-out tuning locations, and 0.729 pooled over all 88 held-out locations, level with cannab's 0.730. Which locations happen to be drawn moves the score by about ±0.03, more than the margin. SN4's official test labels were never released, so no split we can make reproduces his test exactly.</p>
+220:      <p>Elsewhere it scores 0.10–0.19 because the conventions differ. Paris footprints are offset from the rooftops in off-nadir imagery. Shanghai's dataset draws whole terraces as one shape. Khartoum's OpenStreetMap maps walled compounds instead of the buildings inside.</p>
+622:  const Cd = [["SN2 val (in domain)", 0.755, 0.738], ["SN4 Atlan
+… [592 more chars]
+```
+
+</details>
+
+### [2026-11-29 05:12:27] Claude
+
+Checking that the story page renders without errors:
+
+**Tool: Bash** — Render the story page and screenshot chart E
+
+```
+cd /home/user/Spacenet-Speedrun; S=/tmp/claude-0/-home-user-Spacenet-Speedrun/61e31294-75af-5952-a791-65cc8fe6ce10/scratchpad; cat > $S/chk.js <<'EOF'
+const { chromium } = require('playwright');
+(async () => { const b = await chromium.launch(); const p = await b.newPage({viewport:{width:1200,height:900}});
+ const errs=[]; p.on('pageerror', e=>errs.push(e.message)); p.on('console', m=>{ if(m.type()==='error') errs.push(m.text())});
+ await p.goto('file:///home/user/Spacenet-Speedrun/story/index.html'); await p.waitForTimeout(2500);
+ const e = await p.$('#chartE'); await e.scrollIntoViewIfNeeded(); await e.screenshot({path: process.argv[2]});
+ console.log('circles', await p.$$eval('#chartE circle', c=>c.length), 'errors', JSON.stringify(errs.filter(x=>!/tile|net::|Failed to load/.test(x))));
+ await b.close(); })();
+EOF
+node $S/chk.js $S/chartE.png
+```
+
+<details><summary>tool result</summary>
+
+```
+circles 16 errors ["Fetch API cannot load file:///home/user/Spacenet-Speedrun/story/manifest.json. URL scheme \"file\" is not supported."]
+```
+
+</details>
+
+**Tool: Read**
+
+```
+{
+ "file_path": "/tmp/claude-0/-home-user-Spacenet-Speedrun/61e31294-75af-5952-a791-65cc8fe6ce10/scratchpad/chartE.png"
+}
+```
+
+<details><summary>tool result</summary>
+
+```
+[image]
+```
+
+</details>
+
+### [2026-11-29 05:12:39] Claude
+
+The chart renders correctly. Next: export the trace, rebuild the Space, republish the artifact, then commit and push.
+
+**Tool: Bash** — Find how the trace export is invoked
+
+```
+cd /home/user/Spacenet-Speedrun; sed -n 1,25p scripts/export_trace.py | grep -n "python\|usage" ; git log --oneline -3 -- trace/ | head
+```
+
+**Tool: Bash** — Check export_trace arguments
+
+```
+cd /home/user/Spacenet-Speedrun; grep -n "sys.argv\|argparse\|add_argument" scripts/export_trace.py | head
+```
+
+<details><summary>tool result</summary>
+
+```
+13:  python scripts/export_trace.py ~/.claude/projects/<project>/<session>.jsonl trace/
+367a19f SN4: no-flip, all-locations model scores 0.701 (ahead of 5th place); README 8b, story map, costs and trace updated
+74011e5 Session trace (scrubbed) and full cost accounting: Claude tokens + every Hugging Face job
+```
+
+</details>
+
+<details><summary>tool result</summary>
+
+```
+112:    src, out = Path(sys.argv[1]), Path(sys.argv[2])
+```
+
+</details>
+
+**Tool: Bash** — Re-export the scrubbed trace and check for personal details
+
+```
+cd /home/user/Spacenet-Speedrun; python3 scripts/export_trace.py /root/.claude/projects/-home-user-Spacenet-Speedrun/61e31294-75af-5952-a791-65cc8fe6ce10.jsonl trace/ 2>&1 | tail -5; zcat trace/session.jsonl.gz | wc -l; ls trace/subagents | wc -l; zcat trace/session.jsonl.gz trace/subagents/*.gz | grep -ci "lindenbaum\|[redacted-name]\|gmail" ; grep -ci "lindenbaum\|gmail" trace/TRACE.md
+```
+
+<details><summary>tool result</summary>
+
+```
+entries 5387 leftover e-mail matches 0
+5387
+4
+883
+36
+```
+
+</details>
+
+**Tool: Bash** — Check what the personal-detail matches are
+
+```
+cd /home/user/Spacenet-Speedrun; zcat trace/session.jsonl.gz trace/subagents/*.gz | grep -oi ".\{20\}\(lindenbaum\|[redacted-name]\|gmail\).\{20\}" | grep -vi "dlindenbaum/spacenet" | sort | uniq -c | sort -rn | head; grep -oi ".\{20\}\(lindenbaum\|gmail\).\{20\}" trace/TRACE.md | grep -vi "dlindenbaum/spacenet" | head
+```
+
+<details><summary>tool result</summary>
+
+```
+     15 thread_spam", "mcp__Gmail__reply", "mcp__Gmai
+     15 ssage_label", "mcp__Gmail__apply_sensitive_th
+     15 reate_draft", "mcp__Gmail__create_label", "mc
+     15 rch_threads", "mcp__Gmail__send_message", "mc
+     15 pdate_draft", "mcp__Gmail__update_label", "mc
+     15 list_labels", "mcp__Gmail__mark_message_spam"
+     15 essage_spam", "mcp__Gmail__unmark_thread_spam
+     15 elete_draft", "mcp__Gmail__delete_label", "mc
+     15 bel_message", "mcp__Gmail__unlabel_thread", "
+     15 ash_message", "mcp__Gmail__untrash_thread", "
+ "[redacted-name]" "lindenbaum" "gmail" "hf_[A-Za-
+ "AKIA" "password" "gmail"; do echo "== $p"; 
+ho; grep -o ".\{30\}lindenbaum.\{30\}" $F | sed 's
+ 2 ndenbaum: 452 3\ngmail: 11 0\nhf_[A-Za-z0-
+\" \"lindenbaum\" \"gmail\" \"hf_[A-Za-z0-9]\
+ACE.md && for p in "lindenbaum@" "gmail.com" "full
+ACE.md && for p in "lindenbaum@" "gmail.com" "full
+p in "lindenbaum@" "gmail.com" "fullname\":[redacted]"$p: $(zc
+r'[A-Za-z0-9._%+-]+@gmail\.com', r'billingMod
+```
+
+</details>
+
+**Tool: Bash** — Verify the user's name is not in the trace
+
+```
+cd /home/user/Spacenet-Speedrun; zcat trace/session.jsonl.gz trace/subagents/*.gz | grep -oi ".\{15\}david.\{15\}" | sort | uniq -c | head; grep -oi ".\{15\}david.\{15\}" trace/TRACE.md | head -3
+```
+
+<details><summary>tool result</summary>
+
+```
+      5 (re.compile(r\"David[ ._]?Lindenbau
+      1 MjQccI2vuYEXsfydAvIDsuGrs+hTAEhyXM8
+      2 \"lindenbaum\\|[redacted-name]\\|gmail\" 
+      2 l Kreiman, and David D. Cox. Unsup
+/(re.compile(r"David[ ._]?Lindenbau
+ (re.compile(r"David[ ._]?Lindenbau
+`(re.compile(r"David[ ._]?Lindenbau
+```
+
+</details>
+
+### [2026-11-29 05:13:02] Claude
+
+The trace contains my own search pattern, which includes a partial form of the user's email. I'll add a scrub rule for it.
+
+**Tool: Bash** — Show the scrub rules
+
+```
+cd /home/user/Spacenet-Speedrun; grep -n "re.compile" scripts/export_trace.py
+```
+
+<details><summary>tool result</summary>
+
+```
+22:    (re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}"), "[redacted-email]"),
+23:    (re.compile(r'\{"type":"user","id":"[0-9a-f]+","name":"[^"]+","fullname".*', re.S), "{hf whoami response redacted}"),
+24:    (re.compile(r'(fullname|avatarUrl|billingMode|canPay|periodEnd|isPro|emailVerified)(\\*")\s*:\s*\\*"?[^,\\}"]*'),
+26:    (re.compile(r"/avatars/[0-9a-f]+\.svg"), "[redacted]"),
+27:    (re.compile(r"David[ ._]?Lindenbaum", re.I), "[redacted-name]"),  # name, and the e-mail local part in grep checks
+28:    (re.compile(r"2e2c6275-[0-9a-f-]{27,}"), "[redacted-org-id]"),
+```
+
+</details>
+
+**Tool: Bash** — Add a scrub rule for partial name forms and re-export
+
+```
+cd /home/user/Spacenet-Speedrun; python3 - <<'EOF'
+from pathlib import Path
+p = Path("scripts/export_trace.py"); s = p.read_text()
+old = '''    (re.compile(r"David[ ._]?Lindenbaum", re.I), "[redacted-name]"),  # name, and the e-mail local part in grep checks\n'''
+new = old + '''    (re.compile(r"David\\\\*[ ._]?L(?:indenbau)?", re.I), "[redacted-name]"),  # partial forms in grep patterns\n'''
+assert old in s; p.write_text(s.replace(old, new))
+EOF
+sed -n 27,28p scripts/export_trace.py
+python3 scripts/export_trace.py /root/.claude/projects/-home-user-Spacenet-Speedrun/61e31294-75af-5952-a791-65cc8fe6ce10.jsonl trace/ 2>&1 | tail -1; zcat trace/session.jsonl.gz trace/subagents/*.gz | grep -oi ".\{15\}david.\{15\}" | sort | uniq -c; grep -oi ".\{15\}david.\{15\}" trace/TRACE.md | head -3
+```

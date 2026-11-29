@@ -130,8 +130,43 @@ def main():
     per = {b: round(float(base_test[b][choice[b]["baseline_setting"], 0]), 4) for b in BANDS}
     test_f["no_filter"] = {"mean_of_bands_f1": round(float(np.mean(list(per.values()))), 4), **per}
     print(json.dumps(test_f, indent=1))
+
+    # how much does the score depend on which locations were drawn? Resample locations with replacement (all 27
+    # views of a location move together) and recompute the mean-of-bands F1 with the choices fixed.
+    def per_loc_counts(d, score):
+        locs = np.unique(d["loc"])
+        li = {l: k for k, l in enumerate(locs)}
+        C = np.zeros((len(locs), len(BANDS), 3))  # tp, n_pred, n_gt
+        for bi, b in enumerate(BANDS):
+            c = choice[b]
+            keep = (d["setting"] == c["setting"]) & (score >= c["thr"])
+            for t in np.where(d["band"] == b)[0]:
+                C[li[d["loc"][t]], bi, 2] += d["n_gt"][t]
+            rows = np.where(keep & (d["band"][d["tile"]] == b))[0]
+            lt = np.array([li[x] for x in d["loc"][d["tile"][rows]]], int)
+            np.add.at(C[:, bi, 0], lt, d["tp"][rows])
+            np.add.at(C[:, bi, 1], lt, 1)
+        return C
+
+    def score_of(C):
+        s = C.sum(0)
+        return float(np.mean(2 * s[:, 0] / np.maximum(s[:, 1] + s[:, 2], 1)))
+
+    boot = {}
+    for name, d, sc in (("test", test, score_test), ("tune_oof", tune, oof)):
+        C = per_loc_counts(d, sc)
+        r = np.random.default_rng(1)
+        bs = np.array([score_of(C[r.integers(0, len(C), len(C))]) for _ in range(2000)])
+        boot[name] = {"locations": int(len(C)), "score": round(score_of(C), 4),
+                      "p2.5": round(float(np.percentile(bs, 2.5)), 4), "p97.5": round(float(np.percentile(bs, 97.5)), 4),
+                      "frac_above_0.730": round(float((bs > 0.730).mean()), 3)}
+        C_all = C if name == "test" else np.concatenate([C_all, C])
+    boot["tune_oof+test"] = {"locations": int(len(C_all)), "score": round(score_of(C_all), 4)}
+    print(json.dumps(boot, indent=1))
+
     imp = dict(zip(tune["names"], final.feature_importance("gain").round(0).tolist()))
-    out = {"choice": choice, "test": test_f, "feature_gain": dict(sorted(imp.items(), key=lambda kv: -kv[1])),
+    out = {"choice": choice, "test": test_f, "location_bootstrap": boot,
+           "feature_gain": dict(sorted(imp.items(), key=lambda kv: -kv[1])),
            "n_rows": {"tune": int(len(tune["tp"])), "test": int(len(test["tp"]))}, "lgb_params": params,
            "rounds": rounds}
     out_path.write_text(json.dumps(out, indent=1))

@@ -32,9 +32,9 @@ CANCEL_END = {
     "6b086161b6a90bbe998107cd": "2026-11-26T16:42:15",
     "6b0b01b954072e8b716e1a9d": "2026-11-28T18:34:35",  # SN4 2x run, credit ran out (last log write)
 }
-# Jobs on the same Hugging Face account launched by a different, unrelated session (multi-task SN3/SN5 work).
+# Jobs on the same Hugging Face account launched by a different, unrelated session (multi-task SN3/SN5 and road work).
 # They never appear in this session's transcript except in job listings, so they are not part of this project.
-OTHER_SESSION_PREFIXES = ("mt_", "multi-smoke", "prep-sn5", "prep_sn3")
+OTHER_SESSION_PREFIXES = ("mt_", "multi-smoke", "prep-sn5", "prep_sn3", "albu", "road", "rn_")
 INFERENCE_PROVIDERS_USD = 0.70  # VLM benchmark (README, section 1: per-model API cost incl. prompt iterations)
 
 

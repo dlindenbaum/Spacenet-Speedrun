@@ -14,8 +14,8 @@ Khartoum (650 × 650 px tiles). This repo re-runs it with 2026 tools as a measur
    all of them, and a model trained without SN2 tested on the SN2 cities.
 
 All compute ran on Hugging Face (Inference Providers for the VLMs, HF Jobs for GPUs and CPUs). The work was done by Claude
-(Claude Code, Opus 5.5) over about 38 hours of wall-clock time. **Story map:**
-[huggingface.co/spaces/Rootkit29/spacenet-speedrun](https://huggingface.co/spaces/Rootkit29/spacenet-speedrun). **Total cost ≈ $204: $113 Hugging Face + $91 Claude**
+(Claude Code, Opus 5.5) over about three days of wall-clock time. **Story map:**
+[huggingface.co/spaces/Rootkit29/spacenet-speedrun](https://huggingface.co/spaces/Rootkit29/spacenet-speedrun). **Total cost ≈ $249: $147 Hugging Face + $101 Claude**
 ([details](#cost-claude-and-hugging-face)). The full session trace is in [`trace/`](#session-trace). The headline
 model itself costs $2.26 of GPU time.
 
@@ -53,10 +53,13 @@ model itself costs $2.26 of GPU time.
 6. **~400 labelled chips are enough to beat the 2017 winner.** That is about 8 k buildings, or 4 % of the training
    set. Returns diminish after ~1,000 chips; dense cities such as Shanghai keep improving with more labels
    ([section 6b](#6b-how-many-labelled-chips-does-it-take)).
-7. **SN4 (off-nadir) is still a winners' game, but a single model now places 5th.** The plain recipe scores 0.642
-   against cannab's 0.730. The winner's look-angle input and per-band thresholds raise it to 0.680. Dropping flips and
-   rotations (they mirror the lean every collect shares) and training on all ~950 locations reach **0.701**, ahead of
-   XD_XD's 5th-place 0.695 and 0.002 behind 4th. The rest of the gap to cannab is very off-nadir recall
+7. **SN4 (off-nadir): a 2026 ensemble reaches the 2019 winner's level, but it is not a clear win.** The plain recipe
+   scores 0.642 against cannab's 0.730. The winner's look-angle input, no flips or rotations (they mirror the lean
+   every collect shares), all ~950 training locations and 2× upsampling bring a single model to 0.725–0.737. Four such
+   models plus a LightGBM false-positive filter score **0.751 on our 40 test locations**, ahead of cannab in all three
+   look-angle bands. But the same pipeline scores 0.715 on the 48 held-out tuning locations, and **0.729 pooled over all
+   88**. Which locations are drawn moves the score by ±0.03, more than the margin, and the official test labels were
+   never released. So this is parity with first place, not a win
    ([section 8b](#8b-spacenet-4-head-to-head-the-off-nadir-challenge)).
 8. **Open building data is a usable reference only where its conventions match.** Overture (Microsoft ML +
    OpenStreetMap) matches SpaceNet's Vegas labels at F1 0.80. Against it, our model holds its accuracy on 15 km² of
@@ -442,8 +445,12 @@ How does the same recipe do against the SN4 (off-nadir, Atlanta, 27 look angles 
 
 | Entry | Overall | Nadir (≤ 25°) | Off-nadir (26–40°) | Very off-nadir (> 40°) |
 |---|---|---|---|---|
-| cannab (1st) | **0.730** | 0.821 | **0.766** | **0.602** |
-| selim_sef (2nd) | 0.723 | **0.822** | 0.765 | 0.583 |
+| **4-model ensemble + LightGBM false-positive filter (ours, our 40 test locations)** | **0.751** | **0.845** | **0.785** | **0.623** |
+| *same pipeline, 48 tuning locations (out-of-fold filter)* | *0.715* | *0.820* | *0.749* | *0.576* |
+| 4-model ensemble, no filter (ours) | 0.743 | 0.842 | 0.772 | 0.613 |
+| Best single model: ConvNeXt-B, 2×, no flips, angle + position input (ours) | 0.737 | 0.836 | 0.771 | 0.605 |
+| cannab (1st) | 0.730 | 0.821 | 0.766 | 0.602 |
+| selim_sef (2nd) | 0.723 | 0.822 | 0.765 | 0.583 |
 | MaksimovKA (3rd) | 0.706 | 0.804 | 0.749 | 0.563 |
 | number13 (4th) | 0.703 | 0.804 | 0.742 | 0.561 |
 | **ConvNeXt-B U-Net + look-angle input, no flips, all locations (ours)** | **0.701** | 0.814 | 0.738 | 0.552 |
@@ -455,9 +462,14 @@ How does the same recipe do against the SN4 (off-nadir, Atlanta, 27 look angles 
 | Challenge baseline (TernausNet) | 0.43 | 0.62 | 0.43 | 0.22 |
 
 *Leaderboard: CosmiQ Works / SpaceNet 4 results. Ours: `results/transfer/sn4full_convnextb.json` (plain),
-`sn4cond_s15_convnextb.json`, `sn4cond_s20_eval.json`, `sn4cond_noflip_all_s15.json`.*
+`sn4cond_s15_convnextb.json`, `sn4cond_s20_eval.json`, `sn4cond_noflip_all_s15.json`, and
+`results/sn4_win/final_ens_results.json` and `final_fpfilter.json` (ensemble and filter). The tuning-locations row uses
+the filter's out-of-fold scores; its per-band values are the tuning F1s of the chosen settings.*
 
-* **Unlike SN2, a single modern model does not beat the SN4 winners.** It is 0.09 behind cannab and 0.05 behind
+The bullets below follow the runs in order. The first ones describe the plain recipe, before any of the winners'
+ideas were added; the win attempt is [at the end](#trying-to-win-four-models-and-a-false-positive-filter).
+
+* **Unlike SN2, the plain recipe does not beat the SN4 winners.** It is 0.09 behind cannab and 0.05 behind
   5th place.
   * The gap grows with look angle: −0.03 at nadir, −0.08 off-nadir, −0.16 very off-nadir.
   * Near nadir, where SN4 looks like SN2, the recipe is within 0.03 of first place.
@@ -533,15 +545,16 @@ How does the same recipe do against the SN4 (off-nadir, Atlanta, 27 look angles 
       all 24 k images in RAM when test inference started. The fix is in `train_sn4.py`; the model had already been saved.
     * Scoring-only rerun on the saved model: 27 min, $1.12.
     * Data prep for all locations: $0.62.
-* **Where the remaining gap is (0.029 to cannab).**
+* **Where the gap was at 0.701 (0.029 to cannab), before the win attempt.**
   * At nadir we are level with or ahead of every entry: 0.814 here, and 0.828 with 2× upsampling.
   * The deficit is very off-nadir: 0.552 vs cannab's 0.602. It is still mostly recall: we find half of the buildings
     beyond 40°, and 0.39 F1 at 53°.
   * The labels are ground footprints, while the image shows each roof displaced along the satellite's line of sight. A
     prediction on the visible building often misses IoU 0.5.
   * Differences of ~0.01 are within test-set noise: 40 held-out locations, not the official test set.
-  * **The obvious next run** combines all three wins: no flips, all locations and 2× upsampling. That is about 3 h on an
-    A100, about $8. The 2× gain was at nadir and off-nadir and the no-flip gain was very off-nadir, so they may add up.
+  * **The obvious next run** combines all three wins: no flips, all locations and 2× upsampling. The 2× gain was at
+    nadir and off-nadir and the no-flip gain was very off-nadir, so they may add up. They do: that run is the first
+    member of the ensemble below, at 0.725.
 * **Cost of the improvement runs:**
   * Angle-aware 1.5× run: 115 min on an A100, $4.78.
   * 2× run: about $4.60 for training (cancelled when credit ran out), then $1.54 for scoring.
@@ -553,6 +566,88 @@ How does the same recipe do against the SN4 (off-nadir, Atlanta, 27 look angles 
   * Data prep: 9 min on CPU ($0.27).
   * Training: 86 min on one A100 ($3.59). Loading 14.6 k tiles from the bucket took 36 min of that, and training 48 min.
   * Evaluation: 11 min ($0.44).
+
+#### Trying to win: four models and a false-positive filter
+
+The goal was to beat cannab's 0.730 (0.821 / 0.766 / 0.602) on the SN4 metric. The plan, kept entirely off the test set:
+1. combine the three wins (angle input, no flips, all locations) with 2× upsampling;
+2. train four diverse members;
+3. choose the ensemble and the watershed settings on the 48 tuning locations;
+4. add cannab's last stage, a LightGBM classifier that drops likely false positives, also fitted on the tuning locations;
+5. score the test set once.
+
+**The members** (`jobs/train_sn4.py --cond --no_geo_aug --scale 2.0`, all ~950 training locations minus the tuning
+locations, each 2–2¾ h on one A100). Each is scored alone with its own tuned settings:
+
+| Member | Encoder | Extra input | Steps | Test | Nadir | Off | Very off |
+|---|---|---|---|---|---|---|---|
+| B | ConvNeXt-B (ImageNet-22k) | – | 40 k | 0.725 | 0.828 | 0.759 | 0.588 |
+| B + position | ConvNeXt-B (ImageNet-22k) | easting, northing | 40 k | **0.737** | 0.836 | 0.771 | **0.605** |
+| L + position | ConvNeXt-L (ImageNet-22k) | easting, northing | 30 k | 0.735 | **0.844** | 0.771 | 0.590 |
+| CLIP-B + position | ConvNeXt-B (CLIP LAION-2B) | easting, northing | 40 k | 0.719 | 0.816 | 0.754 | 0.586 |
+| *the 0.701 model, 1.5×* | ConvNeXt-B | – | | 0.704 | 0.814 | 0.739 | 0.559 |
+| *the flip-trained 2× model* | ConvNeXt-B | – | | 0.700 | 0.826 | 0.746 | 0.529 |
+
+* **Combining the three wins with 2× works.** Member B alone scores 0.725, up from 0.701 at 1.5× and 0.695 for the
+  flip-trained 2× model. Very off-nadir rises from 0.552 and 0.516 to 0.588, so the two gains do add up.
+* **Position input helps.** Two more constant planes carry each tile's easting and northing, scaled to the Atlanta
+  extent; cannab used tile position too. B + position beats B by 0.012 (different seed, so part of it may be noise).
+  This is fair to the challenge: the official test tiles came from the same city and carried the same geolocation.
+* **A single model now passes cannab on our test set.** That holds for two of the four.
+* **Members were not tuned on test.** Each member's own settings, and the choice of members, came from the tuning
+  locations.
+
+**The ensemble.** Three candidates were scored on the tuning locations (`jobs/eval_sn4_ens.py`): the four new members,
+plus the 0.701 model, plus the flip-trained 2× model. The four new members alone were best (0.7082 on tuning, vs 0.7080
+and 0.7076: the older models add nothing). On test they score **0.743** (0.842 / 0.772 / 0.613), already 0.013 ahead
+of cannab.
+
+**The false-positive filter** (`scripts/sn4_fpfilter.py`, run locally on CPU):
+* **Rows:** every predicted building from the ensemble, for each of 24 watershed settings. That is 1.76 M rows on the
+  tuning tiles.
+* **Features:** size, seed size, mean and max building probability, border and contact probability, a contrast ring,
+  shape (solidity, elongation, vertices), tile edge, look angle, and tile context.
+* **Classifier:** gradient-boosted, predicting whether the building is a true positive. It is cross-validated in 5 folds
+  grouped by location.
+* **Choice:** per look-angle band, the (watershed setting, score threshold) pair with the best out-of-fold F1.
+* **Test:** the classifier, refit on all tuning tiles, filters the test predictions once.
+* **Why exact:** watershed instances never overlap, so dropping a prediction cannot create a new match.
+* **Result: 0.751** (0.845 / 0.785 / 0.623), +0.008 over the unfiltered ensemble. A threshold on mean building
+  probability alone gives +0.003.
+
+**Is it a win? On our test set yes; overall, parity.**
+* **The test-set result.** 0.751 is ahead of cannab's 0.730 in every band: +0.024 nadir, +0.019 off-nadir, +0.021
+  very off-nadir.
+* **The spread from the location draw.** Resampling the 40 test locations (bootstrap, all 27 views of a location
+  together) gives a 95 % interval of **0.718–0.782**.
+* **The tuning locations.** The same pipeline scores **0.715** there, with the filter's out-of-fold scores, and a 95 %
+  interval of 0.696–0.733. Every model in this section scores 0.03–0.05 lower on the tuning locations than on test, so
+  the 40 test locations are simply easier than the 48 tuning ones.
+* **Pooled over all 88 held-out locations: 0.729,** level with cannab's 0.730.
+* **A further caveat.** cannab's number is on the official test set, whose labels were never released, so no split we
+  can make is the same test.
+* **The honest summary.** A 2026 recipe of four U-Nets plus the winner's tricks reaches the 2019 winner's level. It may
+  pass it, but by less than the uncertainty in the comparison.
+
+**What it took beyond the 0.701 model:** 2× upsampling, position input, four members rather than cannab's 32 (4 models × 8 folds), and his false-positive filter. Not copied: his auxiliary
+output for occluded buildings. Not tried: using the other 26 views of the same location at test time.
+
+**Engineering:**
+* **The bucket mount was the bottleneck.** Reading 25.6 k separate PNGs ran at about 11 files/s, 37 min per training
+  job. Packing them once into 34 shards of about 1 GB (`jobs/pack_sn4_images.py`, 12 min on CPU) cut that to under
+  2 min.
+* **Masks were pre-rendered as well.** At 2× they are 1800 × 1800 px, 79 GB for all tiles uncompressed, which does not
+  fit next to the images in a 142 GB job. As PNG-compressed shards they take 0.9 GB (`jobs/pack_sn4_masks.py`).
+* **A faster scorer.** The per-building post-processing works on each building's bounding box instead of the whole
+  tile (`jobs/sn4_pp.py`). It gives identical polygons 6× faster. That let one 2-hour job score 24 settings for three candidate
+  ensembles and six single models on 2,376 tiles.
+
+**Cost of the win attempt: $35.55 of Hugging Face compute.**
+* Training the four members: $24.28.
+* Scoring: $5.36 (the final ensemble, 1 h 57 min, $4.88; a first check on the 0.701 model, $0.48).
+* Data packing: $0.87.
+* Smoke tests: $0.04.
+* Wasted: $5.00. The four members were first launched without a timeout, and HF Jobs stops jobs at 30 min by default.
 
 ### 9. Open building datasets (Overture Maps) and the full image strips
 
@@ -805,38 +900,39 @@ python scripts/band_ablation.py <dir with val_predictions csvs> results/supervis
 
 Computed by `scripts/session_costs.py` → `results/costs.json`. Inputs are the session transcript (token usage of every
 Claude API request) and the Hugging Face job records (`list_jobs` × the per-minute price in `list_jobs_hardware`). The
-session ran from 2026-11-26 00:47 to 2026-11-28 22:57 UTC.
+session ran from 2026-11-26 00:47 to 2026-11-29 05:10 UTC.
 
 | | Cost |
 |---|---|
-| Claude (agent doing all the work), API list-price equivalent | **$91.02** |
-| Hugging Face Jobs (81 jobs: 35.1 A100-hours, 11.1 A10G-large hours, CPU) | **$111.88** |
+| Claude (agent doing all the work), API list-price equivalent | **$100.78** |
+| Hugging Face Jobs (96 jobs: 48.9 A100-hours, 11.1 A10G-large hours, CPU) | **$147.43** |
 | Hugging Face Inference Providers (VLM benchmark) | $0.70 |
-| **Total** | **≈ $203.6** |
+| **Total** | **≈ $248.9** |
 
 **Claude.**
 
 | Model | Requests | Input tokens | Output tokens | Cache reads | Cache writes (1 h) | Cost |
 |---|---|---|---|---|---|---|
-| Claude Opus 5.5 (main agent and the wleite research agent) | 760 | 1.6 k | 690 k | 238.9 M | 3.60 M | $91.01 |
+| Claude Opus 5.5 (main agent and the wleite research agent) | 886 | 1.9 k | 810 k | 264.3 M | 3.89 M | $100.77 |
 | Claude Haiku 5.5 (small helper agents) | 8 | – | 9 k | 65 k | 72 k (5 min) | $0.01 |
 
 * **Prices are API list prices** (Opus 5.5: $4 in / $20 out per MTok, $0.20 cache read, $8 for 1-hour cache writes).
   The work ran through Claude Code, so actual billing depends on the plan; these numbers are what the same tokens cost
   on the API.
-* **Most of the cost is re-reading context, not writing.** The output (code, analysis, this README) is $13.80. Cache
-  reads of the growing conversation are $47.78 and cache writes $29.42: every step of a long agent session re-reads the
+* **Most of the cost is re-reading context, not writing.** The output (code, analysis, this README) is $16.20. Cache
+  reads of the growing conversation are $52.86 and cache writes $31.71: every step of a long agent session re-reads the
   history from cache.
-* **The harness agrees.** Claude Code's own running total was $90.12 at its last checkpoint, which came before the final
-  write-up turns.
-* **About 2 hours of model time against 4 hours of tool time.** Most of the ~70 h wall clock was waiting on GPU jobs.
+* **The harness roughly agrees.** Claude Code's own running total was $90.12 at its last recorded checkpoint, which
+  came before the SN4 win attempt; the session was continued after a context compaction.
+* **Hours of model time against days of wall clock.** At that checkpoint the model had used about 2 hours and its tools
+  about 4. Most of the ~76 h wall clock was waiting on GPU jobs.
 
 **Hugging Face, by experiment.**
 
 | Experiment | Jobs | Running time | Cost |
 |---|---|---|---|
+| SN4 off-nadir models (plain, angle-aware, no-flip, then the win attempt: data packing, 4 members, ensemble; incl. an OOM-killed run and 4 timed-out launches) | 26 | 24.8 h | $60.84 |
 | XD_XD 2017 reproduction (incl. OSM planet rebuild, failed environment attempts, cancelled Vegas/Shanghai) | 23 | 19.2 h | $34.78 |
-| SN4 off-nadir models (data prep, plain, angle-aware 1.5× and 2×, ensemble, no-flip; incl. an OOM-killed run) | 12 | 10.2 h | $25.29 |
 | Label-budget learning curve (6 runs) | 6 | 5.1 h | $12.84 |
 | Generalist training (incl. a cancelled run with SN1) | 3 | 3.4 h | $8.57 |
 | Multispectral ablation (shard prep, 3 runs, data checks) | 7 | 3.1 h | $7.60 |
@@ -847,16 +943,16 @@ session ran from 2026-11-26 00:47 to 2026-11-28 22:57 UTC.
 | Full-strip evaluation and Vegas footprints | 4 | 1.3 h | $1.61 |
 | SAM 2.1 | 4 | 0.6 h | $1.38 |
 | SAM 3 | 2 | 0.4 h | $1.11 |
-| Smoke tests and checks | 9 | – | $0.00 |
+| Smoke tests and checks | 10 | – | $0.00 |
 
 **Hugging Face, by hardware.**
 
 | Flavor | Price | Jobs | Running time | Cost |
 |---|---|---|---|---|
-| a100-large (A100 80 GB) | $2.50/h | 40 | 35.1 h | $87.69 |
+| a100-large (A100 80 GB) | $2.50/h | 50 | 48.9 h | $122.33 |
 | a10g-large | $1.50/h | 16 | 11.1 h | $16.64 |
-| cpu-performance | $1.90/h | 4 | 3.5 h | $6.71 |
-| a10g-small, cpu-basic, cpu-upgrade, l40sx1 | | 21 | 1.2 h | $0.84 |
+| cpu-performance | $1.90/h | 5 | 4.0 h | $7.57 |
+| a10g-small, cpu-basic, cpu-upgrade, l40sx1 | | 25 | 1.5 h | $0.89 |
 
 Notes on the Hugging Face figures:
 * **Cancelled jobs.** These report no running time. Their end time is taken from the session record: the cancel command,
@@ -864,8 +960,9 @@ Notes on the Hugging Face figures:
   bounds.
 * **Not included:** storage of the private dataset and bucket, and jobs that another, unrelated session ran on the same
   Hugging Face account (`OTHER_SESSION_PREFIXES` in the script).
-* **Where the money went:** the largest item, almost a third of the compute, was the XD_XD reproduction, because his
-  2017 schedule trains with batch size 2. The 2026 model that beats it costs $2.26. SN4 comes next.
+* **Where the money went:** the largest item, 41 % of the compute, was SN4. More than half of that was the attempt to
+  reach the 2019 winner ($35.55). Next was the XD_XD reproduction ($34.78), because his 2017 schedule trains with batch
+  size 2. The 2026 SN2 model that beats XD_XD costs $2.26.
 
 ## Session trace
 

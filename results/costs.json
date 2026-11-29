@@ -1,23 +1,23 @@
 {
  "session_span_utc": [
   "2026-11-26T00:47:23.137Z",
-  "2026-11-28T22:57:22.645Z"
+  "2026-11-29T05:10:23.946Z"
  ],
  "claude": {
   "per_model": {
    "claude-opus-5-5": {
-    "requests": 760,
-    "input": 1646,
-    "output": 690243,
-    "cache_read": 238887352,
+    "requests": 886,
+    "input": 1916,
+    "output": 809914,
+    "cache_read": 264290565,
     "cache_write_5m": 124566,
-    "cache_write_1h": 3599181,
-    "usd": 91.01,
+    "cache_write_1h": 3885880,
+    "usd": 100.77,
     "usd_breakdown": {
      "input": 0.01,
-     "output": 13.8,
-     "cache_read": 47.78,
-     "cache_write": 29.42
+     "output": 16.2,
+     "cache_read": 52.86,
+     "cache_write": 31.71
     }
    },
    "claude-haiku-5-5": {
@@ -36,7 +36,7 @@
     }
    }
   },
-  "total_usd": 91.02,
+  "total_usd": 100.78,
   "harness_reported": {
    "total_usd": 90.12,
    "api_time_h": 2.07,
@@ -62,20 +62,20 @@
   "note": "API list-price equivalent from per-request token usage; a subscription bills differently"
  },
  "huggingface": {
-  "jobs_total_usd": 111.88,
+  "jobs_total_usd": 147.43,
   "inference_providers_usd": 0.7,
-  "total_usd": 112.58,
-  "n_jobs": 81,
+  "total_usd": 148.13,
+  "n_jobs": 96,
   "by_group": {
+   "SN4 off-nadir models": {
+    "jobs": 26,
+    "running_min": 1487.9,
+    "usd": 60.84
+   },
    "XD_XD 2017 reproduction": {
     "jobs": 23,
     "running_min": 1151.4,
     "usd": 34.78
-   },
-   "SN4 off-nadir models": {
-    "jobs": 12,
-    "running_min": 614.5,
-    "usd": 25.29
    },
    "Label-budget learning curve": {
     "jobs": 6,
@@ -128,16 +128,16 @@
     "usd": 1.11
    },
    "Other (smoke tests, checks)": {
-    "jobs": 9,
-    "running_min": 0.5,
+    "jobs": 10,
+    "running_min": 0.9,
     "usd": 0.0
    }
   },
   "by_flavor": {
    "a100-large": {
-    "jobs": 40,
-    "running_min": 2104.4,
-    "usd": 87.69
+    "jobs": 50,
+    "running_min": 2935.4,
+    "usd": 122.33
    },
    "a10g-large": {
     "jobs": 16,
@@ -145,23 +145,23 @@
     "usd": 16.64
    },
    "cpu-performance": {
-    "jobs": 4,
-    "running_min": 212.0,
-    "usd": 6.71
+    "jobs": 5,
+    "running_min": 239.3,
+    "usd": 7.57
    },
    "a10g-small": {
-    "jobs": 4,
-    "running_min": 50.2,
-    "usd": 0.84
+    "jobs": 6,
+    "running_min": 52.8,
+    "usd": 0.88
+   },
+   "cpu-upgrade": {
+    "jobs": 5,
+    "running_min": 20.4,
+    "usd": 0.01
    },
    "cpu-basic": {
     "jobs": 11,
     "running_min": 15.9,
-    "usd": 0.0
-   },
-   "cpu-upgrade": {
-    "jobs": 3,
-    "running_min": 7.5,
     "usd": 0.0
    },
    "l40sx1": {
@@ -927,9 +927,144 @@
     "stage": "COMPLETED",
     "running_min": 25.6,
     "usd": 1.07
+   },
+   {
+    "id": "6b0b5f1b6c5d61fff18e4dd9",
+    "name": "io-test",
+    "flavor": "cpu-upgrade",
+    "created": "2026-11-28T23:09",
+    "stage": "COMPLETED",
+    "running_min": 0.4,
+    "usd": 0.0
+   },
+   {
+    "id": "6b0b5fa96c5d61fff18e4f6c",
+    "name": "sn4-pack-masks-s20",
+    "flavor": "cpu-performance",
+    "created": "2026-11-28T23:11",
+    "stage": "COMPLETED",
+    "running_min": 27.3,
+    "usd": 0.86
+   },
+   {
+    "id": "6b0b60a554072e8b716f54b9",
+    "name": "sn4-smoke-train",
+    "flavor": "a10g-small",
+    "created": "2026-11-28T23:15",
+    "stage": "COMPLETED",
+    "running_min": 1.2,
+    "usd": 0.02
+   },
+   {
+    "id": "6b0b610954072e8b716f55e3",
+    "name": "sn4-smoke-ens",
+    "flavor": "a10g-small",
+    "created": "2026-11-28T23:17",
+    "stage": "COMPLETED",
+    "running_min": 1.4,
+    "usd": 0.02
+   },
+   {
+    "id": "6b0b619a6c5d61fff18e556b",
+    "name": "sn4-ens-m0",
+    "flavor": "a100-large",
+    "created": "2026-11-28T23:19",
+    "stage": "COMPLETED",
+    "running_min": 11.6,
+    "usd": 0.48
+   },
+   {
+    "id": "6b0b668654072e8b716f5fff",
+    "name": "sn4w_clip_pos",
+    "flavor": "a100-large",
+    "created": "2026-11-28T23:40",
+    "stage": "ERROR",
+    "running_min": 29.9,
+    "usd": 1.25
+   },
+   {
+    "id": "6b0b66846c5d61fff18e5c71",
+    "name": "sn4w_l_pos",
+    "flavor": "a100-large",
+    "created": "2026-11-28T23:40",
+    "stage": "ERROR",
+    "running_min": 29.9,
+    "usd": 1.25
+   },
+   {
+    "id": "6b0b668254072e8b716f5ff3",
+    "name": "sn4w_b_pos",
+    "flavor": "a100-large",
+    "created": "2026-11-28T23:40",
+    "stage": "ERROR",
+    "running_min": 29.9,
+    "usd": 1.25
+   },
+   {
+    "id": "6b0b668054072e8b716f5fef",
+    "name": "sn4w_b",
+    "flavor": "a100-large",
+    "created": "2026-11-28T23:40",
+    "stage": "ERROR",
+    "running_min": 29.9,
+    "usd": 1.25
+   },
+   {
+    "id": "6b0b700954072e8b716f6e9f",
+    "name": "sn4w_b",
+    "flavor": "a100-large",
+    "created": "2026-11-29T00:21",
+    "stage": "COMPLETED",
+    "running_min": 165.8,
+    "usd": 6.91
+   },
+   {
+    "id": "6b0b71d854072e8b716f7133",
+    "name": "sn4-pack-images",
+    "flavor": "cpu-upgrade",
+    "created": "2026-11-29T00:29",
+    "stage": "COMPLETED",
+    "running_min": 12.5,
+    "usd": 0.01
+   },
+   {
+    "id": "6b0b74e76c5d61fff18e71f0",
+    "name": "sn4w_clip_pos",
+    "flavor": "a100-large",
+    "created": "2026-11-29T00:42",
+    "stage": "COMPLETED",
+    "running_min": 138.6,
+    "usd": 5.77
+   },
+   {
+    "id": "6b0b74e56c5d61fff18e71eb",
+    "name": "sn4w_l_pos",
+    "flavor": "a100-large",
+    "created": "2026-11-29T00:42",
+    "stage": "COMPLETED",
+    "running_min": 133.4,
+    "usd": 5.56
+   },
+   {
+    "id": "6b0b74e354072e8b716f76a1",
+    "name": "sn4w_b_pos",
+    "flavor": "a100-large",
+    "created": "2026-11-29T00:42",
+    "stage": "COMPLETED",
+    "running_min": 145.0,
+    "usd": 6.04
+   },
+   {
+    "id": "6b0b970454072e8b716f9c57",
+    "name": "sn4-ens-final",
+    "flavor": "a100-large",
+    "created": "2026-11-29T03:07",
+    "stage": "COMPLETED",
+    "running_min": 117.0,
+    "usd": 4.88
    }
   ],
   "note": "running time x list price; storage of the private dataset/bucket not included"
  },
- "grand_total_usd": 203.6
+ "grand_total_usd": 248.91
 }

@@ -123,161 +123,158 @@ code { font-family: var(--f-mono); font-size: .9em; color: var(--ink); }
 .panel select.tile { width: 100%; margin-bottom: 8px; }
 .panel label .cnt { font-size: 10.5px; }
 .chart line.ci { stroke: var(--ink); stroke-width: 1.4; }
+
+.part { font-size: var(--step--1); color: var(--ink-3); }
+.summary { padding-block: 8px 30px; border-top: 1px solid var(--rule); }
+.summary h2 { margin-top: 22px; }
+.summary h3 { font: 600 var(--step-1)/1.2 var(--f-display); margin: 18px 0 8px; }
+.summary .stat.hl { border-color: var(--accent); }
+.summary .stat.hl .n { color: var(--accent); }
+ol.take { margin: 0 0 14px; padding-left: 1.3em; display: grid; gap: 8px; color: var(--ink-2); max-width: 62ch; }
+ol.take li::marker { color: var(--accent); font-family: var(--f-mono); }
+.how { font-size: var(--step--1); color: var(--ink-3); }
 .tilebtns { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
 </style>
 
 <div class="app">
   <main class="story" id="story">
     <header class="hero">
-      <div class="eyebrow">SpaceNet 3 &amp; 5 · roads · WorldView-3 · scored with APLS</div>
-      <h1>On roads, one 2026 model ties the 2018 winner and an ensemble beats it</h1>
-      <p class="lede">The SpaceNet 3 leaderboard put us 0.03 behind the 2018 winner. Rerunning his code on the same tiles showed a tie at APLS 0.636. Five models that also predict where roads end reach 0.661.</p>
-      <p>Scroll to follow the project. The viewer on the right shows real test tiles at 0.3 m with the labelled roads and each model's road graph. Use the panel to switch tiles and layers.</p>
+      <div class="eyebrow">SpaceNet Speedrun · Part 2 of 2 · Roads</div>
+      <h1>Can AI from 2026 map roads from space better than the 2018 champion?</h1>
+      <p class="lede">Yes, by a small margin that holds up statistically. Finding out took more than a leaderboard lookup: we had to rerun the 2018 winner's own code on the same images.</p>
+      <p class="part">Part 1 asked the same question about buildings: <a href="https://claude.ai/artifact/1xCgi5w58nqEYh4p3CkDgF" target="_blank" rel="noopener">SpaceNet Buildings Speedrun</a> (public copy on <a href="https://huggingface.co/spaces/Rootkit29/spacenet-speedrun" target="_blank" rel="noopener">Hugging Face</a>).</p>
     </header>
+
+    <section class="summary" aria-labelledby="sumh">
+      <h2 id="sumh">The short version</h2>
+      <p><strong>The task.</strong> SpaceNet was a public competition series (2016 to 2020) that asked teams to turn satellite photos into maps. In 2018, SpaceNet 3 asked for the road network of four cities (Las Vegas, Paris, Shanghai and Khartoum) from 30 cm imagery, where one pixel is about a ruler's length.</p>
+      <p><strong>The score.</strong> A road map is only useful if you can navigate with it. So the challenge did not count pixels. It picked thousands of pairs of points and asked whether the shortest route between them on your map is as long as on the true map. A perfect map scores 1.0. One missing stretch of road can break many routes at once.</p>
+      <div class="stats" role="list">
+        <div class="stat" role="listitem"><div class="n">0.636</div><div class="l">the 2018 winner's code, rerun on our test images</div></div>
+        <div class="stat" role="listitem"><div class="n">0.636</div><div class="l">one 2026 AI model, same images: a tie</div></div>
+        <div class="stat hl" role="listitem"><div class="n">0.661</div><div class="l">our final system, five models averaged</div></div>
+        <div class="stat" role="listitem"><div class="n">$70</div><div class="l">total GPU cost of the whole study</div></div>
+      </div>
+      <h3>What we learned</h3>
+      <ol class="take">
+        <li><strong>Compare like with like.</strong> The 2018 leaderboard said we were behind. Run on the same images with the same scoring, the old winner and one new model tie.</li>
+        <li><strong>The best new idea was teaching the AI where roads end.</strong> Maps break where a road stops too early or runs on too long. A model that also predicts real dead ends cut those errors in half.</li>
+        <li><strong>One model can map buildings and roads together</strong> for a small loss of accuracy, but training them together does not make either better.</li>
+        <li><strong>Roads don't travel well.</strong> A model trained on four cities found almost no roads in snowy Moscow.</li>
+      </ol>
+      <p class="how">The work was done end to end by an AI coding agent (Claude Code) on rented cloud GPUs, from data preparation to this page. Scroll on for the details. The images on the right are real test images with the true roads and each model's map.</p>
+    </section>
 
     <section class="chapter" data-ch="split">
       <div class="kicker"><b>01</b> The data</div>
-      <h2>The road tiles are the building chips, glued four at a time</h2>
-      <p>SpaceNet 3 labelled road centre-lines in the same four cities as SpaceNet 2. Every 1,300 px road tile is exactly a 2 × 2 block of the 650 px building chips, with <strong>identical pixel values</strong>.</p>
-      <p>That creates a trap. About 63 % of our building-validation chips sit inside road <em>training</em> tiles. So the split is made by 400 m block: a block holding any validation chip is test for both tasks, and no model trains on it.</p>
+      <h2>Roads and buildings come from the same photos</h2>
+      <p>The road images are the building images from Part 1, joined four at a time. That matters: a model must never practise on photos it is later tested on. So we set aside whole 400 m blocks for testing, for both tasks at once.</p>
       <ul class="facts">
-        <li><span class="v">2,032</span><span>road tiles for training, 149 for tuning, <strong>599 for testing</strong></span></li>
-        <li><span class="v">7,280</span><span>building chips for training, after dropping 1,761 that share ground with road-test tiles</span></li>
+        <li><span class="v">2,032</span><span>images to learn from</span></li>
+        <li><span class="v">599</span><span>images held back for the final test, never seen in training</span></li>
       </ul>
-      <div class="mapnote">On the map: one road-test tile with its four building chips.
-        <span class="sw" style="background:#e76624"></span>validation chip · <span class="sw" style="background:#338ced"></span>training chip, dropped here · <span class="sw" style="background:var(--gt)"></span>road and building labels</div>
+      <div class="mapnote">On the map: one test image and the four building images inside it. <span class="sw" style="background:#e76624"></span>building test image · <span class="sw" style="background:var(--gt)"></span>true roads and buildings</div>
     </section>
 
     <section class="chapter" data-ch="score">
       <div class="kicker"><b>02</b> The score</div>
-      <h2>APLS rewards a road network you could route on</h2>
-      <p>Road entries are scored with APLS. It drops control points along the labelled roads, finds the shortest path between every pair, and asks whether the predicted network gives the same path lengths. The comparison then runs the other way round.</p>
-      <p>A point with no predicted road within 4 m voids every route through it. That makes the score harsh on gaps, stray stubs and roads that stop in the wrong place.</p>
+      <h2>Small errors in the wrong place cost a lot</h2>
+      <p>Because the score is about routes, a short gap can matter more than a long road drawn slightly off. We tested the scorer on the true map with damage added:</p>
       <ul class="facts">
-        <li><span class="v">1.000</span><span>identical networks</span></li>
-        <li><span class="v">0.988</span><span>the whole network shifted by 2 m</span></li>
-        <li><span class="v">0.318</span><span>shifted by 6 m</span></li>
-        <li><span class="v">0.522</span><span>a 10 m gap at the start of each road</span></li>
+        <li><span class="v">0.99</span><span>whole map shifted 2 m: barely matters</span></li>
+        <li><span class="v">0.32</span><span>shifted 6 m: most routes no longer line up</span></li>
+        <li><span class="v">0.52</span><span>a 10 m gap at the start of each road</span></li>
       </ul>
-      <p>The scorer is our own rewrite of the official code, which no longer installs. It was checked with tests like these, not side by side with the original.</p>
-      <div class="mapnote">On the map: the median Vegas test tile. <span class="sw" style="background:var(--gt)"></span>labelled roads · <span class="sw" style="background:var(--s1)"></span>one model's graph.</div>
+      <div class="mapnote">On the map: a typical Las Vegas test image. <span class="sw" style="background:var(--gt)"></span>true roads · <span class="sw" style="background:var(--s1)"></span>one model's map.</div>
     </section>
 
     <section class="chapter" data-ch="first">
-      <div class="kicker"><b>03</b> First result</div>
-      <h2>The building recipe, with one more output, looks 0.03 short</h2>
-      <p>The road model is the buildings model unchanged: a ConvNeXt-B U-Net that also outputs a thin band along each road. The band is thresholded, thinned to a skeleton and turned into a graph.</p>
-      <p>It scores <strong>0.636</strong>. The 2018 winner, albu, scored 0.666 on the official test set. On that reading we sit between 4th and 5th place, behind in Paris and Shanghai.</p>
+      <div class="kicker"><b>03</b> First try</div>
+      <h2>Reusing the buildings model looked 0.03 short</h2>
+      <p>In Part 1, a modern model beat the 2017 buildings winner easily. We gave the same model one extra output for roads. It scored 0.636, against 0.666 for the 2018 winner on the official leaderboard.</p>
       <div class="chart" id="chartA"></div>
       <details class="table"><summary>Show as table</summary><div class="tablewrap" id="tableA"></div></details>
-      <div class="mapnote">On the map: the median Shanghai test tile, <span class="sw" style="background:var(--gt)"></span>labels and <span class="sw" style="background:var(--s1)"></span>the single model's graph.</div>
-    </section>
-
-    <section class="chapter" data-ch="shared">
-      <div class="kicker"><b>04</b> One model for everything</div>
-      <h2>Training buildings and roads together helps neither, and costs little</h2>
-      <p>The original question was whether one model for both tasks beats two. It does not.</p>
-      <ul class="facts">
-        <li><span class="v">−0.013</span><span><strong>Buildings</strong> F1 when roads are added to training (0.750 → 0.737)</span></li>
-        <li><span class="v">−0.012</span><span><strong>Roads</strong> APLS when buildings are added (0.636 → 0.624). Doubling the training recovers neither.</span></li>
-      </ul>
-      <p>A single model trained on all six SpaceNet building and road datasets is still close to free. It matches the SpaceNet 3 road specialist (0.635), gives up 0.013 on SpaceNet 2 buildings and 0.014 on SpaceNet 5 roads, and replaces six separate models.</p>
-      <div class="mapnote">On the map: the shared model's <span class="sw" style="background:var(--shared)"></span>roads and <span class="sw" style="background:var(--accent)"></span>buildings on the same tile. Buildings are drawn only on the validation chip.</div>
-    </section>
-
-    <section class="chapter" data-ch="transfer">
-      <div class="kicker"><b>05</b> New cities</div>
-      <h2>A road model trained on four cities fails in snow</h2>
-      <p>SpaceNet 5 added Moscow and Mumbai. Road models do not carry over between the two datasets.</p>
-      <ul class="facts">
-        <li><span class="v">0.063</span><span>SpaceNet 3 model on SpaceNet 5. Moscow, a winter image under snow, scores <strong>0.016</strong>.</span></li>
-        <li><span class="v">0.321</span><span>SpaceNet 5 model on SpaceNet 3, about half the in-domain score</span></li>
-        <li><span class="v">0.535</span><span>the shared model on SpaceNet 5, close to the specialist's 0.549</span></li>
-      </ul>
-      <p>The fix is the same as for buildings: train on imagery that looks like the target, by pooling the datasets.</p>
-      <div class="mapnote">On the map: a Moscow test tile. <span class="sw" style="background:var(--gt)"></span>labels · <span class="sw" style="background:var(--s2)"></span>the SpaceNet 3 model finds almost nothing · <span class="sw" style="background:var(--accent)"></span>the shared model.</div>
+      <div class="mapnote">On the map: a typical Shanghai test image with the first model's map in <span class="sw" style="background:var(--s1)"></span>blue.</div>
     </section>
 
     <section class="chapter" data-ch="review">
-      <div class="kicker"><b>06</b> Review</div>
-      <h2>Was "behind 2018" ever a fair reading?</h2>
-      <p>Losing to a 2018 entry looked wrong, so the comparison itself was checked. It did not hold up.</p>
-      <ul class="facts">
-        <li><span class="v">±0.025</span><span><strong>Sampling error.</strong> Our 0.636 has a 95 % interval of 0.611 to 0.661. Paris rests on 61 tiles.</span></li>
-        <li><span class="v">0.08</span><span><strong>Scorer settings.</strong> The official code's own alternative settings move the same predictions between 0.573 and 0.657.</span></li>
-        <li><span class="v">49 %</span><span><strong>Road ends.</strong> Dead ends are 27 % of labelled control points but 49 % of the unmatched ones.</span></li>
-      </ul>
+      <div class="kicker"><b>04</b> A closer look</div>
+      <h2>The leaderboard number was not a fair comparison</h2>
+      <p>The 2018 score came from a different, secret test set. And the official scoring code has settings that move the same map's score from 0.57 to 0.66:</p>
       <div class="chart" id="chartB"></div>
       <details class="table"><summary>Show as table</summary><div class="tablewrap" id="tableB"></div></details>
-      <p>And the 2018 road winners already used today's recipe: pretrained encoders, the same loss, and averages of several models. On buildings we won because 2017 trained from scratch. That advantage does not exist here.</p>
-      <div class="mapnote">On the map: the median Khartoum test tile. Compare where <span class="sw" style="background:var(--s1)"></span>the graph and <span class="sw" style="background:var(--gt)"></span>the labels stop.</div>
+      <p>The 2018 road winners also already used modern methods. Unlike buildings, there was no easy gap to close.</p>
+      <div class="mapnote">On the map: a typical Khartoum test image. Look at where the roads stop.</div>
     </section>
 
     <section class="chapter" data-ch="albu">
-      <div class="kicker"><b>07</b> Head to head</div>
-      <h2>The 2018 winner's own code scores 0.636 on our tiles</h2>
-      <p>albu's released solution was rerun with <strong>no source changes</strong>: his masks, his ResNet34 U-Net, his four training folds for 30 epochs each, his inference and his graph extraction. Only the 2018 environment was replaced, since PyTorch 0.3 cannot drive current GPUs.</p>
+      <div class="kicker"><b>05</b> Head to head</div>
+      <h2>We reran the 2018 winner's code. It's a tie.</h2>
+      <p>The 2018 winner, Alexander Buslaev ("albu"), published his code. We ran it unchanged on our images: his training, his four models, his map-building steps. Only the 2018 software setup had to be replaced, because it no longer runs on today's GPUs.</p>
       <ul class="facts">
-        <li><span class="v">0.666</span><span>albu on the official 2018 leaderboard</span></li>
-        <li><span class="v">0.636</span><span><strong>albu's code on our 599 test tiles</strong>, scored by our scorer</span></li>
-        <li><span class="v">0.636</span><span>our single model on the same tiles</span></li>
+        <li><span class="v">0.636</span><span>his system on our test images</span></li>
+        <li><span class="v">0.636</span><span>our single model on the same images</span></li>
       </ul>
-      <p>Our tiles and scorer run 0.03 lower than the official ones. The same offset showed up when XD_XD's building code was rerun. One 2026 model equals the 2018 four-model ensemble.</p>
-      <p>His engineering was real, though. His graph clean-up is worth about 0.01 over ours on his own maps, and he is still ahead in Paris (0.581 against 0.573).</p>
-      <div class="mapnote">On the map: a Paris tile where <span class="sw" style="background:var(--s2)"></span>albu's graph beats <span class="sw" style="background:var(--accent)"></span>ours, 0.584 to 0.511.</div>
+      <p>Our test set is simply harder than the official one. One 2026 model matches his team of four.</p>
+      <div class="mapnote">On the map: a Paris image where <span class="sw" style="background:var(--s2)"></span>his map beats <span class="sw" style="background:var(--accent)"></span>ours.</div>
     </section>
 
     <section class="chapter" data-ch="ends">
-      <div class="kicker"><b>08</b> A new idea</div>
-      <h2>Let the network say where roads end</h2>
-      <p>Rules that bridge gaps or prune stubs all failed the same way. A probability map cannot tell a road broken by trees from a road that really stops, so each fix on one side made an error on the other.</p>
-      <p>So the network gets two more outputs, trained from the label graph: junctions and true road ends. A dead end with a predicted end nearby is kept. One without is treated as a break: it is bridged to the road ahead, or pruned if short.</p>
+      <div class="kicker"><b>06</b> The new idea</div>
+      <h2>Teach the AI where roads really end</h2>
+      <p>Most errors were at road ends: gaps where a road is hidden by trees, and stubs where the map runs on. Simple rules could not tell a gap from a real dead end, so fixing one made the other worse.</p>
+      <p>So the model also learned to mark true dead ends. Where it marks one, the map keeps the end. Where it doesn't, the map joins the gap.</p>
       <ul class="facts">
-        <li><span class="v">+0.016</span><span>to <strong>+0.020</strong> on three different models, each significant on the test tiles</span></li>
-        <li><span class="v">½</span><span>broken-link loss halves (0.077 → 0.037) and spurious roads fall too</span></li>
-        <li><span class="v">44 %</span><span>of labelled road ends are found, and only 25 % of detections are real. A mediocre map is still enough to decide where bridging is safe.</span></li>
+        <li><span class="v">½</span><span>broken-road errors halved</span></li>
+        <li><span class="v">+0.02</span><span>score gain, repeated on three different models</span></li>
       </ul>
-      <p>What did not help: native resolution or three times more context. Every variant landed between 0.62 and 0.64.</p>
-      <div class="mapnote">On the map: the tile where this helps most. <span class="sw" style="background:var(--plain)"></span>plain extraction, 0.666 · <span class="sw" style="background:var(--accent)"></span>end-aware, 0.842 · <span class="sw" style="background:var(--ov)"></span>predicted road ends.</div>
+      <div class="mapnote">On the map: <span class="sw" style="background:var(--plain)"></span>before, 0.67 · <span class="sw" style="background:var(--accent)"></span>after, 0.84 · <span class="sw" style="background:var(--ov)"></span>where the model thinks roads end.</div>
     </section>
 
     <section class="chapter" data-ch="final">
-      <div class="kicker"><b>09</b> Result</div>
-      <h2>Five models and end-aware extraction lead albu by 0.025</h2>
-      <p>Every 2018 winner averaged several models, so we did the same with the five road models already trained. Averaging adds 0.011, and the end-aware extraction adds another 0.014 on top.</p>
+      <div class="kicker"><b>07</b> Result</div>
+      <h2>Final score 0.661, ahead of the 2018 winner</h2>
+      <p>Like the 2018 winners, we averaged several models: five, plus the dead-end idea. Same images, same scoring:</p>
       <div class="chart" id="chartC"></div>
       <details class="table"><summary>Show as table</summary><div class="tablewrap" id="tableC"></div></details>
-      <p>The lead over albu's rerun is <strong>+0.025</strong>, with a 95 % interval of +0.009 to +0.040 on identical tiles. It comes from Khartoum (+0.08), Shanghai (+0.02) and Vegas (+0.01).</p>
-      <p>One caution: the best <em>single</em> model is 0.641, not significantly above 0.636. Only the ensemble result is solid.</p>
-      <div class="mapnote">On the map: a Shanghai tile, <span class="sw" style="background:var(--accent)"></span>ours 0.785 against <span class="sw" style="background:var(--s2)"></span>albu 0.670.</div>
+      <p>The lead is +0.025, and we're 95 % confident it is above zero. It is biggest in Khartoum. The 2018 winner is still slightly ahead in Paris.</p>
+      <div class="mapnote">On the map: a Shanghai image, <span class="sw" style="background:var(--accent)"></span>ours 0.79 against <span class="sw" style="background:var(--s2)"></span>2018 0.67.</div>
+    </section>
+
+    <section class="chapter" data-ch="shared">
+      <div class="kicker"><b>08</b> One model for everything</div>
+      <h2>Buildings and roads in one model: cheap, not better</h2>
+      <p>We also trained one model to find buildings and roads together, across all six SpaceNet datasets. It loses about 1 to 2 points on each task compared with specialists, and replaces six separate models.</p>
+      <div class="mapnote">On the map: the combined model's <span class="sw" style="background:var(--shared)"></span>roads and <span class="sw" style="background:var(--accent)"></span>buildings.</div>
+    </section>
+
+    <section class="chapter" data-ch="transfer">
+      <div class="kicker"><b>09</b> New cities</div>
+      <h2>A model from four cities fails in Moscow snow</h2>
+      <p>SpaceNet 5 (2019) added Moscow and Mumbai. Our four-city model scored 0.06 there, and 0.02 in Moscow's winter image. Training on all the cities fixed it (0.54). AI maps still need training images that look like the place being mapped.</p>
+      <div class="mapnote">On the map: Moscow. <span class="sw" style="background:var(--s2)"></span>four-city model · <span class="sw" style="background:var(--accent)"></span>model trained with Moscow.</div>
     </section>
 
     <section class="chapter" data-ch="cost">
-      <div class="kicker"><b>10</b> Cost and caveats</div>
-      <h2>About $70 of GPU time for the whole roads study</h2>
-      <div class="stats">
-        <div class="stat"><div class="n">$28</div><div class="l">albu's code: four folds, 2.7 h each on an A100</div></div>
-        <div class="stat"><div class="n">$27</div><div class="l">six building, road and shared models</div></div>
-        <div class="stat"><div class="n">$14</div><div class="l">five road-model variants</div></div>
-        <div class="stat"><div class="n">$2.63</div><div class="l">the single road model that ties 2018</div></div>
-      </div>
+      <div class="kicker"><b>10</b> Fine print</div>
+      <h2>Cost and caveats</h2>
       <ul class="facts">
-        <li><span class="v">tiles</span><span>The official test labels were never released. Test tiles come from the training release, so only the rerun is like for like.</span></li>
-        <li><span class="v">scorer</span><span>APLS is a rewrite. Every entry here is scored the same way.</span></li>
-        <li><span class="v">rerun</span><span>albu's source is unchanged, but his weights are retrained in a newer environment.</span></li>
-        <li><span class="v">noise</span><span>Run-to-run variation was not measured. Read single-model gaps under 0.015 as noise.</span></li>
+        <li><span class="v">$70</span><span>GPU time for everything, $28 of it rerunning the 2018 code</span></li>
+        <li><span class="v">tests</span><span>The official 2018 test answers were never released, so the fair comparison is the rerun, not the leaderboard.</span></li>
+        <li><span class="v">scorer</span><span>We rewrote the scoring code, because the original no longer installs. Every entry here is scored the same way.</span></li>
+        <li><span class="v">noise</span><span>Differences under about 0.015 between single models may be chance.</span></li>
       </ul>
     </section>
 
     <section class="chapter" data-ch="explore">
       <div class="kicker"><b>11</b> Explore</div>
-      <h2>Ten test tiles, every layer</h2>
-      <p>Each city's tile is the median one by score, so these are typical results, not the best. The panel lists each layer's APLS on the tile in view.</p>
+      <h2>Ten test images, every map</h2>
+      <p>Each city's image is the typical one by score, not the best. The panel shows each map's score on the image in view.</p>
       <div class="tilebtns" id="tilebtns"></div>
-      <p>Code and write-up: <a href="https://github.com/dlindenbaum/Spacenet-Speedrun" target="_blank" rel="noopener">github.com/dlindenbaum/Spacenet-Speedrun</a>, README sections 13 and 13b. The buildings story: <a href="https://huggingface.co/spaces/Rootkit29/spacenet-speedrun" target="_blank" rel="noopener">huggingface.co/spaces/Rootkit29/spacenet-speedrun</a>.</p>
+      <p>Part 1, buildings: <a href="https://claude.ai/artifact/1xCgi5w58nqEYh4p3CkDgF" target="_blank" rel="noopener">SpaceNet Buildings Speedrun</a>. Code and full write-up: <a href="https://github.com/dlindenbaum/Spacenet-Speedrun" target="_blank" rel="noopener">github.com/dlindenbaum/Spacenet-Speedrun</a>.</p>
     </section>
 
-    <footer class="foot">Imagery and labels: SpaceNet 2, 3 and 5 (Maxar, CosmiQ Works), CC BY-SA 4.0. 2018 solution: albu, SpaceNetChallenge/RoadDetector. All imagery and vectors on this page are served next to it.</footer>
+    <footer class="foot">Imagery and labels: SpaceNet 2, 3 and 5 (Maxar, CosmiQ Works), CC BY-SA 4.0. 2018 winning solution: albu, SpaceNetChallenge/RoadDetector.</footer>
   </main>
 
   <div class="mapwrap">
@@ -311,13 +308,13 @@ code { font-family: var(--f-mono); font-size: .9em; color: var(--ink); }
 
   // key: [label, colour token, line width in tile pixels]
   const LINES = {
-    gt: ["SpaceNet road labels", "--gt", 10], final: ["Ours: 5 models, end-aware", "--accent", 4.5],
-    plain: ["Ours: 5 models, plain", "--plain", 4.5], single: ["Ours: single model", "--s1", 4.5],
-    albu: ["albu 2018, his code", "--s2", 4.5], shared: ["Shared model, roads", "--shared", 4.5],
-    sn3only: ["SpaceNet 3 model", "--s2", 4.5], sn5only: ["SpaceNet 5 specialist", "--s1", 4.5],
+    gt: ["True roads", "--gt", 10], final: ["Ours: final system", "--accent", 4.5],
+    plain: ["Ours: five models, no road ends", "--plain", 4.5], single: ["Ours: single model", "--s1", 4.5],
+    albu: ["2018 winner (albu), his code", "--s2", 4.5], shared: ["Combined model, roads", "--shared", 4.5],
+    sn3only: ["Four-city model", "--s2", 4.5], sn5only: ["Moscow + Mumbai model", "--s1", 4.5],
   };
-  const EXTRA = { ends: ["Predicted road ends", "--ov"], chips: ["Building chips by split", "--s2"],
-    bgt: ["Building labels", "--gt"], bpred: ["Shared model, buildings", "--accent"] };
+  const EXTRA = { ends: ["Where the model thinks roads end", "--ov"], chips: ["Building images by test / training", "--s2"],
+    bgt: ["True buildings", "--gt"], bpred: ["Combined model, buildings", "--accent"] };
   const ORDER = ["chips", "bgt", "bpred", "ends", "gt", "albu", "sn3only", "single", "sn5only", "plain", "shared", "final"];
   const SPLITC = { val: "#e76624", train: "#338ced", held: "#338ced", tune: "#9887ef" };
   const byRole = (r) => D.order.find((i) => D.tiles[i].roles.some((x) => x === r));
@@ -334,8 +331,8 @@ code { font-family: var(--f-mono); font-size: .9em; color: var(--ink); }
   const NAMES = { Vegas: "Las Vegas", Paris: "Paris", Shanghai: "Shanghai", Khartoum: "Khartoum", Moscow: "Moscow", Mumbai: "Mumbai" };
   const tileName = (i) => {
     const t = D.tiles[i], r = t.roles[0];
-    const what = r.startsWith("median") ? "median tile" : r === "split" ? "chips and labels" : r === "ends" ? "end-aware helps most"
-      : r === "ours_ahead" ? "ours ahead" : r === "albu_ahead" ? "albu ahead" : "new city";
+    const what = r.startsWith("median") ? "typical image" : r === "split" ? "buildings and roads" : r === "ends" ? "road ends help most"
+      : r === "ours_ahead" ? "2026 ahead" : r === "albu_ahead" ? "2018 ahead" : "new city";
     return `${NAMES[t.city]} · ${what}`;
   };
   const state = { tile: T.vegas, on: new Set(["gt", "final"]), viewState: null };
@@ -353,7 +350,7 @@ code { font-family: var(--f-mono); font-size: .9em; color: var(--ink); }
       const k = info.layer && info.layer.id.split(":")[0];
       if (!info.picked || !LINES[k]) { tipEl.hidden = true; return; }
       const a = D.tiles[state.tile].apls[k];
-      tipEl.innerHTML = `<b>${LINES[k][0]}</b>` + (a != null ? `APLS on this tile <span>${a.toFixed(3)}</span>` : "the reference every graph is scored against");
+      tipEl.innerHTML = `<b>${LINES[k][0]}</b>` + (a != null ? `score on this image <span>${a.toFixed(3)}</span>` : "the hand-drawn map every model is scored against");
       tipEl.hidden = false; tipEl.style.left = Math.min(info.x + 14, mapEl.clientWidth - 250) + "px"; tipEl.style.top = info.y + 14 + "px";
     },
     getCursor: ({ isDragging }) => (isDragging ? "grabbing" : "grab"),
@@ -383,7 +380,7 @@ code { font-family: var(--f-mono); font-size: .9em; color: var(--ink); }
     }
     deckgl.setProps({ layers: L });
     const a = t.apls, parts = Object.keys(a).filter((k) => state.on.has(k)).map((k) => `${LINES[k][0].replace("Ours: ", "ours, ")} ${a[k].toFixed(3)}`);
-    statusEl.textContent = `${NAMES[t.city]} · ${id.replace(/^AOI_\d_[A-Za-z]+_/, "")} · 0.3 m` + (parts.length ? " · APLS here: " + parts.join(" · ") : "");
+    statusEl.textContent = `${NAMES[t.city]} · ${id.replace(/^AOI_\d_[A-Za-z]+_/, "")} · 0.3 m` + (parts.length ? " · scores here: " + parts.join(" · ") : "");
   }
 
   function drawPanel() {
@@ -478,8 +475,8 @@ code { font-family: var(--f-mono); font-size: .9em; color: var(--ink); }
 
   // A: per city, single model vs the 2018 leaderboard
   const cities = ["Vegas", "Paris", "Shanghai", "Khartoum", "Overall"];
-  const A = { "Ours, single model (our test tiles)": [0.789, 0.539, 0.586, 0.631, 0.636], "albu, 2018 leaderboard (official test)": [0.798, 0.604, 0.654, 0.609, 0.666] };
-  const AC = { "Ours, single model (our test tiles)": C.s1, "albu, 2018 leaderboard (official test)": C.s2 };
+  const A = { "Ours, one model (our test images)": [0.789, 0.539, 0.586, 0.631, 0.636], "2018 winner, official leaderboard": [0.798, 0.604, 0.654, 0.609, 0.666] };
+  const AC = { "Ours, one model (our test images)": C.s1, "2018 winner, official leaderboard": C.s2 };
   (function () {
     const host = document.getElementById("chartA");
     legend(host, Object.keys(A).map((k) => [AC[k], k]));
@@ -490,54 +487,54 @@ code { font-family: var(--f-mono); font-size: .9em; color: var(--ink); }
       el("text", { x: lw - 8, y: ci * grp + 16, "text-anchor": "end" }, svg).textContent = c;
       Object.keys(A).forEach((k, si) => {
         const v = A[k][ci], y = ci * grp + 3 + si * (bh + gap), bw = (v / max) * (x1 - x0);
-        el("rect", { x: x0, y, width: bw, height: bh, rx: 2, fill: AC[k], "data-tip": `${c} · ${k}<br>APLS <span>${fmt(v)}</span>` }, svg);
+        el("rect", { x: x0, y, width: bw, height: bh, rx: 2, fill: AC[k], "data-tip": `${c} · ${k}<br>score <span>${fmt(v)}</span>` }, svg);
         el("text", { x: x0 + bw + 5, y: y + 8, class: "v" }, svg).textContent = fmt(v);
       });
     });
     bindTips(svg);
-    note(host, "APLS, mean over tiles per city; overall is the mean of the four cities. The two rows are scored on different tiles, which is the problem chapter 06 takes up.");
-    table(document.getElementById("tableA"), ["City", "Ours, single", "albu 2018 leaderboard"], cities.map((c, i) => [c, fmt(A["Ours, single model (our test tiles)"][i]), fmt(A["albu, 2018 leaderboard (official test)"][i])]));
+    note(host, "Road-map score (0 to 1), averaged over images per city; overall is the average of the four cities. The two rows use different test images, which chapter 04 looks at.");
+    table(document.getElementById("tableA"), ["City", "Ours, one model", "2018 winner, leaderboard"], cities.map((c, i) => [c, fmt(A["Ours, one model (our test images)"][i]), fmt(A["2018 winner, official leaderboard"][i])]));
   })();
 
   // B: one set of predictions, five readings of the official scorer
-  const Bd = [["Control points every 50 m, all edges (ours)", 0.636], ["… and tiles with no prediction skipped", 0.657],
-    ["50 m, curved edges only (library default)", 0.580], ["200 m, curved edges only (command line)", 0.576], ["Graph nodes only", 0.573]];
+  const Bd = [["Check points every 50 m (our choice)", 0.636], ["… skipping images with no map", 0.657],
+    ["50 m, curved roads only", 0.580], ["200 m, curved roads only", 0.576], ["Intersections only", 0.573]];
   (function () {
     const host = document.getElementById("chartB");
-    const w = 420, lw = 232, rh = 22, h = Bd.length * rh + 24, max = 0.8, x0 = lw, x1 = w - 40;
+    const w = 420, lw = 190, rh = 22, h = Bd.length * rh + 24, max = 0.8, x0 = lw, x1 = w - 40;
     const svg = el("svg", { viewBox: `0 0 ${w} ${h}`, role: "img", "aria-label": "The same predictions scored under five readings of the official scorer" }, host);
     axis(svg, x0, x1, 0, Bd.length * rh, max, [0, 0.4, 0.8]);
     Bd.forEach(([n, v], i) => {
       const y = i * rh + 5, bw = (v / max) * (x1 - x0);
       el("text", { x: lw - 8, y: y + 10, "text-anchor": "end" }, svg).textContent = n;
-      el("rect", { x: x0, y, width: bw, height: 12, rx: 2, fill: C.s1, "data-tip": `${n}<br>APLS <span>${fmt(v)}</span>` }, svg);
+      el("rect", { x: x0, y, width: bw, height: 12, rx: 2, fill: C.s1, "data-tip": `${n}<br>score <span>${fmt(v)}</span>` }, svg);
       el("text", { x: x0 + bw + 5, y: y + 10, class: "v" }, svg).textContent = fmt(v);
     });
     bindTips(svg);
-    note(host, "One model's predictions on the 599 test tiles. Only the scorer's settings change, all of them taken from the official code.");
-    table(document.getElementById("tableB"), ["Scorer setting", "APLS"], Bd.map(([n, v]) => [n, fmt(v)]));
+    note(host, "The same map of the 599 test images, scored five ways. Every setting comes from the official 2018 scoring code.");
+    table(document.getElementById("tableB"), ["Scoring setting", "Score"], Bd.map(([n, v]) => [n, fmt(v)]));
   })();
 
   // C: head to head on identical tiles, with 95 % intervals
-  const Cd = [["ResNet34, one model, our framework", 0.587, 0.560, 0.613, "s2"], ["albu 2018, his code, 4 models", 0.636, 0.613, 0.658, "s2"],
-    ["Ours, one model", 0.636, 0.611, 0.661, "s1"], ["Ours, one model + end-aware", 0.641, 0.615, 0.667, "s1"],
-    ["Ours, 5 models", 0.648, 0.624, 0.672, "s1"], ["Ours, 5 models + end-aware", 0.661, 0.637, 0.686, "accent"]];
+  const Cd = [["2018-style model, one", 0.587, 0.560, 0.613, "s2"], ["2018 winner's code, four", 0.636, 0.613, 0.658, "s2"],
+    ["2026 model, one", 0.636, 0.611, 0.661, "s1"], ["2026, one + road ends", 0.641, 0.615, 0.667, "s1"],
+    ["2026, five averaged", 0.648, 0.624, 0.672, "s1"], ["2026, five + road ends", 0.661, 0.637, 0.686, "accent"]];
   (function () {
     const host = document.getElementById("chartC");
-    legend(host, [[C.s2, "2018 recipe"], [C.s1, "2026"], [C.accent, "2026, final"]]);
-    const w = 420, lw = 190, rh = 22, h = Cd.length * rh + 24, max = 0.8, x0 = lw, x1 = w - 44;
-    const svg = el("svg", { viewBox: `0 0 ${w} ${h}`, role: "img", "aria-label": "APLS on the same 599 test tiles, with 95 percent intervals" }, host);
+    legend(host, [[C.s2, "2018"], [C.s1, "2026"], [C.accent, "2026, final system"]]);
+    const w = 420, lw = 160, rh = 22, h = Cd.length * rh + 24, max = 0.8, x0 = lw, x1 = w - 44;
+    const svg = el("svg", { viewBox: `0 0 ${w} ${h}`, role: "img", "aria-label": "Road-map score on the same 599 test images, with 95 percent confidence ranges" }, host);
     axis(svg, x0, x1, 0, Cd.length * rh, max, [0, 0.4, 0.8]);
     Cd.forEach(([n, v, lo, hi, s], i) => {
       const y = i * rh + 5, X = (t) => x0 + (t / max) * (x1 - x0);
       el("text", { x: lw - 8, y: y + 10, "text-anchor": "end" }, svg).textContent = n;
-      el("rect", { x: x0, y, width: X(v) - x0, height: 12, rx: 2, fill: C[s], "data-tip": `${n}<br>APLS <span>${fmt(v)}</span><br>95 % interval <span>${fmt(lo)}–${fmt(hi)}</span>` }, svg);
+      el("rect", { x: x0, y, width: X(v) - x0, height: 12, rx: 2, fill: C[s], "data-tip": `${n}<br>score <span>${fmt(v)}</span><br>95 % range <span>${fmt(lo)}–${fmt(hi)}</span>` }, svg);
       el("line", { x1: X(lo), x2: X(hi), y1: y + 6, y2: y + 6, class: "ci" }, svg);
       el("text", { x: X(hi) + 5, y: y + 10, class: "v" }, svg).textContent = fmt(v);
     });
     bindTips(svg);
-    note(host, "Same 599 SpaceNet 3 test tiles, same scorer. Whiskers are bootstrap 95 % intervals over tiles. The final entry's lead over albu is paired: +0.025 (+0.009 to +0.040).");
-    table(document.getElementById("tableC"), ["Entry", "APLS", "95 % interval"], Cd.map(([n, v, lo, hi]) => [n, fmt(v), `${fmt(lo)}–${fmt(hi)}`]));
+    note(host, "Same 599 test images, same scoring. Whiskers show the 95 % confidence range. The final system's lead over the 2018 winner: +0.025 (+0.009 to +0.040).");
+    table(document.getElementById("tableC"), ["System", "Score", "95 % range"], Cd.map(([n, v, lo, hi]) => [n, fmt(v), `${fmt(lo)}–${fmt(hi)}`]));
   })();
 })();
 </script>

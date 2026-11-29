@@ -45,15 +45,25 @@ const LAYERS = [
   { id: 'spacenet_tiles', group: 'SpaceNet labels', label: 'Tiles and splits', sub: 'SN2 chips, SN3 / SN5 tiles', kind: 'polygon', minzoom: 10, on: false,
     cols: ['dataset', 'tile', 'city', 'split'], swatch: '#5b9cf6', fill: (a) => hex(SPLIT[a.split] ?? '#94a3b8', 28),
     line: (a) => hex(SPLIT[a.split] ?? '#94a3b8', 200), lineWidth: 1 },
-  { id: 'overture_buildings', group: 'Overture Maps', label: 'Buildings', sub: '2.7 M, coloured by source', kind: 'polygon', minzoom: 15, on: false, maxGroups: 14,
+  { id: 'overture_buildings', group: 'Overture Maps', label: 'Buildings', sub: 'height, floors, source', kind: 'polygon', minzoom: 15, on: false, maxGroups: 14,
     cols: ['city', 'name', 'class', 'height', 'num_floors', 'source'], swatch: '#7aa2ff', extrudable: true,
     fill: (a) => hex(OV_SOURCE[a.source] ?? '#a1a1aa', 70), line: (a) => hex(OV_SOURCE[a.source] ?? '#a1a1aa', 200) },
   { id: 'overture_roads', group: 'Overture Maps', label: 'Roads and rail', sub: 'transportation segments', kind: 'line', minzoom: 13, on: false,
     cols: ['city', 'subtype', 'class', 'name', 'surface', 'source'], swatch: '#e2e8f0',
     color: (a) => (a.subtype === 'rail' ? [251, 191, 36, 200] : hex(ROAD_TYPE[a.class] ?? '#64748b', 210)), width: 2 },
-  { id: 'overture_places', group: 'Overture Maps', label: 'Places (POIs)', sub: '274 k, confidence ≥ 0.5', kind: 'point', minzoom: 14, on: true,
+  { id: 'overture_places', group: 'Overture Maps', label: 'Places (POIs)', sub: 'confidence ≥ 0.5', kind: 'point', minzoom: 14, on: true,
     cols: ['city', 'name', 'category', 'category_group', 'confidence', 'website', 'source'], swatch: '#f97316', color: placeColor },
 ];
+const LEGEND = {
+  buildings_model: [['fill opacity = model confidence', '#ffc400']],
+  spacenet_tiles: [['train', SPLIT.train], ['tune', SPLIT.tune], ['val / test', SPLIT.val], ['official test', SPLIT['official test (unlabelled)']]],
+  overture_buildings: [['OSM', OV_SOURCE.OpenStreetMap], ['Microsoft', OV_SOURCE['Microsoft ML Buildings']],
+    ['Google', OV_SOURCE['Google Open Buildings']], ['Esri', OV_SOURCE['Esri Community Maps']], ['other', '#a1a1aa']],
+  overture_roads: [['major road', '#e2e8f0'], ['minor road', '#64748b'], ['rail', '#fbbf24']],
+  overture_places: [['food', PLACE.food_and_drink], ['shopping', PLACE.shopping], ['health', PLACE.health_care],
+    ['education', PLACE.education], ['lodging', PLACE.lodging], ['transport', PLACE.travel_and_transportation],
+    ['recreation', PLACE.sports_and_recreation], ['other', '#d4d4d8']],
+};
 const DEF = Object.fromEntries(LAYERS.map((d) => [d.id, d]));
 for (const d of LAYERS) d.on = params.has(d.id) ? params.get(d.id) !== '0' : d.on;
 
@@ -504,6 +514,7 @@ function buildPanel() {
         <span class="sw" style="background:${d.swatch}"></span>
         <span class="lt"><span class="ln">${d.label}</span>
           <span class="ls">${d.sub}${rows ? ` · ${fmtN(rows)} rows` : ''}${info ? ` · ${fmtBytes(info)}` : ''}</span>
+          ${LEGEND[d.id] ? `<span class="lg">${LEGEND[d.id].map(([t, c]) => `<i style="--c:${c}">${t}</i>`).join('')}</span>` : ''}
           <span class="st" data-status="${d.id}"></span></span>
         ${d.extrudable ? '<button class="mini" id="extrude" title="Extrude by height">3D</button>' : ''}
       </label>`);

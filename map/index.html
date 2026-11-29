@@ -43,6 +43,9 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg); f
 .ln { font-weight: 500; }
 .ls { color: var(--dim); font-size: 11px; }
 .st { color: var(--ok); font: 10.5px var(--mono); }
+.lg { display: flex; flex-wrap: wrap; gap: 2px 8px; margin: 2px 0 1px; }
+.lg i { font-style: normal; font-size: 10.5px; color: var(--muted); display: inline-flex; align-items: center; gap: 4px; }
+.lg i::before { content: ''; width: 7px; height: 7px; border-radius: 2px; background: var(--c); }
 .st:empty { display: none; }
 .mini { background: transparent; border: 1px solid var(--line); color: var(--muted); border-radius: 5px; font: 600 10.5px var(--mono); padding: 2px 6px; cursor: pointer; }
 .mini.on { background: var(--accent); color: #111; border-color: var(--accent); }

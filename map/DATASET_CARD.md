@@ -38,7 +38,8 @@ with HTTP range requests:
 | `imagery/AOI_{3_Paris,4_Shanghai,5_Khartoum}/*_z12_{x}_{y}.tif` | COG (WebP, EPSG:3857) | Paris, Shanghai and Khartoum at 0.30 m: one COG per z12 Web Mercator tile that holds SpaceNet tiles (24 in all) |
 | `imagery/AOI_*/*_overview.tif` | COG (WebP, EPSG:3857) | Each of those three whole strips at 2.4 m (z16) |
 | `vectors/buildings_model.parquet` | GeoParquet 1.1 | Model footprints: the whole Vegas strip (157k), plus our held-out val chips in Paris, Shanghai and Khartoum |
-| `vectors/roads_model.parquet` | GeoParquet 1.1 | Road centre-lines from the shared buildings + roads model on our SN3 / SN5 test tiles, with per-tile APLS |
+| `vectors/roads_model.parquet` | GeoParquet 1.1 | Model road centre-lines: the whole Vegas strip (74.8k segments, 3,998 km, 5-model ensemble with road-end-aware extraction), plus the shared buildings + roads model on our SN3 / SN5 test tiles elsewhere, with per-tile APLS |
+| `rasters/AOI_2_Vegas_road_prob.tif` | COG (WebP, EPSG:3857) | The road ensemble's probability over the whole Vegas strip at 2.4 m, coloured as a heatmap |
 | `vectors/buildings_spacenet.parquet` | GeoParquet 1.1 | SpaceNet 2 building labels (train set), with this project's train / tune / val split |
 | `vectors/roads_spacenet.parquet` | GeoParquet 1.1 | SpaceNet 3 and 5 road labels (road type, lanes, paved, speed) |
 | `vectors/spacenet_tiles.parquet` | GeoParquet 1.1 | SN2 chips and SN3 / SN5 tiles with their split |

@@ -247,23 +247,47 @@ def layer_roads_spacenet(cache, repo):
     return g, 4096
 
 
+def _strip_roads(path, city):
+    g = gpd.read_parquet(path)
+    return gpd.GeoDataFrame(dict(dataset="whole strip", city=city, product="whole-strip run", tile="", tile_apls=np.nan,
+                                 length_m=g["length_m"].round(1), model=g["model"]), geometry=g.geometry.values,
+                            crs="EPSG:4326")
+
+
 def layer_roads_model(cache, repo):
+    """Vegas: the whole-strip road network (5-model ensemble + road-end-aware extraction, jobs/strip_roads.py on the
+    roads branch, APLS 0.828 on the Vegas test tiles). Other cities: the shared buildings+roads model on our test tiles."""
     tf = transforms(cache, "SN3_roads")
     tf.update(transforms(cache, "SN5_roads", splits=("train",), aois=SN5))
     run = json.loads((repo / "results/roads/runs/mt_all_40k.json").read_text())["roads"]
+    strip = cache / "strip_roads/aoi_2_vegas_roads.parquet"
     rows = []
     for ds in ("sn3", "sn5"):
         apls = run[ds].get("per_tile", {})
         df = pd.read_csv(cache / f"mt_all_40k/road_test_predictions_{ds}.csv")
         df = df[~df["WKT_Pix"].str.contains("EMPTY")]
+        if strip.exists():
+            df = df[~df["ImageId"].str.startswith("AOI_2_Vegas")]
         for i, w in zip(df["ImageId"], df["WKT_Pix"]):
             a = re.match(r"AOI_\d+_[A-Za-z]+", i).group(0)
             v = apls.get(i)
-            rows.append(dict(dataset=ds.upper(), city=CITY[a], tile=i, tile_apls=round(v, 3) if v is not None else np.nan,
-                             geometry=pix_to_geo(wkt.loads(w), tf[i][0])))
+            geom = pix_to_geo(wkt.loads(w), tf[i][0])
+            rows.append(dict(dataset=ds.upper(), city=CITY[a], product="test tiles", tile=i,
+                             tile_apls=round(v, 3) if v is not None else np.nan, geometry=geom))
     g = gpd.GeoDataFrame(rows, crs="EPSG:4326")
     g["model"] = "shared ConvNeXt-B: SN2/4/6/8 buildings + SN3/5 roads"
-    return g, 4096
+    g["length_m"] = g.to_crs(g.estimate_utm_crs()).length.round(1)  # approximate outside the UTM zone; display only
+    if strip.exists():
+        g = pd.concat([_strip_roads(strip, "Vegas"), g], ignore_index=True)
+    return gpd.GeoDataFrame(g, geometry="geometry", crs="EPSG:4326"), 4096
+
+
+def layer_roads_model_main(cache, repo):
+    """Main roads only (road types 1-5, no parking aisles or driveways), when the strip job has produced them."""
+    f = sorted((cache / "strip_roads").glob("aoi_2_vegas_main_roads*.parquet"))
+    if not f:
+        raise FileNotFoundError("no main-road strip output yet (strip_roads/aoi_2_vegas_main_roads*.parquet)")
+    return _strip_roads(f[-1], "Vegas"), 4096
 
 
 def city_bounds(cache):
@@ -331,6 +355,7 @@ LAYERS = {
     "buildings_model": layer_buildings_model,
     "roads_spacenet": layer_roads_spacenet,
     "roads_model": layer_roads_model,
+    "roads_model_main": layer_roads_model_main,
     "overture_places": layer_overture_places,
     "overture_roads": layer_overture_roads,
     "overture_buildings": layer_overture_buildings,

@@ -36,8 +36,12 @@ const LAYERS = [
   { id: 'buildings_model', group: 'Model output', label: 'Model buildings', sub: 'whole Vegas strip + val chips', kind: 'polygon', minzoom: 14, on: true, maxGroups: 20,
     cols: ['city', 'product', 'confidence', 'area_m2', 'spacenet_split', 'model'], swatch: '#ffc400',
     fill: (a) => [255, 196, 0, 20 + Math.round(70 * Math.max(0, (a.confidence ?? 0.7) - 0.4) / 0.6)], line: () => [255, 196, 0, 230] },
-  { id: 'roads_model', group: 'Model output', label: 'Model roads', sub: 'shared buildings + roads model, test tiles', kind: 'line', minzoom: 11.5, on: true,
-    cols: ['dataset', 'city', 'tile', 'tile_apls', 'model'], swatch: '#ff3d81', color: () => [255, 61, 129, 240], width: 3 },
+  { id: 'roads_model', group: 'Model output', label: 'Model roads', sub: 'whole Vegas strip (3,998 km) + test tiles', kind: 'line', minzoom: 11.5, on: true,
+    cols: ['product', 'dataset', 'city', 'tile', 'tile_apls', 'length_m', 'model'], swatch: '#ff3d81', color: () => [255, 61, 129, 240], width: 3 },
+  { id: 'roads_model_main', group: 'Model output', label: 'Model main roads', sub: 'main-road output, whole Vegas strip', kind: 'line', minzoom: 11, on: false,
+    cols: ['product', 'city', 'length_m', 'model'], swatch: '#ffd166', color: () => [255, 209, 102, 245], width: 5 },
+  { id: 'road_prob', group: 'Model output', label: 'Road probability', sub: '5-model ensemble, whole Vegas strip, 2.4 m', raster: true, on: false,
+    swatch: 'linear-gradient(90deg,#78147a,#ff3d81,#fff5dc)' },
   { id: 'buildings_spacenet', group: 'SpaceNet labels', label: 'Building labels', sub: 'SN2, 4 cities', kind: 'polygon', minzoom: 14, on: false, maxGroups: 20,
     cols: ['chip', 'city', 'split', 'area_m2'], swatch: '#22e3ff', fill: () => [34, 227, 255, 0], line: () => [34, 227, 255, 255], lineWidth: 1.5 },
   { id: 'roads_spacenet', group: 'SpaceNet labels', label: 'Road labels', sub: 'SN3 + SN5, 6 cities', kind: 'line', minzoom: 11.5, on: false,
@@ -76,6 +80,7 @@ let overlay;
 let beforeId;
 let manifest;
 let imagery;
+const rasters = {}; // extra COG layers (model outputs), by layer id
 const sources = {};
 const layerMeta = new Map(); // deck layer id -> { def, batch }
 
@@ -106,6 +111,7 @@ function scheduleUpdate(now = false) {
   updateTimer = setTimeout(() => {
     const v = currentView();
     imagery?.update(v);
+    for (const r of Object.values(rasters)) r.update(v);
     for (const s of Object.values(sources)) s.update(v);
     redraw();
     countInView(v);
@@ -114,7 +120,8 @@ function scheduleUpdate(now = false) {
 
 // ------------------------------------------------------------------------------------------------ imagery (COG)
 class Imagery {
-  constructor(items) {
+  constructor(items, id = 'imagery') {
+    this.id = id;
     this.items = items.map((it) => ({ ...it, merc: [...toMerc(it.bounds[0], it.bounds[1]), ...toMerc(it.bounds[2], it.bounds[3])] }));
     this.cache = new Map(); // key -> { bmp, bounds, merc, res, t }
     this.pending = new Map(); // key -> AbortController
@@ -123,7 +130,7 @@ class Imagery {
   }
 
   update(v) {
-    if (!DEF.imagery.on) {
+    if (!DEF[this.id].on) {
       for (const ac of this.pending.values()) ac.abort();
       this.pending.clear();
       return;
@@ -195,18 +202,18 @@ class Imagery {
   }
 
   layers() {
-    if (!DEF.imagery.on || !this.view) return [];
+    if (!DEF[this.id].on || !this.view) return [];
     const [x0, y0, x1, y1] = this.view;
     const vis = [...this.cache.values()].filter((t) => t.bmp && t.merc[0] < x1 && t.merc[2] > x0 && t.merc[1] < y1 && t.merc[3] > y0
       && t.res >= (this.levelNow[t.path] ?? 0) / 2.01);
     vis.sort((a, b) => b.res - a.res); // coarse first, sharper tiles drawn on top
-    return vis.map((t) => new deck.BitmapLayer({ id: `img-${t.key}`, image: t.bmp, bounds: t.bounds, beforeId,
+    return vis.map((t) => new deck.BitmapLayer({ id: `${this.id}-${t.key}`, image: t.bmp, bounds: t.bounds, beforeId,
       textureParameters: TEX }));
   }
 
   xray() {
     const cells = [...this.cache.values()].filter((t) => this.need?.has(t.key));
-    return new deck.PolygonLayer({ id: 'xray-cog', data: cells, beforeId, filled: false, stroked: true,
+    return new deck.PolygonLayer({ id: `xray-cog-${this.id}`, data: cells, beforeId, filled: false, stroked: true,
       getPolygon: (t) => [[t.bounds[0], t.bounds[1]], [t.bounds[2], t.bounds[1]], [t.bounds[2], t.bounds[3]], [t.bounds[0], t.bounds[3]]],
       getLineColor: (t) => (t.bmp ? [255, 255, 255, 150] : [255, 255, 255, 40]), lineWidthUnits: 'pixels', getLineWidth: 1 });
   }
@@ -411,13 +418,14 @@ function cityLayers() {
 }
 
 function buildLayers() {
-  const out = [...(imagery?.layers() ?? [])];
+  const out = [...(imagery?.layers() ?? []), ...Object.values(rasters).flatMap((r) => r.layers())];
   for (const id of ['spacenet_tiles', 'overture_buildings', 'buildings_spacenet', 'buildings_model', 'overture_roads',
-    'roads_spacenet', 'roads_model', 'overture_places']) {
+    'roads_spacenet', 'roads_model', 'roads_model_main', 'overture_places']) {
     if (sources[id]) out.push(...sources[id].layers());
   }
   if (ui.xray) {
     if (DEF.imagery.on && imagery) out.push(imagery.xray());
+    for (const r of Object.values(rasters)) if (DEF[r.id].on) out.push(r.xray());
     for (const s of Object.values(sources)) out.push(...s.xray());
   }
   out.push(...cityLayers());
@@ -455,7 +463,7 @@ function countInView(v) {
 }
 
 // ------------------------------------------------------------------------------------------------ tooltip
-const LABELS = { area_m2: 'area m²', tile_apls: 'tile APLS', spacenet_split: 'SpaceNet split', num_floors: 'floors',
+const LABELS = { length_m: 'length m', area_m2: 'area m²', tile_apls: 'tile APLS', spacenet_split: 'SpaceNet split', num_floors: 'floors',
   category_group: 'group', speed_mph: 'speed (mph)', road_type: 'road type' };
 function tooltip(info) {
   if (!info.layer || !info.object) return null;
@@ -483,8 +491,9 @@ function renderLayerStatus() {
   for (const d of LAYERS) {
     const el = document.querySelector(`[data-status="${d.id}"]`);
     if (!el) continue;
-    if (d.id === 'imagery') {
-      el.textContent = d.on && imagery ? `${imagery.items.length} COGs · ${fmtN(imagery.stats.tiles)} tiles fetched` : '';
+    if (d.id === 'imagery' || d.raster) {
+      const im = d.id === 'imagery' ? imagery : rasters[d.id];
+      el.textContent = d.on && im ? `${im.items.length} COG${im.items.length > 1 ? 's' : ''} · ${fmtN(im.stats.tiles)} tiles fetched` : '';
       continue;
     }
     const s = sources[d.id];
@@ -502,18 +511,21 @@ function buildPanel() {
   const list = document.getElementById('layers');
   let group = '';
   for (const d of LAYERS) {
+    const present = d.id === 'imagery' || (d.raster ? manifest.rasters?.[d.id] : manifest.vectors[d.id]);
+    if (!present) continue; // e.g. a model layer not produced yet
     if (d.group !== group) {
       group = d.group;
       list.insertAdjacentHTML('beforeend', `<div class="grp">${group}</div>`);
     }
-    const info = d.id === 'imagery' ? manifest.imagery.reduce((s, x) => s + x.size, 0) : manifest.vectors[d.id]?.size;
+    const info = d.id === 'imagery' ? manifest.imagery.reduce((s, x) => s + x.size, 0)
+      : d.raster ? manifest.rasters[d.id].reduce((s, x) => s + x.size, 0) : manifest.vectors[d.id]?.size;
     const rows = manifest.vectors[d.id]?.rows;
     list.insertAdjacentHTML('beforeend', `
       <label class="lyr">
         <input type="checkbox" data-layer="${d.id}" ${d.on ? 'checked' : ''}>
         <span class="sw" style="background:${d.swatch}"></span>
         <span class="lt"><span class="ln">${d.label}</span>
-          <span class="ls">${d.sub}${rows ? ` · ${fmtN(rows)} rows` : ''}${info ? ` · ${fmtBytes(info)}` : ''}</span>
+          <span class="ls">${d.sub}${rows ? ` · ${fmtN(rows)} rows` : ''}${info ? ` · ${fmtBytes(info)}` : ''}${d.raster ? ' · COG' : ''}</span>
           ${LEGEND[d.id] ? `<span class="lg">${LEGEND[d.id].map(([t, c]) => `<i style="--c:${c}">${t}</i>`).join('')}</span>` : ''}
           <span class="st" data-status="${d.id}"></span></span>
         ${d.extrudable ? '<button class="mini" id="extrude" title="Extrude by height">3D</button>' : ''}
@@ -606,6 +618,7 @@ async function main() {
     overlay = new deck.MapboxOverlay({ interleaved: true, layers: [], getTooltip: tooltip, pickingRadius: 5 });
     map.addControl(overlay);
     imagery = new Imagery(manifest.imagery);
+    for (const [id, items] of Object.entries(manifest.rasters ?? {})) if (DEF[id]) rasters[id] = new Imagery(items, id);
     for (const d of LAYERS) if (manifest.vectors[d.id]) sources[d.id] = new VectorSource(d, manifest.vectors[d.id]);
     scheduleUpdate(true);
   });

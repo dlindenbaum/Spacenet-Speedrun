@@ -36,6 +36,14 @@ def main():
         city = f.stem.split("_")[2]
         imagery.append(dict(city=city, path=str(f.relative_to(out)), size=f.stat().st_size,
                             bounds=[round(v, 7) for v in b]))
+    # extra raster layers (model outputs), e.g. rasters/AOI_2_Vegas_road_prob.tif -> layer "road_prob"
+    rasters = {}
+    for f in sorted((out / "rasters").glob("*.tif")) if (out / "rasters").exists() else []:
+        with rasterio.open(f) as r:
+            b = transform_bounds(r.crs, "EPSG:4326", *r.bounds)
+        lid = f.stem.split("_", 3)[3]
+        rasters.setdefault(lid, []).append(dict(city=f.stem.split("_")[2], path=str(f.relative_to(out)),
+                                                size=f.stat().st_size, bounds=[round(v, 7) for v in b]))
     stats = json.loads((out / "vectors/stats.json").read_text())
     vectors = {}
     for k, v in stats.items():
@@ -65,10 +73,11 @@ def main():
         cities[city] = dict(bounds=[x0, y0, x1, y1], focus=focus, zoom=15.5, note=NOTES.get(city, ""))
     basemap = dict(path="basemap/basemap.pmtiles", size=(out / "basemap/basemap.pmtiles").stat().st_size)
     files = [out / i["path"] for i in imagery] + [out / v["path"] for v in vectors.values()]
+    files += [out / i["path"] for v in rasters.values() for i in v]
     files += [p for p in (out / "basemap").rglob("*") if p.is_file()]
     totals = dict(bytes=sum(p.stat().st_size for p in files), files=len(files),
                   features=sum(v["rows"] for v in vectors.values()), gigapixels=round(gpx, 1))
-    m = dict(title="SpaceNet Speedrun cloud-native map", cities=cities, imagery=imagery, vectors=vectors,
+    m = dict(title="SpaceNet Speedrun cloud-native map", cities=cities, imagery=imagery, rasters=rasters, vectors=vectors,
              basemap=basemap, totals=totals, attribution=ATTRIBUTION)
     (out / "manifest.json").write_text(json.dumps(m, indent=1))
     print(json.dumps(totals), len(imagery), "COGs")

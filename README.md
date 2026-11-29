@@ -833,7 +833,8 @@ range requests.
 |---|---|---|---|
 | WorldView-3 imagery | 31 COGs, WebP, Web Mercator | 4.07 GB (34 gigapixels) | Vegas whole strip at 0.3 m (one 0.51 GB COG). Paris, Shanghai and Khartoum at 0.3 m wherever SpaceNet tiles are (z12 chunks), plus a 2.4 m COG of each whole strip |
 | Model buildings | GeoParquet 1.1 | 31 MB | 167k: the whole Vegas strip (section 10) and our val chips in the other three cities |
-| Model roads | GeoParquet 1.1 | 2.6 MB | 31.5k segments: the shared buildings + roads model on the SN3 / SN5 test tiles, with per-tile APLS |
+| Model roads | GeoParquet 1.1 | 6.9 MB | 97k segments: the whole Vegas strip road network (74.8k segments, 3,998 km; section 13c on the roads branch), plus the shared buildings + roads model on the SN3 / SN5 test tiles of the other five cities, with per-tile APLS |
+| Road probability | COG, WebP | 18 MB | The 5-model road ensemble's probability over the whole Vegas strip, 2.4 m, as a heatmap |
 | SpaceNet labels | GeoParquet 1.1 | 37 MB | 221k SN2 buildings, 92k SN3 / SN5 road segments, 20k chips / tiles with this project's splits |
 | Overture Maps (2026-11-18) | GeoParquet 1.1 | 358 MB | 2.7 M buildings (height, source), 537k road / rail segments, 274k places |
 | Basemap | PMTiles + fonts + sprites | 230 MB | Protomaps planet build cut to world z0–6 plus the six cities to z15, with 381 range requests against the 140 GB planet file |
@@ -881,8 +882,10 @@ python scripts/map/build_manifest.py out
 ```
 
 **Limits:**
-* Model roads exist only on the SN3 / SN5 test tiles. A whole-strip road run, like section 10 for buildings, would
-  fill the strips.
+* Model roads cover the whole strip only in Vegas; the other cities have them on the SN3 / SN5 test tiles only.
+* A main-roads layer (section 13d) is wired in but not yet published. It appears in the panel once the strip job
+  writes `strip_roads/aoi_2_vegas_main_roads*.parquet`: copy it to `cache/strip_roads/`, then run
+  `build_vectors.py --layers roads_model_main` and `build_manifest.py`, and upload.
 * Outside the SpaceNet areas, imagery for Paris, Shanghai and Khartoum is only the 2.4 m strip overview. Only the 24
   z12 chunks that hold SpaceNet tiles are at 0.3 m. The other 54 chunks would take about 4 more CPU-hours locally, or
   under an hour as HF CPU jobs.

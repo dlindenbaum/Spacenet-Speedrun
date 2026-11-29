@@ -16,8 +16,9 @@ Khartoum (650 × 650 px tiles). This repo re-runs it with 2026 tools as a measur
    buildings and roads beats separate ones ([section 13](#13-roads-spacenet-3-and-5-and-one-shared-model-for-buildings-and-roads)).
 
 All compute ran on Hugging Face (Inference Providers for the VLMs, HF Jobs for GPUs and CPUs). The work was done by Claude
-(Claude Code, Opus 5.5) over about 38 hours of wall-clock time. **Story map:**
-[huggingface.co/spaces/Rootkit29/spacenet-speedrun](https://huggingface.co/spaces/Rootkit29/spacenet-speedrun). **Total cost ≈ $115: $73 Hugging Face + $42 Claude**
+(Claude Code, Opus 5.5) over about 38 hours of wall-clock time. **Story maps:**
+[buildings](https://huggingface.co/spaces/Rootkit29/spacenet-speedrun) and
+[roads](https://huggingface.co/spaces/Rootkit29/spacenet-roads-speedrun). **Total cost ≈ $115: $73 Hugging Face + $42 Claude**
 ([details](#cost-claude-and-hugging-face)). The full session trace is in [`trace/`](#session-trace). The headline
 model itself costs $2.26 of GPU time.
 
@@ -663,8 +664,12 @@ as a public Hugging Face dataset:
 * **Explore mode:** toggle layers, colour footprints by confidence or SpaceNet coverage, and hover any building.
 * **Rebuild:** `python scripts/build_story_assets.py data/story_assets` regenerates all assets from the public
   SpaceNet strip and this repo's outputs, about 61 MB in 240 files.
-* **Roads story:** [`story/roads/index.html`](story/roads/index.html) tells sections 13 and 13b in the same format.
+* **Roads story:** [`story/roads/index.html`](story/roads/index.html) tells sections 13 to 13d in the same format.
+  * **Public:** the Hugging Face Space **<https://huggingface.co/spaces/Rootkit29/spacenet-roads-speedrun>** (static),
+    built by `python scripts/build_road_space.py story/roads out/road_space --upload Rootkit29/spacenet-roads-speedrun`.
   * Private Claude artifact: <https://claude.ai/artifact/4uBp3pfbvdB4dZK4pcWKt9>.
+  * **Self-contained in the repo:** its data (`data.json`, test tiles, road-end maps and the whole-strip rasters, 14 MB)
+    sits next to the page in `story/roads/`, so `python -m http.server -d story/roads` serves it locally.
   * The viewer shows ten real test tiles (the median tile per city, plus the tiles where each method wins) with the
     labels, every model's road graph, albu's 2018 graph and the predicted road ends.
   * `python scripts/build_road_story.py data/road_story` rebuilds its assets (about 4 MB in 20 files).

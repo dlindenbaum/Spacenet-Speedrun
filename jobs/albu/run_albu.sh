@@ -6,7 +6,7 @@
 #     Python 3.6. shim/sitecustomize.py restores 0.3's scalar semantics; `volatile=True` is a no-op in 1.10
 #     (evaluation builds graphs, results unchanged).
 #   * conda GDAL/geopandas of today's conda-forge for Python 3.6; osmnx replaced by shim/osmnx.py (one function);
-#     his pins kept for networkx 1.11 and scipy 1.0.0; numpy 1.19 (PyTorch 1.10 needs it), so scikit-image 0.14.5
+#     his pins kept for networkx 1.11 and scipy 1.0.0; numpy 1.17 (the range both scipy 1.0.0 and PyTorch 1.10 import under), so scikit-image 0.14.5
 #     (0.13.1 cannot import under numpy >= 1.16; same skeletonize / remove_small_objects algorithms)
 #     and numba 0.53 instead of 1.13 / 0.36.
 # Stages (HF Jobs, image python:3.11-bookworm, volumes /sn2 = dataset, /out = bucket):
@@ -24,7 +24,7 @@ echo "== $(date) $STAGE $FOLD"
 # ---- environment
 cd /tmp && curl -Ls https://micro.mamba.pm/api/micromamba/linux-64/latest | tar -xj bin/micromamba
 export MAMBA_ROOT_PREFIX=/opt/mamba
-/tmp/bin/micromamba create -y -q -n albu -c conda-forge python=3.6 gdal geopandas numpy=1.19 rtree pip git >/dev/null
+/tmp/bin/micromamba create -y -q -n albu -c conda-forge python=3.6 gdal geopandas numpy=1.17 rtree pip git >/dev/null
 export PATH=/opt/mamba/envs/albu/bin:$PATH
 export PROJ_LIB=/opt/mamba/envs/albu/share/proj GDAL_DATA=/opt/mamba/envs/albu/share/gdal
 pip install -q torch==1.10.2+cu113 -f https://download.pytorch.org/whl/cu113/torch_stable.html

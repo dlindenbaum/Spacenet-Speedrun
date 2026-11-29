@@ -33,7 +33,7 @@ ls /opt/mamba/envs/albu/lib | grep -i spatialindex | head -3 || echo 'no libspat
 pip install -q torch==1.10.2+cu113 -f https://download.pytorch.org/whl/cu113/torch_stable.html
 apt-get update -qq && apt-get install -y -qq --no-install-recommends libglib2.0-0 libsm6 libxrender1 libxext6 >/dev/null
 # OpenCV as of his run (Jan 2018): imwrite converts float arrays to 8-bit, which his merge_preds.py -> skeleton.py relies on
-pip install -q scipy==1.0.0 scikit-image==0.14.5 numba==0.53.1 opencv-python==3.4.0.12 tqdm \
+pip install -q scipy==1.0.0 scikit-image==0.14.5 numba==0.53.1 opencv-python==3.4.0.14 tqdm \
   tensorboardX protobuf==3.19.6 utm decorator==4.4.2
 pip install -q --no-deps networkx==1.11
 git clone -q https://github.com/SpaceNetChallenge/RoadDetector /tmp/rd

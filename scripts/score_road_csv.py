@@ -4,7 +4,8 @@ Every entry is scored on exactly the same tiles with the same scorer (sn2/apls.p
 of cities, bootstrap 95 % CI over tiles within city; differences against --ref are paired.
 An entry is name=path, where path is a submission CSV (e.g. albu's skeleton.py output; ImageIds like
 "_Vegas_img12", which his released code writes, are mapped back to "AOI_2_Vegas_img12"), or a results.json from
-jobs/train_multi.py / jobs/train_road.py (its stored per-tile APLS is used).
+jobs/train_multi.py / jobs/train_road.py (its stored per-tile APLS is used), or "<file>.json::<config>" for a setting
+scored by scripts/road_extract_dev.py test.
 
   python scripts/score_road_csv.py --labels data/sn3/road_labels.json --split results/roads/joint_split.json \
       --entries albu=submission.txt ours=results.json --ref albu --out results/roads/head_to_head.json
@@ -68,10 +69,14 @@ def main():
     per = {}
     for e in a.entries:
         name, path = e.split("=", 1)
-        if path.endswith(".json"):
+        if ".json" in path:  # results.json, or "<extract_test>.json::<config name>" from scripts/road_extract_dev.py
+            path, _, cfg = path.partition("::")
             r = json.loads(Path(path).read_text())
-            r = r.get("roads_eval", r.get("roads", r))
-            per[name] = r["sn3"]["per_tile"] if "sn3" in r else r
+            if cfg:
+                per[name] = r["_per_tile"][cfg]
+            else:
+                r = r.get("roads_eval", r.get("roads", r))
+                per[name] = r["sn3"]["per_tile"] if "sn3" in r else r
         else:
             PRED = read_csv(path)
             missing = [i for i in ids if i not in PRED]

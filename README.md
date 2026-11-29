@@ -765,7 +765,6 @@ as a public Hugging Face dataset:
 * **Public:** the Hugging Face Space **<https://huggingface.co/spaces/Rootkit29/spacenet-speedrun>** (static), built by
   `scripts/build_space.py`. Page, deck.gl, imagery and vector chunks are all self-hosted in the Space; large files are
   served from Hugging Face's CDN with open CORS.
-* **Private:** the Claude artifact <https://claude.ai/artifact/1xCgi5w58nqEYh4p3CkDgF>.
 * **Scrolling chapters** move a deck.gl (WebGL) map of the Vegas strip and switch its layers.
 * **Streamed layers:**
   * the WorldView-3 imagery, as a 4.8 m overview, 185 tiles at 1.2 m, and 0.3 m insets;

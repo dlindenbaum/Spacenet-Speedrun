@@ -50,6 +50,7 @@ def main():
     ap.add_argument("--vrt", required=True)
     ap.add_argument("--stretch", required=True)
     ap.add_argument("--cmp", required=True)
+    ap.add_argument("--roads_main", default="", help="main-roads network (jobs/strip_roads.py --cfg_main)")
     a = ap.parse_args()
     import geopandas as gpd
     import rasterio
@@ -63,6 +64,7 @@ def main():
     W, H = st["mosaic_px"]
     stretch = json.loads(Path(a.stretch).read_text())["AOI_2_Vegas"]
     ours = gpd.read_parquet(a.roads).geometry.values
+    ours_main = gpd.read_parquet(a.roads_main).geometry.values if a.roads_main else None
     ov = pd.read_parquet(a.overture)
     ov = ov[(ov.subtype == "road") & ~ov["class"].isin(SV.NOT_DRIVABLE)]
     ovg = shapely.from_wkb(ov.wkb.values)
@@ -76,16 +78,19 @@ def main():
     cv2.imwrite(str(out / "strip/overview.jpg"), cv2.cvtColor((rgb * 0.62).astype(np.uint8), cv2.COLOR_RGB2BGR),
                 [cv2.IMWRITE_JPEG_QUALITY, 78])
     shape = rgb.shape[:2]
-    for name, geoms, col in (("ours", ours, ACC), ("overture", ovg, OVC)):
+    layers = [("ours", ours, ACC), ("overture", ovg, OVC)] + ([("main", ours_main, (245, 247, 248))] if a.roads_main else [])
+    for name, geoms, col in layers:
         lay = draw(shape, geoms, x0, y0, res, OVF, col, 1)
         lay[~valid] = 0  # Overture beyond the imagery is not comparable
-        cv2.imwrite(str(out / f"strip/{name}.png"), cv2.cvtColor(lay, cv2.COLOR_RGBA2BGRA))
+        from PIL import Image
+        Image.fromarray(lay).save(out / f"strip/{name}.webp", "WEBP", quality=82, method=6)
     D = json.loads((out / "data.json").read_text())
     cmp_ = json.loads(Path(a.cmp).read_text())
     U, C = cmp_["unseen_strip_windows"]["overture|ours"], cmp_["calibration_vegas_test_tiles"]
     D["tiles"]["strip_overview"] = dict(ds="strip", city="Vegas", roles=["strip:overview"], w=shape[1], h=shape[0],
-                                        image="strip/overview.jpg", rasters={"ours_r": "strip/ours.png",
-                                                                             "overture_r": "strip/overture.png"},
+                                        image="strip/overview.jpg", rasters={"ours_r": "strip/ours.webp",
+                                                                             "overture_r": "strip/overture.webp",
+                                                                             **({"main_r": "strip/main.webp"} if a.roads_main else {})},
                                         apls={}, lines={}, km=cmp_["totals"]["ours_km"])
 
     # ---- full-resolution windows from never-labelled ground
@@ -99,6 +104,7 @@ def main():
              "strip:ours_more": min((k for k in dense if k != dense[len(dense) // 2]), key=prec),
              "strip:osm_more": min((k for k in dense if k != dense[len(dense) // 2]), key=rec)}
     tree_o, tree_v = shapely.STRtree(ours), shapely.STRtree(ovg)
+    tree_m = shapely.STRtree(ours_main) if a.roads_main else None
     for role, k in picks.items():
         r, c = (int(t[1:]) for t in k.split("_")[1:])
         left, top = x0 + c * res, y0 - r * res
@@ -109,7 +115,8 @@ def main():
         lo = SV.to_px([ours[i] for i in tree_o.query(wbox)], left, top)
         lv = SV.to_px([ovg[i] for i in tree_v.query(wbox)], left, top)
         r1 = lambda L: [[[round(x, 1), round(y, 1)] for x, y in l] for l in L]
-        D["tiles"][k] = dict(ds="strip", city="Vegas", roles=[role], size=1300, lines={"overture": r1(lv), "ours": r1(lo)},
+        extra = {"ours_main": r1(SV.to_px([ours_main[i] for i in tree_m.query(wbox)], left, top))} if a.roads_main else {}
+        D["tiles"][k] = dict(ds="strip", city="Vegas", roles=[role], size=1300, lines={"overture": r1(lv), "ours": r1(lo), **extra},
                              apls={"ours": round(per[k][0], 3)},
                              cover={"recall": round(rec(k), 3), "precision": round(prec(k), 3)})
         print(role, k, D["tiles"][k]["apls"], D["tiles"][k]["cover"])

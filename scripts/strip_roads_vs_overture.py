@@ -97,6 +97,8 @@ def main():
     ap.add_argument("--split", default=str(ROOT / "results/roads/joint_split.json"))
     ap.add_argument("--labels", default=str(ROOT / "data/sn3/road_labels.json"))
     ap.add_argument("--n_strip", type=int, default=400)
+    ap.add_argument("--roads_main", default="", help="optional main-roads network (jobs/strip_roads.py --cfg_main)")
+    ap.add_argument("--labels_main", default=str(ROOT / "data/sn3/road_labels_main.json"))
     ap.add_argument("--out", required=True)
     a = ap.parse_args()
     import geopandas as gpd
@@ -108,11 +110,14 @@ def main():
     drv = ov[~ov["class"].isin(NOT_DRIVABLE)]
     sets = {"ours": ours, "overture": drv.geom.values, "overture_noservice": drv[drv["class"] != "service"].geom.values,
             "osm": drv[drv.src == "OpenStreetMap"].geom.values}
+    if a.roads_main:
+        sets["ours_main"] = gpd.read_parquet(a.roads_main).geometry.values
     trees = {k: STRtree(v) for k, v in sets.items()}
     st = json.loads(Path(a.stats).read_text())
     B = json.loads(Path(a.bounds).read_text())
     split = json.loads(Path(a.split).read_text())
     gt = json.loads(Path(a.labels).read_text())
+    gtm = json.loads(Path(a.labels_main).read_text()) if a.roads_main else {}
     test = set(split["road_test"])
     sn3 = {f"AOI_2_Vegas_img{k.split('_img')[1][:-4]}": b for k, b, *_ in B["sn3/AOI_2_Vegas"] if b}
 
@@ -128,9 +133,14 @@ def main():
         left, top = sn3[i][0], sn3[i][3]
         m = maps_at(left, top)
         m["spacenet"] = [LineString([(left + x * RES, top - y * RES) for x, y in l]) for l in gt[i] if len(l) > 1]
+        if a.roads_main:
+            m["spacenet_main"] = [LineString([(left + x * RES, top - y * RES) for x, y in l]) for l in gtm.get(i, [])
+                                  if len(l) > 1]
         cal_jobs.append((i, left, top, m))
     G["pairs"] = [("spacenet", "ours"), ("spacenet", "overture"), ("spacenet", "overture_noservice"),
-                  ("spacenet", "osm"), ("overture", "ours"), ("overture_noservice", "ours")]
+                  ("spacenet", "osm"), ("overture", "ours"), ("overture_noservice", "ours"),
+                  ("spacenet_main", "ours_main"), ("spacenet_main", "overture_noservice"),
+                  ("overture_noservice", "ours_main")]
     with ProcessPoolExecutor() as ex:
         cal = dict(ex.map(window, cal_jobs, chunksize=2))
     print("calibration tiles", len(cal), flush=True)
@@ -153,7 +163,7 @@ def main():
             cands.append((f"strip_r{r}_c{c}", left, top))
     rng = np.random.default_rng(0)
     pick = [cands[i] for i in sorted(rng.choice(len(cands), min(a.n_strip, len(cands)), replace=False))]
-    G["pairs"] = [("overture", "ours"), ("overture_noservice", "ours"), ("osm", "ours")]
+    G["pairs"] = [("overture", "ours"), ("overture_noservice", "ours"), ("osm", "ours"), ("overture_noservice", "ours_main")]
     strip_jobs = [(n, l, t, maps_at(l, t)) for n, l, t in pick]
     strip_jobs = [j for j in strip_jobs if len(j[3]["overture"]) or len(j[3]["ours"])]
     with ProcessPoolExecutor() as ex:
@@ -165,13 +175,14 @@ def main():
     gs = lambda g: gpd.GeoSeries(g, crs=4326).to_crs(utm)
     allbox = box(x0, y0 + H * ry, x0 + W * rx, y0)
     ours_km = float(gs(sets["ours"]).length.sum()) / 1000
+    ours_main_km = float(gs(sets["ours_main"]).length.sum()) / 1000 if "ours_main" in sets else None
     ov_in = [g for g in sets["overture"] if g.intersects(allbox)]
     by_class = drv.assign(km=gs(drv.geom.values).length.values / 1000).groupby("class").km.sum().round(1).to_dict()
     out = dict(
         calibration_vegas_test_tiles=summarise(list(cal.values())),
         unseen_strip_windows=summarise(list(strip.values())),
         n_calibration_tiles=len(cal), n_strip_windows=len(strip), n_strip_candidates=len(cands),
-        totals=dict(ours_km=round(ours_km, 1), overture_drivable_km_in_box=round(float(gs(ov_in).length.sum()) / 1000, 1),
+        totals=dict(ours_km=round(ours_km, 1), ours_main_km=ours_main_km and round(ours_main_km, 1), overture_drivable_km_in_box=round(float(gs(ov_in).length.sum()) / 1000, 1),
                     overture_km_by_class=by_class,
                     overture_sources=ov.src.value_counts().to_dict()),
         per_window={"calibration": cal, "strip": strip})

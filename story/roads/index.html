@@ -22,6 +22,7 @@
   --ov: #ff7ab6;          /* predicted road ends on the map */
   --plain: #9887ef;       /* our ensemble with plain extraction */
   --shared: #b9f27c;      /* the shared buildings + roads model */
+  --mainc: #f5f7f8;       /* our main-roads-only network */
   --f-display: "IBM Plex Sans Condensed", "Arial Narrow", "Roboto Condensed", system-ui, sans-serif;
   --f-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
   --f-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
@@ -383,12 +384,13 @@ ol.take li::marker { color: var(--accent); font-family: var(--f-mono); }
     albu: ["2018 winner (albu), his code", "--s2", 4.5], shared: ["Combined model, roads", "--shared", 4.5],
     sn3only: ["Four-city model", "--s2", 4.5], sn5only: ["Moscow + Mumbai model", "--s1", 4.5],
     overture: ["OpenStreetMap (via Overture)", "--ov", 7], ours: ["Ours: whole-strip map", "--accent", 3.5],
+    ours_main: ["Ours: main roads only", "--mainc", 4.5],
     gtmain: ["True main roads", "--gt", 10], allout: ["Ours: every road", "--plain", 4.5], mainout: ["Ours: main roads only", "--accent", 4.5],
   };
   const EXTRA = { ends: ["Where the model thinks roads end", "--ov"], chips: ["Building images by test / training", "--s2"],
     bgt: ["True buildings", "--gt"], bpred: ["Combined model, buildings", "--accent"],
-    overture_r: ["OpenStreetMap (via Overture)", "--ov"], ours_r: ["Ours: whole-strip map", "--accent"] };
-  const ORDER = ["chips", "bgt", "bpred", "ends", "gt", "albu", "sn3only", "single", "sn5only", "plain", "shared", "final", "overture_r", "ours_r", "overture", "ours", "gtmain", "allout", "mainout"];
+    overture_r: ["OpenStreetMap (via Overture)", "--ov"], ours_r: ["Ours: every road", "--accent"], main_r: ["Ours: main roads only", "--mainc"] };
+  const ORDER = ["chips", "bgt", "bpred", "ends", "gt", "albu", "sn3only", "single", "sn5only", "plain", "shared", "final", "overture_r", "ours_r", "main_r", "overture", "ours", "ours_main", "gtmain", "allout", "mainout"];
   const SPLITC = { val: "#e76624", train: "#338ced", held: "#338ced", tune: "#9887ef" };
   const byRole = (r) => D.order.find((i) => D.tiles[i].roles.some((x) => x === r));
   const T = { vegas: byRole("median:Vegas"), paris: byRole("median:Paris"), shanghai: byRole("median:Shanghai"),

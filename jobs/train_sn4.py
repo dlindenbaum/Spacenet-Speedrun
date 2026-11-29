@@ -224,8 +224,29 @@ def main():
     else:
         from multiprocessing import Pool
 
-        with ThreadPoolExecutor(32) as ex:
-            imgs = list(ex.map(load, train_ids))
+        imgs = []
+        pdir = d / "images_packed"
+        if (pdir / "index.json").exists():  # ~1 GB shards: a few large reads instead of 24 k small ones
+            import pickle
+            pidx = json.loads((pdir / "index.json").read_text())
+            by_shard = defaultdict(list)
+            for i in train_ids:
+                by_shard[pidx[i]].append(i)
+            got = {}
+            dec = lambda b: cv2.cvtColor(cv2.imdecode(np.frombuffer(b, np.uint8), cv2.IMREAD_COLOR), cv2.COLOR_BGR2RGB)
+            with ThreadPoolExecutor(3) as rd, ThreadPoolExecutor(12) as dx:
+                for k, sh in zip(sorted(by_shard), rd.map(lambda k: pickle.loads((pdir / f"shard_{k:03d}.pkl")
+                                                                                  .read_bytes()), sorted(by_shard))):
+                    ids_k = by_shard[k]
+                    got.update(zip(ids_k, dx.map(dec, [sh[i] for i in ids_k])))
+                    log(f"shard {k}: {len(got)}/{len(train_ids)} images", f"{time.time() - t_start:.0f}s")
+            imgs = [got.pop(i) for i in train_ids]
+        else:
+            with ThreadPoolExecutor(32) as ex:
+                for n, im in enumerate(ex.map(load, train_ids), 1):
+                    imgs.append(im)
+                    if n % 2000 == 0:
+                        log(f"loaded {n}/{len(train_ids)} images", f"{time.time() - t_start:.0f}s")
         log("loaded images", f"{time.time() - t_start:.0f}s")
         mdir = Path(a.masks) if a.masks else d / f"masks_s{int(round(a.scale * 10))}"
         if (mdir / "index.json").exists():

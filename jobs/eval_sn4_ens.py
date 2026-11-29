@@ -188,9 +188,20 @@ def main():
              ((0.3, 0.8, 60), (0.4, 0.8, 120), (0.3, 0.9, 60), (0.4, 0.9, 120))]
     log(f"tune {len(tune_ids)} tiles, test {len(test_ids)}, combos {combos}, grid {len(grid)}, workers {a.workers}")
 
+    packed = {}
+    pdir = d / "images_packed"
+    if (pdir / "index.json").exists():  # read only the shards holding tune/test tiles, keep their PNG bytes
+        import pickle
+        pidx = json.loads((pdir / "index.json").read_text())
+        want = set(tune_ids) | set(test_ids)
+        for k in sorted({pidx[i] for i in want}):
+            sh = pickle.loads((pdir / f"shard_{k:03d}.pkl").read_bytes())
+            packed.update({i: b for i, b in sh.items() if i in want})
+        log("packed images", len(packed), f"{time.time() - t0:.0f}s")
+
     def load(i):
-        b = np.frombuffer((d / "images" / f"{i}.png").read_bytes(), np.uint8)
-        return cv2.cvtColor(cv2.imdecode(b, cv2.IMREAD_COLOR), cv2.COLOR_BGR2RGB)
+        b = packed.get(i) or (d / "images" / f"{i}.png").read_bytes()
+        return cv2.cvtColor(cv2.imdecode(np.frombuffer(b, np.uint8), cv2.IMREAD_COLOR), cv2.COLOR_BGR2RGB)
 
     pool = ProcessPoolExecutor(a.workers, initializer=_init_worker, initargs=(code, a.scale))
 

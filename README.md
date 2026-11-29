@@ -983,6 +983,43 @@ tiles, and one new idea plus ensembling puts us clearly ahead.
 * Five road-model runs $13.50, and a smoke test $0.17.
 * Extraction tuning, ensembling and scoring ran on the local CPU.
 
+### 13c. The road network of the whole Vegas strip, against OpenStreetMap
+
+The final road system (5-model ensemble with road-end-aware extraction, section 13b) was run over the whole Vegas
+WorldView-3 strip, as was done for buildings in section 10 (`jobs/strip_roads.py`):
+* 1,300 px windows on an 1,100 px core grid; each window's graph is clipped to its core, and road ends on a core
+  boundary are snapped to their neighbour's within 2.5 m, so roads continue across window edges (14,327 joins).
+* **3,998 km of road in 74,838 segments, 67 min on one A100, $2.81.** Output: GeoParquet 1.1 in the bucket
+  (`strip_roads/aoi_2_vegas_roads.parquet`, 4.9 MB).
+
+**Reference.** Overture Maps road segments (release 2026-11-18), which in this area are 97 % OpenStreetMap and 3 %
+TomTom. "Drivable" excludes footways, paths, cycleways, steps, pedestrian ways and tracks. Measures on 1,300 px
+windows: APLS with the first map as reference, and length recall / precision within 4 m
+(`scripts/strip_roads_vs_overture.py`, `results/roads/strip_vs_overture.json`).
+
+| Pair (reference first) | Where | APLS | Recall @4 m | Precision @4 m |
+|---|---|---|---|---|
+| SpaceNet labels vs our strip map | 216 Vegas test tiles | **0.828** | 0.95 | 0.94 |
+| SpaceNet labels vs OpenStreetMap (Overture drivable) | same | 0.705 | 0.91 | 0.82 |
+| SpaceNet labels vs OpenStreetMap without service roads | same | 0.544 | 0.64 | 0.86 |
+| OpenStreetMap vs our strip map | same | 0.756 | 0.86 | 0.93 |
+| **OpenStreetMap vs our strip map** | **95 windows > 100 m from any SpaceNet chip** | **0.748** | 0.84 | 0.94 |
+
+* **The strip map holds up on unlabelled ground.** Its agreement with OpenStreetMap is the same away from SpaceNet's
+  tiles (0.748) as on the test tiles (0.756), where we know it scores 0.828 against SpaceNet's own labels.
+* **The seamless strip product scores higher than per-tile inference** (0.828 against 0.804 on the same Vegas test
+  tiles): windows with a 30 m margin see roads beyond the tile edge.
+* **OpenStreetMap is a usable reference for roads, unlike buildings outside Vegas,** but not a perfect one: against
+  SpaceNet's labels it scores 0.705, below our model. SpaceNet labels service roads and parking aisles; without OSM's
+  service roads the match drops to 0.545.
+* **What we "miss" against OpenStreetMap on unlabelled ground:** about half of the missed length is drawing style.
+  OSM maps divided roads as two one-way lines, 4–12 m either side of our single centre-line (every missed point on
+  secondary roads lies within 12 m of one of ours). The rest is mostly driveways (OSM `service=driveway`), other
+  service roads, and residential streets with no road of ours within 25 m. Parking aisles are 1 % of it: we map them,
+  as SpaceNet's labels do.
+* **Interpretation is limited by the sample:** 95 windows, about 16 km², because 1,300 px windows clear of every
+  SpaceNet chip are rare in this strip.
+
 ## What it took to win in 2017 vs. now
 
 XD_XD's 2017 winning recipe had four parts:
@@ -1046,6 +1083,10 @@ scripts/multitask_compare.py   cross-table of the section 13 models with paired 
 scripts/road_figure.py     qualitative road figure (GT vs predicted graph, median tile per city)
 jobs/train_road.py         HF Jobs (GPU): road model with junction / road-end outputs, native or 1.5x, any crop (13b)
 jobs/albu/                 albu's 2018 SN3 solution rerun unmodified: env shims, data staging, run script (13b)
+jobs/strip_roads.py        HF Jobs (GPU): seamless road network of a whole strip -> GeoParquet (13c)
+scripts/strip_roads_vs_overture.py  strip road network vs Overture / OpenStreetMap, calibrated on SpaceNet labels (13c)
+scripts/build_road_strip_assets.py  whole-strip overview and windows for the roads story (13c)
+scripts/prepare_sn3_types.py  SN3 road labels with road type, for the main / minor road experiment
 scripts/road_ensemble.py   average saved road probabilities of several models (13b)
 scripts/score_road_csv.py  score road submissions / runs on our test tiles, paired bootstrap vs a reference (13b)
 scripts/build_road_story.py  tiles and road layers for the roads story page (story/roads/index.html)

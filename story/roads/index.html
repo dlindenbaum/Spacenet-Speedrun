@@ -161,7 +161,7 @@ ol.take li::marker { color: var(--accent); font-family: var(--f-mono); }
         <div class="stat" role="listitem"><div class="n">0.636</div><div class="l">the 2018 winner's code, rerun on our test images</div></div>
         <div class="stat" role="listitem"><div class="n">0.636</div><div class="l">one 2026 AI model, same images: a tie</div></div>
         <div class="stat hl" role="listitem"><div class="n">0.661</div><div class="l">our final system, five models averaged</div></div>
-        <div class="stat" role="listitem"><div class="n">$70</div><div class="l">total GPU cost of the whole study</div></div>
+        <div class="stat" role="listitem"><div class="n">$73</div><div class="l">total GPU cost of the whole study</div></div>
       </div>
       <h3>What we learned</h3>
       <ol class="take">
@@ -169,6 +169,7 @@ ol.take li::marker { color: var(--accent); font-family: var(--f-mono); }
         <li><strong>The one idea that worked was teaching the AI where roads end</strong> (more below).</li>
         <li><strong>One model can map buildings and roads together</strong> for a small loss of accuracy, but training them together does not make either better.</li>
         <li><strong>Roads don't travel well.</strong> A model trained on four cities found almost no roads in snowy Moscow.</li>
+        <li><strong>It scales to a whole city.</strong> The final system mapped 4,000 km of Las Vegas roads in about an hour for under $3. On streets nobody had checked, it agrees with OpenStreetMap as well as where we could check it.</li>
       </ol>
     </section>
 
@@ -283,11 +284,37 @@ ol.take li::marker { color: var(--accent); font-family: var(--f-mono); }
       <div class="mapnote">On the map: Moscow. <span class="sw" style="background:var(--s2)"></span>four-city model · <span class="sw" style="background:var(--accent)"></span>model trained with Moscow.</div>
     </section>
 
+    <section class="chapter" data-ch="strip">
+      <div class="kicker"><b>10</b> The whole city</div>
+      <h2>4,000 km of Las Vegas roads in an hour</h2>
+      <p>The test images are small squares. To see a real road network, we ran the final system over the entire satellite image they were cut from: a strip about 15 by 16 km.</p>
+      <ul class="facts">
+        <li><span class="v">3,998</span><span>km of road found, in 67 minutes of cloud GPU time</span></li>
+        <li><span class="v">$2.81</span><span>total cost of the run</span></li>
+      </ul>
+      <p>To judge it where no answer key exists, we compared it with <strong>OpenStreetMap</strong>, the volunteer-built world map (here via Overture Maps, which takes 97 % of its Las Vegas roads from OpenStreetMap).</p>
+      <div class="mapnote">On the map: the whole strip. <span class="sw" style="background:var(--accent)"></span>our road network · <span class="sw" style="background:var(--ov)"></span>OpenStreetMap. Pink without teal is a road only OpenStreetMap has. Zoom in with the mouse or by pinching.</div>
+    </section>
+
+    <section class="chapter" data-ch="stripzoom">
+      <div class="kicker"><b>11</b> Checking it</div>
+      <h2>It holds up on streets nobody labelled</h2>
+      <p>First we measured both maps where SpaceNet's hand-drawn answer key exists. Our map matches it better than OpenStreetMap does. So where the two disagree, OpenStreetMap is not always the one that is right.</p>
+      <div class="stats">
+        <div class="stat"><div class="n">0.83</div><div class="l">our map vs the answer key</div></div>
+        <div class="stat"><div class="n">0.70</div><div class="l">OpenStreetMap vs the answer key</div></div>
+        <div class="stat"><div class="n">0.76</div><div class="l">ours vs OpenStreetMap, where the key exists</div></div>
+        <div class="stat hl"><div class="n">0.75</div><div class="l">ours vs OpenStreetMap, on ground SpaceNet never labelled</div></div>
+      </div>
+      <p>The last two numbers match. On never-labelled ground, 94 % of our roads lie on OpenStreetMap roads and we cover 84 % of theirs, the same as where we can check. About half of what we "miss" is drawing style: OpenStreetMap draws divided roads as two lines, one per direction, where we draw one down the middle, as SpaceNet does. The rest is mostly driveways, private service roads and some residential streets.</p>
+      <div class="mapnote">On the map: a typical never-labelled area. <span class="sw" style="background:var(--accent)"></span>ours · <span class="sw" style="background:var(--ov)"></span>OpenStreetMap. Use the panel to see two more.</div>
+    </section>
+
     <section class="chapter" data-ch="cost">
-      <div class="kicker"><b>10</b> Fine print</div>
+      <div class="kicker"><b>12</b> Fine print</div>
       <h2>Cost and caveats</h2>
       <ul class="facts">
-        <li><span class="v">$70</span><span>GPU time for everything, $28 of it rerunning the 2018 code</span></li>
+        <li><span class="v">$73</span><span>GPU time for everything, $28 of it rerunning the 2018 code and $2.81 the whole-strip map</span></li>
         <li><span class="v">tests</span><span>The official 2018 test answers were never released, so the fair comparison is the rerun, not the leaderboard.</span></li>
         <li><span class="v">scorer</span><span>We rewrote the scoring code, because the original no longer installs. Every entry here is scored the same way.</span></li>
         <li><span class="v">noise</span><span>Differences under about 0.015 between single models may be chance.</span></li>
@@ -295,8 +322,8 @@ ol.take li::marker { color: var(--accent); font-family: var(--f-mono); }
     </section>
 
     <section class="chapter" data-ch="explore">
-      <div class="kicker"><b>11</b> Explore</div>
-      <h2>Ten test images, every map</h2>
+      <div class="kicker"><b>13</b> Explore</div>
+      <h2>Test images and the whole strip, every map</h2>
       <p>Each city's image is the typical one by score, not the best. The panel shows each map's score on the image in view.</p>
       <div class="tilebtns" id="tilebtns"></div>
       <p>Part 1, buildings: <a href="https://claude.ai/artifact/1xCgi5w58nqEYh4p3CkDgF" target="_blank" rel="noopener">SpaceNet Buildings Speedrun</a>. Code and full write-up: <a href="https://github.com/dlindenbaum/Spacenet-Speedrun" target="_blank" rel="noopener">github.com/dlindenbaum/Spacenet-Speedrun</a>.</p>
@@ -365,7 +392,7 @@ ol.take li::marker { color: var(--accent); font-family: var(--f-mono); }
     const t = D.tiles[i], r = t.roles[0];
     const what = r.startsWith("median") ? "typical image" : r === "split" ? "buildings and roads" : r === "ends" ? "road ends help most"
       : r === "ours_ahead" ? "2026 ahead" : r === "albu_ahead" ? "2018 ahead" : r === "strip:overview" ? "whole strip"
-      : r === "strip:median" ? "unlabelled area, typical" : r === "strip:ours_more" ? "unlabelled, we map more" : r === "strip:osm_more" ? "unlabelled, OSM maps more" : "new city";
+      : r === "strip:median" ? "unlabelled area, typical" : r === "strip:ours_more" ? "unlabelled, close agreement" : r === "strip:osm_more" ? "unlabelled, OSM maps more" : "new city";
     return `${NAMES[t.city]} · ${what}`;
   };
   const state = { tile: T.vegas, on: new Set(["gt", "final"]), viewState: null };

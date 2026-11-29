@@ -112,7 +112,8 @@ def skeleton_graph(sk):
 
 
 def mask_to_lines(prob, thr=0.5, spur_px=20, bridge_px=0, min_len_px=20, simplify_px=1.5, close_px=3,
-                  thr_hi=None, bridge_p=0.0, bridge_angle=60.0, border_px=0):
+                  thr_hi=None, bridge_p=0.0, bridge_angle=60.0, border_px=0,
+                  end_prob=None, end_thr=0.3, end_r=14, spur_unconf_px=60, snap_ends=True):
     """Road probability (HxW float, tile pixels) -> list of linestrings [(x, y), ...] in tile pixels.
 
     thr        mask threshold (with thr_hi: the low hysteresis threshold)
@@ -123,6 +124,11 @@ def mask_to_lines(prob, thr=0.5, spur_px=20, bridge_px=0, min_len_px=20, simplif
                the graph ahead of it (within bridge_angle degrees) whose straight connection has mean road
                probability >= bridge_p, unless the two are already joined by a short path
     border_px  extend dead ends that point at the tile border and stop within border_px of it to the border
+    end_prob   optional road-end probability map (jobs/train_road.py --kp 1). A dead end is "confirmed" if the map
+               exceeds end_thr within end_r px of its tip. Confirmed ends are kept (and snapped to the map's peak);
+               unconfirmed ones are treated as breaks: only they are bridged (bridge_px / bridge_p), and those
+               that stay dead and are shorter than spur_unconf_px are pruned as spurious. Dead ends within
+               12 px of the tile border are roads leaving the tile and are left alone.
     """
     if thr_hi is not None and thr_hi > thr:
         n0, lab0 = cv2.connectedComponents((prob > thr).astype(np.uint8), connectivity=8)
@@ -150,7 +156,10 @@ def mask_to_lines(prob, thr=0.5, spur_px=20, bridge_px=0, min_len_px=20, simplif
         if len(keep) == len(E):
             break
         E = keep
-    if bridge_px and E:
+    if end_prob is not None and E:
+        E = _use_ends(E, node_xy, prob, end_prob, end_thr, end_r, spur_unconf_px, bridge_px, bridge_p, bridge_angle,
+                      snap_ends)
+    elif bridge_px and E:
         E = _bridge_prob(E, node_xy, prob, bridge_px, bridge_p, bridge_angle) if bridge_p > 0 else \
             _bridge(E, node_xy, bridge_px)
     if border_px and E:
@@ -221,7 +230,54 @@ def _dead_ends(E):
     return out
 
 
-def _bridge_prob(E, node_xy, prob, r, min_p, max_angle):
+def _use_ends(E, node_xy, prob, end_prob, end_thr, end_r, spur_unconf_px, bridge_px, bridge_p, bridge_angle, snap,
+              border_tol=12):
+    """Road-end-aware clean-up of dead ends; see mask_to_lines."""
+    H, W = prob.shape
+    k = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * end_r + 1, 2 * end_r + 1))
+    emax = cv2.dilate(end_prob, k)
+    Lp = lambda pts: float(np.hypot(*np.diff(np.asarray(pts, np.float64), axis=0).T).sum()) if len(pts) > 1 else 0.0
+
+    def status(xy):
+        x, y = xy
+        if min(x, y, W - 1 - x, H - 1 - y) < border_tol:
+            return "border"
+        return "end" if emax[int(round(y)), int(round(x))] >= end_thr else "open"
+
+    unconf = {u for u, _, pts in _dead_ends(E) if status(pts[-1]) == "open"}
+    if bridge_px and bridge_p > 0 and unconf:
+        E = _bridge_prob(E, node_xy, prob, bridge_px, bridge_p, bridge_angle, only=unconf)
+    for _ in range(2):  # prune unconfirmed dead ends that could not be bridged
+        drop = {kk for u, kk, pts in _dead_ends(E) if u in unconf and Lp(pts) < spur_unconf_px}
+        if not drop:
+            break
+        E = [e for kk, e in enumerate(E) if kk not in drop]
+        unconf |= {u for u, _, pts in _dead_ends(E) if status(pts[-1]) == "open"}
+    if snap:
+        E = [list(e) for e in E]
+        for u, kk, pts in _dead_ends([tuple(e) for e in E]):
+            if status(pts[-1]) != "end":
+                continue
+            x, y = int(round(pts[-1][0])), int(round(pts[-1][1]))
+            x0, y0 = max(x - end_r, 0), max(y - end_r, 0)
+            win = end_prob[y0:y + end_r + 1, x0:x + end_r + 1]
+            if win.size == 0 or win.max() < end_thr:
+                continue
+            ys, xs = np.nonzero(win >= 0.9 * win.max())
+            q = (float(x0 + xs.mean()), float(y0 + ys.mean()))
+            a, b, epts = E[kk]
+            epts = list(epts)
+            if b == u and tuple(epts[-1]) == tuple(pts[-1]):
+                epts[-1] = q
+            else:
+                epts[0] = q
+            E[kk] = [a, b, epts]
+            node_xy[u] = q
+        E = [tuple(e) for e in E]
+    return E
+
+
+def _bridge_prob(E, node_xy, prob, r, min_p, max_angle, only=None):
     """Probability-guided gap bridging. For each dead end, candidate targets are points sampled every 3 px along
     every other edge (and nodes) within r px, inside a cone of +-max_angle around the end's direction. A candidate
     is accepted if the mean road probability along the straight link (ignoring 8 px at each end, which lie on road)
@@ -240,7 +296,7 @@ def _bridge_prob(E, node_xy, prob, r, min_p, max_angle):
     next_id = max(node_xy) + 1
     cos_max = np.cos(np.radians(max_angle))
     for u, k_end, pts in _dead_ends([tuple(e) for e in E]):
-        if g.degree(u) != 1:  # may have been bridged already
+        if g.degree(u) != 1 or (only is not None and u not in only):  # bridged already / a confirmed end
             continue
         d = _end_direction(pts)
         if d is None:

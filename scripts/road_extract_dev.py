@@ -33,8 +33,13 @@ def city(i):
 def work(args):
     i, cfgs = args
     p = PROBS[i].astype(np.float32) / 255.0
+    ends = p[..., 2] if p.ndim == 3 and p.shape[2] >= 3 else None  # channels: road, junction, end (train_road.py)
+    p = p[..., 0] if p.ndim == 3 else p
     out = []
     for kw in cfgs:
+        kw = dict(kw)
+        if kw.pop("use_ends", False):
+            kw["end_prob"] = ends
         r = apls_breakdown(GT[i], mask_to_lines(p, **kw), pixel_scale(city(i)))
         out.append(None if r is None else (r["apls"], r["loss_gt"], r["loss_prop"]))
     return i, out
@@ -65,11 +70,21 @@ def main():
     ap.add_argument("--labels", required=True)
     ap.add_argument("--out", required=True)
     ap.add_argument("--configs", default="", help="test: JSON {name: mask_to_lines kwargs}")
+    ap.add_argument("--grid", default="base", choices=["base", "ends"], help="tune: which settings to search")
     a = ap.parse_args()
     PROBS = dict(np.load(a.probs))
     GT = json.loads(Path(a.labels).read_text())
     ids = sorted(PROBS)
-    if a.mode == "tune":
+    if a.mode == "tune" and a.grid == "ends":  # road-end-aware extraction (needs the end channel)
+        grid = [dict(thr=t, spur_px=10) for t in (0.3, 0.4)]
+        for thr in (0.3, 0.4):
+            for et in (0.2, 0.4):
+                for su in (40, 80, 140):
+                    for bp, bmin in [(0, 0), (60, 0.05), (60, 0.15), (120, 0.1)]:
+                        grid.append(dict(thr=thr, spur_px=10, use_ends=True, end_thr=et, spur_unconf_px=su,
+                                         bridge_px=bp, bridge_p=bmin))
+        names = [json.dumps(g) for g in grid]
+    elif a.mode == "tune":
         base = dict(thr=0.3, spur_px=10, bridge_px=0)
         grid = [dict(base)]
         for thr, hi in [(0.3, None), (0.2, None), (0.15, 0.5), (0.2, 0.5), (0.1, 0.5), (0.15, 0.7)]:

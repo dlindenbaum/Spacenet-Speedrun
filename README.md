@@ -1020,6 +1020,28 @@ windows: APLS with the first map as reference, and length recall / precision wit
 * **Interpretation is limited by the sample:** 95 windows, about 16 km², because 1,300 px windows clear of every
   SpaceNet chip are rare in this strip.
 
+### 13d. Main roads only: a second output without parking-lot lanes
+
+SpaceNet 3 labels parking aisles, driveways and service roads as roads. Its labels also carry a road type (1 motorway,
+2 primary, 3 secondary, 4 tertiary, 5 residential, 6 unclassified, 7 cart track). SpaceNet 5 uses OSM `highway` tags
+and has no service roads at all.
+* **What "unclassified" holds.** In Vegas it is 31 % of the label length, and about 85 % of it lies on OpenStreetMap
+  service roads (parking aisles 11 % of all label length, other service 20 %, matched within 4 m). In Shanghai it is
+  47 % of the length and in Paris 23 %, so its meaning varies by city. No class isolates parking aisles.
+* **Experiment** (`jobs/train_road.py --major 1`, typed labels from `scripts/prepare_sn3_types.py`): the 1.5x keypoint
+  road model with a fourth output trained on road types 1–5 only. One run, 58 min on an A100, $2.43.
+
+| Main roads only (types 1–5), 487 SN3 test tiles | Vegas | Paris | Shanghai | Khartoum | **APLS** |
+|---|---|---|---|---|---|
+| **Main-road output** | **0.779** | 0.586 | **0.523** | **0.621** | **0.627** |
+| All-road output of the same model, scored against main roads | 0.636 | 0.600 | 0.350 | 0.557 | 0.536 |
+
+* **+0.091 (paired 95 % CI +0.065 to +0.118).** The gain is where "unclassified" is common (Vegas +0.14, Shanghai
+  +0.17) and absent in Paris.
+* **The all-road output is unaffected:** 0.621 on all roads, within noise of the other single models (0.62–0.64).
+* **Limits:** the type cannot separate parking aisles from alleys or access roads, and "unclassified" is not a parking
+  class outside Vegas. For a strict parking-aisle filter the only source with that tag is OpenStreetMap.
+
 ## What it took to win in 2017 vs. now
 
 XD_XD's 2017 winning recipe had four parts:

@@ -31,7 +31,9 @@ export PROJ_LIB=/opt/mamba/envs/albu/share/proj GDAL_DATA=/opt/mamba/envs/albu/s
 export LD_LIBRARY_PATH=/opt/mamba/envs/albu/lib:${LD_LIBRARY_PATH:-}  # as his Dockerfile (ENV LD_LIBRARY_PATH /miniconda/lib)
 ls /opt/mamba/envs/albu/lib | grep -i spatialindex | head -3 || echo 'no libspatialindex in env'
 pip install -q torch==1.10.2+cu113 -f https://download.pytorch.org/whl/cu113/torch_stable.html
-pip install -q scipy==1.0.0 scikit-image==0.14.5 numba==0.53.1 opencv-python-headless==4.5.5.64 tqdm \
+apt-get update -qq && apt-get install -y -qq --no-install-recommends libglib2.0-0 libsm6 libxrender1 libxext6 >/dev/null
+# OpenCV as of his run (Jan 2018): imwrite converts float arrays to 8-bit, which his merge_preds.py -> skeleton.py relies on
+pip install -q scipy==1.0.0 scikit-image==0.14.5 numba==0.53.1 opencv-python==3.4.0.12 tqdm \
   tensorboardX protobuf==3.19.6 utm decorator==4.4.2
 pip install -q --no-deps networkx==1.11
 git clone -q https://github.com/SpaceNetChallenge/RoadDetector /tmp/rd
@@ -39,7 +41,7 @@ git -C /tmp/rd checkout -q 0a7391f546ab20c873dc6744920deef22c21ef3e
 echo "albu code commit: $(git -C /tmp/rd rev-parse HEAD)"
 mkdir -p /opt/app && cp -r /tmp/rd/albu-solution/src /opt/app/src
 export PYTHONPATH=/sn2/albu/shim MPLBACKEND=Agg
-python -c "import torch, skimage, networkx, scipy, numpy, osgeo.gdal as g, geopandas; print('torch', torch.__version__, torch.cuda.is_available(), 'skimage', skimage.__version__, 'nx', networkx.__version__, 'scipy', scipy.__version__, 'numpy', numpy.__version__, 'gdal', g.__version__, 'geopandas', geopandas.__version__)"
+python -c "import cv2, torch, skimage, networkx, scipy, numpy, osgeo.gdal as g, geopandas; print('cv2', cv2.__version__, 'torch', torch.__version__, torch.cuda.is_available(), 'skimage', skimage.__version__, 'nx', networkx.__version__, 'scipy', scipy.__version__, 'numpy', numpy.__version__, 'gdal', g.__version__, 'geopandas', geopandas.__version__)"
 mkdir -p /root/.torch/models  # as his Dockerfile: pre-download the ImageNet ResNet34
 curl -Ls https://download.pytorch.org/models/resnet34-333f7ec4.pth -o /root/.torch/models/resnet34-333f7ec4.pth
 cd /opt/app/src

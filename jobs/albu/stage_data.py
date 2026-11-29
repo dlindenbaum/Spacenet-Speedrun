@@ -6,14 +6,16 @@
 
 train = every labelled tile outside our test blocks (road_train + road_tune, 2,181 tiles): his pipeline has no
 tuning split, so he gets all non-test labels. test = our 599 road-test tiles. Files are today's SN3_roads/train
-objects under their 2018 names. Label files with no features are staged as 0-byte files, which his mask tool
-treats as "no roads" (os.stat(...).st_size == 0).
+objects under their 2018 names. Tiles without roads (no label object in today's bucket, or no features) are staged
+with a 0-byte label file, which his mask tool treats as "no roads" (os.stat(...).st_size == 0); his folds4.csv
+lists all 2,780 tiles, so they were part of his training too.
 """
 import argparse
 import json
 import os
 import re
 import time
+import urllib.error
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
@@ -24,6 +26,10 @@ def fetch(url):
     for k in range(6):
         try:
             return urllib.request.urlopen(url, timeout=180).read()
+        except urllib.error.HTTPError as e:
+            if e.code == 404 or k == 5:
+                raise
+            time.sleep(2 * (k + 1))
         except Exception:
             if k == 5:
                 raise
@@ -56,8 +62,13 @@ def main():
         open(f"{d}/RGB-PanSharpen/RGB-PanSharpen_{city}_{img}.tif", "wb").write(
             fetch(f"{B}/{city}/PS-RGB/SN3_roads_train_{city}_PS-RGB_{img}.tif"))
         if part == "train":
-            g = fetch(f"{B}/{city}/geojson_roads/SN3_roads_train_{city}_geojson_roads_{img}.geojson")
-            if not json.loads(g).get("features"):
+            try:
+                g = fetch(f"{B}/{city}/geojson_roads/SN3_roads_train_{city}_geojson_roads_{img}.geojson")
+                if not json.loads(g).get("features"):
+                    g = b""
+            except urllib.error.HTTPError as e:  # the 231 tiles without roads have no label object today
+                if e.code != 404:
+                    raise
                 g = b""
             open(f"{d}/geojson/spacenetroads/spacenetroads_{city}_{img}.geojson", "wb").write(g)
 

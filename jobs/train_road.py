@@ -80,9 +80,12 @@ def keypoints(lines, size=1300, border=8, touch=4.0):
 
 
 def render(job):
-    """lines -> uint8 native mask: bit0 road band, bit1 junction disks, bit2 end disks."""
-    lines, width, kp = job
+    """lines -> uint8 native mask: bit0 road band, bit1 junction disks, bit2 end disks, bit3 main-road band
+    (--major: road types 1-5, i.e. without "unclassified" and cart tracks)."""
+    lines, width, kp, major = (job + (None,))[:4]
     m = R.render_roads(lines, (1300, 1300), 1.0, width)
+    if major is not None:
+        m |= R.render_roads(major, (1300, 1300), 1.0, width) << 3
     if kp and lines:
         junc, ends = keypoints(lines)
         for bit, pts in ((1, junc), (2, ends)):
@@ -197,6 +200,8 @@ def main():
     ap.add_argument("--scale", type=float, default=1.0)
     ap.add_argument("--crop", type=int, default=1024)
     ap.add_argument("--kp", type=int, default=1)
+    ap.add_argument("--major", type=int, default=0, help="add a main-road output (SN3 road types 1-5; needs "
+                    "sn3/road_labels_typed.json from scripts/prepare_sn3_types.py); scored against main-road labels")
     ap.add_argument("--kp_w", type=float, default=0.5)
     ap.add_argument("--road_width", type=int, default=13)
     ap.add_argument("--encoder", default="tu-convnext_base.fb_in22k_ft_in1k")
@@ -216,12 +221,17 @@ def main():
     import roads as _R  # noqa
 
     A, R = _A, _R
-    n_ch = 3 if args.kp else 1
+    n_ch = 4 if args.major else 3 if args.kp else 1
+    assert not args.major or args.kp, "--major builds on the keypoint model (channels road, junction, end, main)"
     train_sets = [d for d in args.roads.split(",") if d]
     eval_sets = [d for d in (args.eval_sets or args.roads).split(",") if d]
     joint = json.loads((root / "sn3" / "joint_split.json").read_text())
     split = {"sn3": joint, "sn5": json.loads((rr / "sn5" / "split.json").read_text())}
     gt = {d: json.loads((rr / d / "road_labels.json").read_text()) for d in set(train_sets + eval_sets)}
+    major = None
+    if args.major:
+        typed = json.loads((rr / "sn3" / "road_labels_typed.json").read_text())
+        major = {i: [l for t, l in v if 1 <= t <= 5] for i, v in typed.items()}
     lim = (lambda L: L[:args.limit]) if args.limit else (lambda L: L)
 
     images, where = {}, {}
@@ -258,7 +268,8 @@ def main():
                     ids.append((d, i))
                     valids.append(v)
         with mp.get_context("fork").Pool(os.cpu_count()) as pool:
-            masks = pool.map(render, [(gt[d][i], args.road_width, args.kp) for d, i in ids], chunksize=8)
+            masks = pool.map(render, [(gt[d][i], args.road_width, args.kp) + ((major.get(i, []),) if major else ())
+                                      for d, i in ids], chunksize=8)
         items = [(where[i][0], where[i][1], m, v) for (d, i), m, v in zip(ids, masks, valids)]
         frac = [float(np.mean([(m >> b) & 1 for m in masks[:200]])) for b in range(n_ch)]
         log(f"train tiles {len(items)}; positive fraction per channel {np.round(frac, 5).tolist()}",
@@ -269,7 +280,7 @@ def main():
         opt = torch.optim.AdamW(model.parameters(), lr=args.lr, weight_decay=1e-4)
         sched = torch.optim.lr_scheduler.LambdaLR(
             opt, lambda s: min(1, (s + 1) / 500) * 0.5 * (1 + math.cos(math.pi * min(s, args.steps) / args.steps)))
-        w = torch.tensor([1.0] + [args.kp_w] * (n_ch - 1)).cuda()
+        w = torch.tensor([1.0] + [args.kp_w] * 2 * bool(args.kp) + [1.0] * bool(args.major)).cuda()  # main roads weigh as roads
         model.train()
         t0, run = time.time(), torch.zeros(n_ch).cuda()
         for step, (x, y, v) in enumerate(dl):
@@ -286,7 +297,7 @@ def main():
             run += per
             if (step + 1) % 200 == 0:
                 el = time.time() - t0
-                log(f"step {step + 1}/{args.steps} loss road/junc/end {(run / 200).cpu().numpy().round(4).tolist()} "
+                log(f"step {step + 1}/{args.steps} loss road/junc/end/main {(run / 200).cpu().numpy().round(4).tolist()} "
                     f"lr {sched.get_last_lr()[0]:.2e} {(step + 1) / el:.2f} it/s "
                     f"eta {(args.steps - step - 1) / ((step + 1) / el) / 60:.1f} min")
                 run.zero_()
@@ -300,7 +311,7 @@ def main():
         log("saved checkpoint", f"{time.time() - t_start:.0f}s")
 
     model.eval()
-    res = {k: getattr(args, k) for k in ("run", "roads", "scale", "crop", "kp", "road_width", "encoder", "steps", "bs")}
+    res = {k: getattr(args, k) for k in ("run", "roads", "scale", "crop", "kp", "major", "road_width", "encoder", "steps", "bs")}
     res["roads_eval"] = {}
     cfgs = [dict(thr=t, spur_px=s, bridge_px=0) for t in (0.3, 0.4, 0.5) for s in (10, 25)]
 
@@ -313,9 +324,18 @@ def main():
                 log("infer", k + 1, "/", len(ids))
         return out
 
-    def score(probs, gts, cf):
+    def score(probs, gts, cf, ch=0):
         with ProcessPoolExecutor(os.cpu_count(), mp_context=mp.get_context("fork")) as ex:
-            return dict(ex.map(_worker, [(i, probs[i][..., 0], gts[i], cf) for i in probs], chunksize=2))
+            return dict(ex.map(_worker, [(i, probs[i][..., ch], gts[i], cf) for i in probs], chunksize=2))
+
+    def tuned(tp, sp, gts, ch):
+        o = score(tp, gts, cfgs, ch)
+        grid = [city_mean({i: r[k] for i, r in o.items()})[0] for k in range(len(cfgs))]
+        kb = int(np.argmax(grid))
+        o = score(sp, gts, [cfgs[kb]], ch)
+        overall, city = city_mean({i: r[0] for i, r in o.items()})
+        return dict(overall_apls=overall, per_city=city, postproc=cfgs[kb], tune_apls=grid[kb],
+                    per_tile={i: r[0] for i, r in o.items()})
 
     for d in eval_sets:
         tp = infer(lim(split[d]["road_tune"]))
@@ -324,9 +344,12 @@ def main():
         grid = [city_mean({i: r[k] for i, r in o.items()})[0] for k in range(len(cfgs))]
         kb = int(np.argmax(grid))
         log("tune", d, cfgs[kb], round(grid[kb], 4))
-        del tp
         sp = infer(lim(split[d]["road_test"]))
         np.savez_compressed(out_dir / f"probs_{d}_road_test.npz", **sp)
+        if major and d == "sn3":  # main roads only: the main-road output vs the all-road output, both vs main-road labels
+            res["main_roads"] = {"main_output": tuned(tp, sp, major, 3), "all_roads_output": tuned(tp, sp, major, 0)}
+            log("MAIN ROADS", {k: round(v["overall_apls"], 4) for k, v in res["main_roads"].items()})
+        del tp
         o = score(sp, gt[d], [cfgs[kb]])
         overall, city = city_mean({i: r[0] for i, r in o.items()})
         res["roads_eval"][d] = dict(overall_apls=overall, per_city=city, postproc=cfgs[kb], tune_apls=grid[kb],

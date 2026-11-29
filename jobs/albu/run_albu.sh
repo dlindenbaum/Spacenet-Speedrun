@@ -27,7 +27,8 @@ export MAMBA_ROOT_PREFIX=/opt/mamba
 /tmp/bin/micromamba create -y -q -n albu -c conda-forge python=3.6 gdal geopandas numpy=1.17 rtree pip git >/dev/null
 export PATH=/opt/mamba/envs/albu/bin:$PATH
 export PROJ_LIB=/opt/mamba/envs/albu/share/proj GDAL_DATA=/opt/mamba/envs/albu/share/gdal
-export SPATIALINDEX_C_LIBRARY=/opt/mamba/envs/albu/lib/libspatialindex_c.so
+export LD_LIBRARY_PATH=/opt/mamba/envs/albu/lib:${LD_LIBRARY_PATH:-}  # as his Dockerfile (ENV LD_LIBRARY_PATH /miniconda/lib)
+ls /opt/mamba/envs/albu/lib | grep -i spatialindex | head -3 || echo 'no libspatialindex in env'
 pip install -q torch==1.10.2+cu113 -f https://download.pytorch.org/whl/cu113/torch_stable.html
 pip install -q scipy==1.0.0 scikit-image==0.14.5 numba==0.53.1 opencv-python-headless==4.5.5.64 tqdm \
   tensorboardX protobuf==3.19.6 utm decorator==4.4.2
@@ -57,6 +58,7 @@ PY
 sync_weights() { mkdir -p $OUT/weights; cp -f /results/weights/$NAME/fold${1}_*.pth $OUT/weights/ 2>/dev/null || true; }
 
 case $STAGE in
+env) echo env ok ;;
 prep)
   prep 0
   tar -cf $OUT/wdata_train.tar -C /wdata train && tar -cf $OUT/wdata_test.tar -C /wdata test ;;

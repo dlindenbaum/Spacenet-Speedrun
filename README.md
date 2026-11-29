@@ -964,6 +964,16 @@ tiles, and one new idea plus ensembling puts us clearly ahead.
 * **Single-model net gain is small.** The keypoint models start about 0.015 lower with plain extraction, so the best
   single model is 0.641 against 0.636, which is not significant. Whether that 0.015 is the cost of the extra outputs
   or run-to-run noise is not known: seed variance was not measured.
+* **How new is it?** We checked the 2018 SN3 and 2019 SN5 winning code and the literature.
+  * A *junction* output is not new: SN3 runner-up cannab (2018) and SN5 entries by cannab and selim_sef (2019)
+    trained one. In their code it is a training aid; we found no use of it in the graph step.
+  * Probability-guided gap bridging is not new either: cannab (2018) extended dead ends along their direction when the
+    road map supported it, and albu joined nearby or collinear ends.
+  * Predicting road end points as keypoints appears in later research, for example PaRK-Detect (2023) and KDGraph
+    (2024), which link adjacent unconnected end points.
+  * We did not find an output for *true* dead ends (ends at the tile border excluded) used to decide, per loose end,
+    whether to keep, bridge or prune it. The search was not exhaustive, so this is best read as a small variation on
+    known ideas.
 * **Ensembling adds +0.011** (0.636 → 0.648, CI +0.003 to +0.020), and the two gains stack to 0.661. The five members
   are the ablation arms, not a designed ensemble.
 

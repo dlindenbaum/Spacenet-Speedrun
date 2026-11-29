@@ -133,6 +133,14 @@ code { font-family: var(--f-mono); font-size: .9em; color: var(--ink); }
 ol.take { margin: 0 0 14px; padding-left: 1.3em; display: grid; gap: 8px; color: var(--ink-2); max-width: 62ch; }
 ol.take li::marker { color: var(--accent); font-family: var(--f-mono); }
 .how { font-size: var(--step--1); color: var(--ink-3); }
+
+.idea { border-top: 1px solid var(--accent); }
+.idea .kicker b { font-family: var(--f-body); }
+.prior { background: var(--panel); border: 1px solid var(--rule); border-radius: 6px; padding: 10px 14px; margin: 6px 0 10px; }
+.prior h3 { font: 600 var(--step-0)/1.2 var(--f-display); margin: 0 0 6px; }
+.prior p { margin-bottom: 6px; }
+.prior ul { margin: 0; padding-left: 1.1em; display: grid; gap: 6px; color: var(--ink-2); font-size: .94em; max-width: 62ch; }
+.summary.tail { border-top: 0; padding-block: 0 16px; }
 .tilebtns { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
 </style>
 
@@ -158,10 +166,34 @@ ol.take li::marker { color: var(--accent); font-family: var(--f-mono); }
       <h3>What we learned</h3>
       <ol class="take">
         <li><strong>Compare like with like.</strong> The 2018 leaderboard said we were behind. Run on the same images with the same scoring, the old winner and one new model tie.</li>
-        <li><strong>The best new idea was teaching the AI where roads end.</strong> Maps break where a road stops too early or runs on too long. A model that also predicts real dead ends cut those errors in half.</li>
+        <li><strong>The one idea that worked was teaching the AI where roads end</strong> (more below).</li>
         <li><strong>One model can map buildings and roads together</strong> for a small loss of accuracy, but training them together does not make either better.</li>
         <li><strong>Roads don't travel well.</strong> A model trained on four cities found almost no roads in snowy Moscow.</li>
       </ol>
+    </section>
+
+    <section class="chapter idea" data-ch="highlight" aria-labelledby="ideah">
+      <div class="kicker"><b>★</b> The one idea</div>
+      <h2 id="ideah">Teach the AI where roads really end</h2>
+      <p>Most of the score is lost at road ends. A road hidden by trees shows up as a gap, which breaks every route through it. A road that stops in real life but runs on in the map adds a fake route. Simple rules cannot tell the two apart, so fixing one kind of error creates the other.</p>
+      <p>So the model learned one more thing: to mark the places where a road truly ends. When the map has a loose end, it checks that mark. If the model says "real dead end", the end stays. If not, the map treats it as a gap and joins it to the road ahead.</p>
+      <div class="stats">
+        <div class="stat hl"><div class="n">½</div><div class="l">broken-road errors, cut in half</div></div>
+        <div class="stat"><div class="n">+0.02</div><div class="l">score gain, repeated on three different models</div></div>
+      </div>
+      <div class="prior">
+        <h3>Is it new?</h3>
+        <p><strong>Partly.</strong> We checked the 2018 and 2019 winning code and recent research.</p>
+        <ul>
+          <li><strong>Already done in 2018–19:</strong> extra outputs for road <em>junctions</em> (SpaceNet 3 runner-up cannab; SpaceNet 5 entries by cannab and selim_sef), and joining gaps where the road map supports it (cannab, 2018). In those entries the junction maps helped training; we found no sign they were used to repair the map.</li>
+          <li><strong>In research since:</strong> models that predict road end points as map keypoints, such as PaRK-Detect (2023) and KDGraph (2024), and link nearby loose ends.</li>
+          <li><strong>What we did not find elsewhere:</strong> a model output for <em>true</em> dead ends, used to decide for each loose end whether to keep it, join it or remove it. Our search was not exhaustive, so read this as a small twist on known ideas, not a breakthrough.</li>
+        </ul>
+      </div>
+      <div class="mapnote">On the map: the image where it helps most. <span class="sw" style="background:var(--plain)"></span>without it, 0.67 · <span class="sw" style="background:var(--accent)"></span>with it, 0.84 · <span class="sw" style="background:var(--ov)"></span>where the model thinks roads end.</div>
+    </section>
+
+    <section class="summary tail">
       <p class="how">The work was done end to end by an AI coding agent (Claude Code) on rented cloud GPUs, from data preparation to this page. Scroll on for the details. The images on the right are real test images with the true roads and each model's map.</p>
     </section>
 
@@ -220,15 +252,11 @@ ol.take li::marker { color: var(--accent); font-family: var(--f-mono); }
     </section>
 
     <section class="chapter" data-ch="ends">
-      <div class="kicker"><b>06</b> The new idea</div>
-      <h2>Teach the AI where roads really end</h2>
-      <p>Most errors were at road ends: gaps where a road is hidden by trees, and stubs where the map runs on. Simple rules could not tell a gap from a real dead end, so fixing one made the other worse.</p>
-      <p>So the model also learned to mark true dead ends. Where it marks one, the map keeps the end. Where it doesn't, the map joins the gap.</p>
-      <ul class="facts">
-        <li><span class="v">½</span><span>broken-road errors halved</span></li>
-        <li><span class="v">+0.02</span><span>score gain, repeated on three different models</span></li>
-      </ul>
-      <div class="mapnote">On the map: <span class="sw" style="background:var(--plain)"></span>before, 0.67 · <span class="sw" style="background:var(--accent)"></span>after, 0.84 · <span class="sw" style="background:var(--ov)"></span>where the model thinks roads end.</div>
+      <div class="kicker"><b>06</b> The new idea at work</div>
+      <h2>Road ends, case by case</h2>
+      <p>On this Paris image the plain map breaks several streets into pieces. The road-end marks (pink) show which loose ends are real. The rest get joined, and the score rises from 0.67 to 0.84.</p>
+      <p>Across all 599 test images, the gain is about 0.02 on each of three models we tried it on. More context and higher resolution, by contrast, changed nothing.</p>
+      <div class="mapnote">On the map: <span class="sw" style="background:var(--plain)"></span>before · <span class="sw" style="background:var(--accent)"></span>after · <span class="sw" style="background:var(--ov)"></span>predicted road ends.</div>
     </section>
 
     <section class="chapter" data-ch="final">
@@ -325,7 +353,7 @@ ol.take li::marker { color: var(--accent); font-family: var(--f-mono); }
     split: [T.split, ["chips", "bgt", "gt"]], score: [T.vegas, ["gt", "single"]], first: [T.shanghai, ["gt", "single"]],
     shared: [T.split, ["gt", "shared", "bpred"]], transfer: [T.moscow, ["gt", "sn3only", "shared"]],
     review: [T.khartoum, ["gt", "single"]], albu: [T.albu, ["gt", "albu", "final"]],
-    ends: [T.ends, ["gt", "plain", "final", "ends"]], final: [T.ours, ["gt", "albu", "final"]],
+    ends: [T.ends, ["gt", "plain", "final", "ends"]], highlight: [T.ends, ["gt", "plain", "final", "ends"]], final: [T.ours, ["gt", "albu", "final"]],
     cost: [T.ours, ["gt", "final"]], explore: [T.vegas, ["gt", "albu", "final"]],
   };
   const NAMES = { Vegas: "Las Vegas", Paris: "Paris", Shanghai: "Shanghai", Khartoum: "Khartoum", Moscow: "Moscow", Mumbai: "Mumbai" };

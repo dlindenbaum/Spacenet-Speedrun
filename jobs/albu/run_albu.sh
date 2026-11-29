@@ -6,7 +6,8 @@
 #     Python 3.6. shim/sitecustomize.py restores 0.3's scalar semantics; `volatile=True` is a no-op in 1.10
 #     (evaluation builds graphs, results unchanged).
 #   * conda GDAL/geopandas of today's conda-forge for Python 3.6; osmnx replaced by shim/osmnx.py (one function);
-#     his pins kept for networkx 1.11, scikit-image 0.13.1, scipy 1.0.0; numpy 1.19 (PyTorch 1.10 needs it)
+#     his pins kept for networkx 1.11 and scipy 1.0.0; numpy 1.19 (PyTorch 1.10 needs it), so scikit-image 0.14.5
+#     (0.13.1 cannot import under numpy >= 1.16; same skeletonize / remove_small_objects algorithms)
 #     and numba 0.53 instead of 1.13 / 0.36.
 # Stages (HF Jobs, image python:3.11-bookworm, volumes /sn2 = dataset, /out = bucket):
 #   bash /sn2/albu/run_albu.sh prep            CPU: stage data, his create_spacenet_masks.py -> /out/albu/wdata_*.tar
@@ -27,7 +28,7 @@ export MAMBA_ROOT_PREFIX=/opt/mamba
 export PATH=/opt/mamba/envs/albu/bin:$PATH
 export PROJ_LIB=/opt/mamba/envs/albu/share/proj GDAL_DATA=/opt/mamba/envs/albu/share/gdal
 pip install -q torch==1.10.2+cu113 -f https://download.pytorch.org/whl/cu113/torch_stable.html
-pip install -q scipy==1.0.0 scikit-image==0.13.1 numba==0.53.1 opencv-python-headless==4.5.5.64 tqdm \
+pip install -q scipy==1.0.0 scikit-image==0.14.5 numba==0.53.1 opencv-python-headless==4.5.5.64 tqdm \
   tensorboardX protobuf==3.19.6 utm decorator==4.4.2
 pip install -q --no-deps networkx==1.11
 git clone -q https://github.com/SpaceNetChallenge/RoadDetector /tmp/rd

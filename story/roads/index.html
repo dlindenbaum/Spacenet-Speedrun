@@ -340,35 +340,43 @@ ol.take li::marker { color: var(--accent); font-family: var(--f-mono); }
     plain: ["Ours: five models, no road ends", "--plain", 4.5], single: ["Ours: single model", "--s1", 4.5],
     albu: ["2018 winner (albu), his code", "--s2", 4.5], shared: ["Combined model, roads", "--shared", 4.5],
     sn3only: ["Four-city model", "--s2", 4.5], sn5only: ["Moscow + Mumbai model", "--s1", 4.5],
+    overture: ["OpenStreetMap (via Overture)", "--ov", 7], ours: ["Ours: whole-strip map", "--accent", 3.5],
   };
   const EXTRA = { ends: ["Where the model thinks roads end", "--ov"], chips: ["Building images by test / training", "--s2"],
-    bgt: ["True buildings", "--gt"], bpred: ["Combined model, buildings", "--accent"] };
-  const ORDER = ["chips", "bgt", "bpred", "ends", "gt", "albu", "sn3only", "single", "sn5only", "plain", "shared", "final"];
+    bgt: ["True buildings", "--gt"], bpred: ["Combined model, buildings", "--accent"],
+    overture_r: ["OpenStreetMap (via Overture)", "--ov"], ours_r: ["Ours: whole-strip map", "--accent"] };
+  const ORDER = ["chips", "bgt", "bpred", "ends", "gt", "albu", "sn3only", "single", "sn5only", "plain", "shared", "final", "overture_r", "ours_r", "overture", "ours"];
   const SPLITC = { val: "#e76624", train: "#338ced", held: "#338ced", tune: "#9887ef" };
   const byRole = (r) => D.order.find((i) => D.tiles[i].roles.some((x) => x === r));
   const T = { vegas: byRole("median:Vegas"), paris: byRole("median:Paris"), shanghai: byRole("median:Shanghai"),
     khartoum: byRole("median:Khartoum"), split: byRole("split"), ends: byRole("ends"), ours: byRole("ours_ahead"),
-    albu: byRole("albu_ahead"), moscow: byRole("transfer:Moscow"), mumbai: byRole("transfer:Mumbai") };
+    albu: byRole("albu_ahead"), moscow: byRole("transfer:Moscow"), mumbai: byRole("transfer:Mumbai"),
+    strip: byRole("strip:overview"), stripMed: byRole("strip:median") };
   const CHAPTERS = {
     split: [T.split, ["chips", "bgt", "gt"]], score: [T.vegas, ["gt", "single"]], first: [T.shanghai, ["gt", "single"]],
     shared: [T.split, ["gt", "shared", "bpred"]], transfer: [T.moscow, ["gt", "sn3only", "shared"]],
     review: [T.khartoum, ["gt", "single"]], albu: [T.albu, ["gt", "albu", "final"]],
     ends: [T.ends, ["gt", "plain", "final", "ends"]], highlight: [T.ends, ["gt", "plain", "final", "ends"]], final: [T.ours, ["gt", "albu", "final"]],
     cost: [T.ours, ["gt", "final"]], explore: [T.vegas, ["gt", "albu", "final"]],
+    strip: [T.strip, ["overture_r", "ours_r"]], stripzoom: [T.stripMed, ["overture", "ours"]],
   };
   const NAMES = { Vegas: "Las Vegas", Paris: "Paris", Shanghai: "Shanghai", Khartoum: "Khartoum", Moscow: "Moscow", Mumbai: "Mumbai" };
   const tileName = (i) => {
     const t = D.tiles[i], r = t.roles[0];
     const what = r.startsWith("median") ? "typical image" : r === "split" ? "buildings and roads" : r === "ends" ? "road ends help most"
-      : r === "ours_ahead" ? "2026 ahead" : r === "albu_ahead" ? "2018 ahead" : "new city";
+      : r === "ours_ahead" ? "2026 ahead" : r === "albu_ahead" ? "2018 ahead" : r === "strip:overview" ? "whole strip"
+      : r === "strip:median" ? "unlabelled area, typical" : r === "strip:ours_more" ? "unlabelled, we map more" : r === "strip:osm_more" ? "unlabelled, OSM maps more" : "new city";
     return `${NAMES[t.city]} · ${what}`;
   };
   const state = { tile: T.vegas, on: new Set(["gt", "final"]), viewState: null };
-  const available = (t) => ORDER.filter((k) => (LINES[k] ? t.lines[k] : k === "ends" ? t.ds === "sn3" : k === "chips" ? !!t.chips : (t[k] || []).length));
+  const available = (t) => ORDER.filter((k) => (LINES[k] ? t.lines[k] : k === "ends" ? t.ds === "sn3" : k === "chips" ? !!t.chips
+    : k.endsWith("_r") ? !!(t.rasters && t.rasters[k]) : (t[k] || []).length));
+  const dims = (t) => [t.w || t.size, t.h || t.size];
+  const defaults = (t) => t.ds === "sn5" ? ["gt", "sn3only", "shared"] : t.ds === "strip" ? (t.size ? ["overture", "ours"] : ["overture_r", "ours_r"]) : ["gt", "albu", "final"];
 
   function fit() {
-    const w = mapEl.clientWidth || 800, h = mapEl.clientHeight || 600, s = D.tiles[state.tile].size;
-    state.viewState = { target: [s / 2, s / 2, 0], zoom: Math.log2(Math.min(w, h) / s) - 0.06, minZoom: -3, maxZoom: 4 };
+    const w = mapEl.clientWidth || 800, h = mapEl.clientHeight || 600, [sw, sh] = dims(D.tiles[state.tile]);
+    state.viewState = { target: [sw / 2, sh / 2, 0], zoom: Math.log2(Math.min(w / sw, h / sh)) - 0.06, minZoom: -4, maxZoom: 5 };
   }
   fit();
   const deckgl = new deck.Deck({
@@ -377,19 +385,22 @@ ol.take li::marker { color: var(--accent); font-family: var(--f-mono); }
     onHover: (info) => {
       const k = info.layer && info.layer.id.split(":")[0];
       if (!info.picked || !LINES[k]) { tipEl.hidden = true; return; }
-      const a = D.tiles[state.tile].apls[k];
-      tipEl.innerHTML = `<b>${LINES[k][0]}</b>` + (a != null ? `score on this image <span>${a.toFixed(3)}</span>` : "the hand-drawn map every model is scored against");
+      const a = D.tiles[state.tile].apls[k], st = D.tiles[state.tile].ds === "strip";
+      tipEl.innerHTML = `<b>${LINES[k][0]}</b>` + (st ? (a != null ? `score against OpenStreetMap here <span>${a.toFixed(3)}</span>` : "volunteer-mapped roads, via Overture Maps")
+        : a != null ? `score on this image <span>${a.toFixed(3)}</span>` : "the hand-drawn map every model is scored against");
       tipEl.hidden = false; tipEl.style.left = Math.min(info.x + 14, mapEl.clientWidth - 250) + "px"; tipEl.style.top = info.y + 14 + "px";
     },
     getCursor: ({ isDragging }) => (isDragging ? "grabbing" : "grab"),
   });
 
   function render() {
-    const id = state.tile, t = D.tiles[id], s = t.size, B = [0, s, s, 0], L = [];
-    L.push(new deck.BitmapLayer({ id: "img:" + id, image: `tiles/${id}.jpg`, bounds: B, tintColor: [205, 205, 205] }));
+    const id = state.tile, t = D.tiles[id], [sw, sh] = dims(t), B = [0, sh, sw, 0], L = [];
+    L.push(new deck.BitmapLayer({ id: "img:" + id, image: t.image || `tiles/${id}.jpg`, bounds: B, tintColor: [205, 205, 205] }));
     for (const k of ORDER) {
       if (!state.on.has(k)) continue;
-      if (k === "chips" && t.chips) {
+      if (k.endsWith("_r") && t.rasters && t.rasters[k]) {
+        L.push(new deck.BitmapLayer({ id: k + ":" + id, image: t.rasters[k], bounds: B, opacity: k === "ours_r" ? 0.95 : 0.8 }));
+      } else if (k === "chips" && t.chips) {
         L.push(new deck.PolygonLayer({ id: "chips:" + id, data: t.chips.filter((c) => c.id),
           getPolygon: (c) => [[c.c * 650 + 6, c.r * 650 + 6], [c.c * 650 + 644, c.r * 650 + 6], [c.c * 650 + 644, c.r * 650 + 644], [c.c * 650 + 6, c.r * 650 + 644]],
           filled: true, getFillColor: (c) => [...hex(SPLITC[c.split] || "#73808a"), 38], stroked: true,
@@ -408,7 +419,9 @@ ol.take li::marker { color: var(--accent); font-family: var(--f-mono); }
     }
     deckgl.setProps({ layers: L });
     const a = t.apls, parts = Object.keys(a).filter((k) => state.on.has(k)).map((k) => `${LINES[k][0].replace("Ours: ", "ours, ")} ${a[k].toFixed(3)}`);
-    statusEl.textContent = `${NAMES[t.city]} · ${id.replace(/^AOI_\d_[A-Za-z]+_/, "")} · 0.3 m` + (parts.length ? " · scores here: " + parts.join(" · ") : "");
+    if (t.ds === "strip" && !t.size) { statusEl.textContent = `Las Vegas · the whole image strip, about 15 × 16 km · our map: ${Math.round(t.km).toLocaleString()} km of road`; return; }
+    if (t.ds === "strip") { statusEl.textContent = `Las Vegas · never labelled by SpaceNet · ours against OpenStreetMap: score ${t.apls.ours.toFixed(2)}, covers ${Math.round(t.cover.recall * 100)} % of OSM's road length, ${Math.round(t.cover.precision * 100)} % of ours lies on OSM roads`; return; }
+    statusEl.textContent =`${NAMES[t.city]} · ${id.replace(/^AOI_\d_[A-Za-z]+_/, "")} · 0.3 m` + (parts.length ? " · scores here: " + parts.join(" · ") : "");
   }
 
   function drawPanel() {
@@ -428,7 +441,7 @@ ol.take li::marker { color: var(--accent); font-family: var(--f-mono); }
   $("tileSel").innerHTML = D.order.map((i) => `<option value="${i}">${tileName(i)}</option>`).join("");
   $("tileSel").addEventListener("change", (e) => {
     const t = D.tiles[e.target.value];
-    show(e.target.value, t.ds === "sn5" ? ["gt", "sn3only", "shared"] : ["gt", "albu", "final"]);
+    show(e.target.value, defaults(t));
   });
   $("layerList").addEventListener("change", (e) => {
     const k = e.target.dataset.k; if (!k) return;
@@ -437,7 +450,7 @@ ol.take li::marker { color: var(--accent); font-family: var(--f-mono); }
   $("tilebtns").innerHTML = D.order.map((i) => `<button type="button" data-tile="${i}">${tileName(i)}</button>`).join("");
   $("tilebtns").addEventListener("click", (e) => {
     const i = e.target.dataset.tile; if (!i) return;
-    show(i, D.tiles[i].ds === "sn5" ? ["gt", "sn3only", "shared"] : ["gt", "albu", "final"]);
+    show(i, defaults(D.tiles[i]));
   });
   addEventListener("resize", () => { fit(); deckgl.setProps({ viewState: state.viewState }); });
 

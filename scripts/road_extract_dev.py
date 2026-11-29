@@ -24,6 +24,7 @@ from apls import CITY, apls_breakdown, pixel_scale  # noqa: E402
 from roads import mask_to_lines  # noqa: E402
 
 PROBS = GT = None
+CHANNEL = 0
 
 
 def city(i):
@@ -33,8 +34,8 @@ def city(i):
 def work(args):
     i, cfgs = args
     p = PROBS[i].astype(np.float32) / 255.0
-    ends = p[..., 2] if p.ndim == 3 and p.shape[2] >= 3 else None  # channels: road, junction, end (train_road.py)
-    p = p[..., 0] if p.ndim == 3 else p
+    ends = p[..., 2] if p.ndim == 3 and p.shape[2] >= 3 else None  # channels: road, junction, end, main (train_road.py)
+    p = p[..., CHANNEL] if p.ndim == 3 else p
     out = []
     for kw in cfgs:
         kw = dict(kw)
@@ -63,7 +64,7 @@ def summarise(res, k):
 
 
 def main():
-    global PROBS, GT
+    global PROBS, GT, CHANNEL
     ap = argparse.ArgumentParser()
     ap.add_argument("mode", choices=["tune", "test"])
     ap.add_argument("--probs", required=True)
@@ -71,8 +72,10 @@ def main():
     ap.add_argument("--out", required=True)
     ap.add_argument("--configs", default="", help="test: JSON {name: mask_to_lines kwargs}")
     ap.add_argument("--grid", default="base", choices=["base", "ends"], help="tune: which settings to search")
+    ap.add_argument("--channel", type=int, default=0, help="road channel to extract (3 = main roads, train_road.py --major)")
     a = ap.parse_args()
     PROBS = dict(np.load(a.probs))
+    CHANNEL = a.channel
     GT = json.loads(Path(a.labels).read_text())
     ids = sorted(PROBS)
     if a.mode == "tune" and a.grid == "ends":  # road-end-aware extraction (needs the end channel)

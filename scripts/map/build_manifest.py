@@ -9,6 +9,7 @@ from pathlib import Path
 
 import geopandas as gpd
 import numpy as np
+import pandas as pd
 import rasterio
 from rasterio.warp import transform_bounds
 
@@ -48,16 +49,20 @@ def main():
                           row_groups=v["row_groups"])
 
     tiles = gpd.read_parquet(out / "vectors/spacenet_tiles.parquet")
-    test = tiles[tiles["split"] == "test"]
+    test = tiles[tiles["split"] == "test"].reset_index(drop=True)
+    # start view per city: the test tile with the most labelled buildings (SN5 cities: road segments), so the first
+    # screen shows imagery, labels, model buildings and model roads together
+    feats = pd.concat([gpd.read_parquet(out / "vectors/buildings_spacenet.parquet", columns=["geometry"]),
+                       gpd.read_parquet(out / "vectors/roads_spacenet.parquet", columns=["geometry"])])
+    pts = gpd.GeoDataFrame(geometry=feats.geometry.representative_point().values, crs="EPSG:4326")
+    counts = gpd.sjoin(pts, test[["geometry"]], predicate="within").groupby("index_right").size()
+    test["n"] = counts.reindex(test.index).fillna(0).values
     cities = {}
     for city, (x0, y0, x1, y1) in stats["_city_bounds"].items():
         t = test[test["city"] == city]
-        b = t.geometry.bounds
-        cx, cy = ((b.minx + b.maxx) / 2).values, ((b.miny + b.maxy) / 2).values
-        # the test tile closest to the median of all test tiles: model roads, labels and (SN2 cities) imagery there
-        k = int(np.argmin((cx - np.median(cx)) ** 2 + (cy - np.median(cy)) ** 2))
-        cities[city] = dict(bounds=[x0, y0, x1, y1], focus=[round(float(cx[k]), 5), round(float(cy[k]), 5)], zoom=15.5,
-                            note=NOTES.get(city, ""))
+        best = t.loc[t["n"].idxmax()].geometry.bounds
+        focus = [round((best[0] + best[2]) / 2, 5), round((best[1] + best[3]) / 2, 5)]
+        cities[city] = dict(bounds=[x0, y0, x1, y1], focus=focus, zoom=15.5, note=NOTES.get(city, ""))
     basemap = dict(path="basemap/basemap.pmtiles", size=(out / "basemap/basemap.pmtiles").stat().st_size)
     files = [out / i["path"] for i in imagery] + [out / v["path"] for v in vectors.values()]
     files += [p for p in (out / "basemap").rglob("*") if p.is_file()]

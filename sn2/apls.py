@@ -289,3 +289,59 @@ def score_tiles(gt, pred, ids, aoi_of, workers=0):
 
 def _apls_star(args):
     return apls(*args)
+
+
+def path_sim_breakdown(native, prime):
+    """path_sim, with the loss split by cause: 'unsnapped' (a control point of the pair has no edge of the other
+    graph within 4 m), 'disconnected' (both snapped, no path) and 'length' (path exists, length differs).
+    Returns (score, {cause: share of all pairs' loss}, n_pairs). Losses sum to 1 - score."""
+    ids, Dn = native
+    pids, Dp = prime
+    if not ids:
+        return 0.0, {}, 0
+    pidx = {n: k for k, n in enumerate(pids)}
+    pi = np.array([pidx.get(n, -1) for n in ids])
+    fin = np.isfinite(Dn)
+    np.fill_diagonal(fin, False)
+    missing = pi < 0
+    n_missing = int(fin[missing].sum())
+    ok = ~missing
+    L = Dn[ok]
+    use = fin[ok] & (L >= MIN_PATH)
+    Lp = np.full(L.shape, np.inf)
+    cols = pi >= 0
+    if ok.any() and cols.any():
+        Lp[:, cols] = Dp[np.ix_(pi[ok], pi[cols])]
+    end_unsnapped = np.broadcast_to(~cols, L.shape)
+    with np.errstate(invalid="ignore", divide="ignore"):
+        lenpen = np.minimum(1.0, np.abs(L - Lp) / L)
+    n = n_missing + int(use.sum())
+    if n == 0:
+        return 0.0, {}, 0
+    loss = dict(unsnapped=(n_missing + float((use & end_unsnapped).sum())) / n,
+                disconnected=float((use & ~end_unsnapped & ~np.isfinite(Lp)).sum()) / n,
+                length=float(lenpen[use & np.isfinite(Lp)].sum()) / n)
+    return 1.0 - sum(loss.values()), loss, n
+
+
+def apls_breakdown(gt_lines, prop_lines, scale=(1.0, 1.0)):
+    """apls() plus the per-direction loss breakdown of path_sim_breakdown. None if the GT has no roads."""
+    sx, sy = scale
+    to_m = lambda lines: [[(x * sx, y * sy) for x, y in ln] for ln in lines]
+    G = graph_from_lines(to_m(gt_lines), min_component=5.0)
+    if not G.nodes:
+        return None
+    P = graph_from_lines(to_m(prop_lines), min_component=3.0, id_offset=10 ** 7)
+    if not P.nodes or len(prop_lines) > MAX_PROP_LINES:
+        return dict(apls=0.0, gt_onto_prop=0.0, prop_onto_gt=0.0, loss_gt={"empty": 1.0}, loss_prop={"empty": 1.0})
+    G_cp, P_cp = with_midpoints(G, 5 * 10 ** 6), with_midpoints(P, 2 * 10 ** 7)
+    P_prime, G_prime = P.copy(), G.copy()
+    for n, p in G_cp.nodes.items():
+        insert_point(P_prime, n, p, MAX_SNAP)
+    for n, p in P_cp.nodes.items():
+        insert_point(G_prime, n, p, MAX_SNAP)
+    a, la, _ = path_sim_breakdown(G_cp.all_pairs(), P_prime.all_pairs())
+    b, lb, _ = path_sim_breakdown(P_cp.all_pairs(), G_prime.all_pairs())
+    tot = 0.0 if a <= 0 or b <= 0 else 2 * a * b / (a + b)
+    return dict(apls=tot, gt_onto_prop=a, prop_onto_gt=b, loss_gt=la, loss_prop=lb,
+                gt_len_m=G.length(), prop_len_m=P.length())

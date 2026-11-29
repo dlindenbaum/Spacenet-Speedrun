@@ -24,6 +24,8 @@ def main():
     imagery = []
     gpx = 0.0
     for f in sorted((out / "imagery").rglob("*.tif")):
+        if list(f.parent.glob(f.name + ".*tmp")):  # GDAL is still writing it
+            continue
         with rasterio.open(f) as r:
             b = transform_bounds(r.crs, "EPSG:4326", *r.bounds)
             ovl = len(r.overviews(1))
@@ -50,14 +52,15 @@ def main():
     cities = {}
     for city, (x0, y0, x1, y1) in stats["_city_bounds"].items():
         t = test[test["city"] == city]
-        c = t.geometry.centroid
+        b = t.geometry.bounds
+        cx, cy = ((b.minx + b.maxx) / 2).values, ((b.miny + b.maxy) / 2).values
         # the test tile closest to the median of all test tiles: model roads, labels and (SN2 cities) imagery there
-        mx, my = np.median(c.x), np.median(c.y)
-        k = int(np.argmin((c.x - mx) ** 2 + (c.y - my) ** 2))
-        cities[city] = dict(bounds=[x0, y0, x1, y1], focus=[round(c.x.iloc[k], 5), round(c.y.iloc[k], 5)], zoom=15.5,
+        k = int(np.argmin((cx - np.median(cx)) ** 2 + (cy - np.median(cy)) ** 2))
+        cities[city] = dict(bounds=[x0, y0, x1, y1], focus=[round(float(cx[k]), 5), round(float(cy[k]), 5)], zoom=15.5,
                             note=NOTES.get(city, ""))
     basemap = dict(path="basemap/basemap.pmtiles", size=(out / "basemap/basemap.pmtiles").stat().st_size)
-    files = [p for p in out.rglob("*") if p.is_file() and p.name != "manifest.json" and not p.name.startswith(".")]
+    files = [out / i["path"] for i in imagery] + [out / v["path"] for v in vectors.values()]
+    files += [p for p in (out / "basemap").rglob("*") if p.is_file()]
     totals = dict(bytes=sum(p.stat().st_size for p in files), files=len(files),
                   features=sum(v["rows"] for v in vectors.values()), gigapixels=round(gpx, 1))
     m = dict(title="SpaceNet Speedrun cloud-native map", cities=cities, imagery=imagery, vectors=vectors,

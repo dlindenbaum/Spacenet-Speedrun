@@ -592,7 +592,7 @@ async function main() {
   map.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-left');
   map.on('load', () => {
     beforeId = map.getStyle().layers.find((l) => l.type === 'symbol')?.id;
-    overlay = new deck.MapboxOverlay({ interleaved: true, layers: [], getTooltip: tooltip });
+    overlay = new deck.MapboxOverlay({ interleaved: true, layers: [], getTooltip: tooltip, pickingRadius: 5 });
     map.addControl(overlay);
     imagery = new Imagery(manifest.imagery);
     for (const d of LAYERS) if (manifest.vectors[d.id]) sources[d.id] = new VectorSource(d, manifest.vectors[d.id]);

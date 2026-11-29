@@ -15,7 +15,9 @@ Khartoum (650 × 650 px tiles). This repo re-runs it with 2026 tools as a measur
 
 All compute ran on Hugging Face (Inference Providers for the VLMs, HF Jobs for GPUs and CPUs). The work was done by Claude
 (Claude Code, Opus 5.5) over about three days of wall-clock time. **Story map:**
-[huggingface.co/spaces/Rootkit29/spacenet-speedrun](https://huggingface.co/spaces/Rootkit29/spacenet-speedrun). **Total cost ≈ $249: $147 Hugging Face + $101 Claude**
+[huggingface.co/spaces/Rootkit29/spacenet-speedrun](https://huggingface.co/spaces/Rootkit29/spacenet-speedrun). **Cloud-native map** (buildings, roads, imagery and POIs, all streamed from COG / GeoParquet / PMTiles
+on Hugging Face, no servers): [huggingface.co/spaces/Rootkit29/spacenet-speedrun-map](https://huggingface.co/spaces/Rootkit29/spacenet-speedrun-map)
+([section 14](#14-cloud-native-map-buildings-roads-imagery-and-pois-with-no-servers)). **Total cost ≈ $249: $147 Hugging Face + $101 Claude**
 ([details](#cost-claude-and-hugging-face)). The full session trace is in [`trace/`](#session-trace). The headline
 model itself costs $2.26 of GPU time.
 
@@ -811,6 +813,75 @@ Summary: `results/geobench2/summary.json`.
   GEO-Bench-2 entry. The splits, bands and tiling differ, so it is indicative only.
 * **Frozen encoders cost 0.01–0.05 mIoU on SpaceNet 2.** Full fine-tuning, as we do, is the right default.
 
+### 14. Cloud-native map: buildings, roads, imagery and POIs with no servers
+
+**<https://huggingface.co/spaces/Rootkit29/spacenet-speedrun-map>**
+
+One public map combines:
+* the building work (sections 4 and 10);
+* the road work (section 13, on branch `claude/relaxed-gates-oiz1u8`);
+* the SpaceNet labels behind both;
+* the WorldView-3 imagery;
+* Overture Maps buildings, roads and places (POIs).
+
+There is no tile server, API or database. The page is a static Space. All data is in the public dataset
+[`Rootkit29/spacenet-speedrun-map-data`](https://huggingface.co/datasets/Rootkit29/spacenet-speedrun-map-data), and the
+browser reads it with HTTP range requests.
+
+| Layer | Format | Size | Content |
+|---|---|---|---|
+| WorldView-3 imagery | COG, WebP, Web Mercator | HOSTED_IMAGERY | Vegas whole strip at 0.3 m (one 0.51 GB COG). Paris, Shanghai and Khartoum at 0.3 m wherever SpaceNet tiles are (z12 chunks), plus a 2.4 m COG of each whole strip |
+| Model buildings | GeoParquet 1.1 | 31 MB | 167k: the whole Vegas strip (section 10) and our val chips in the other three cities |
+| Model roads | GeoParquet 1.1 | 2.6 MB | 31.5k segments: the shared buildings + roads model on the SN3 / SN5 test tiles, with per-tile APLS |
+| SpaceNet labels | GeoParquet 1.1 | 37 MB | 221k SN2 buildings, 92k SN3 / SN5 road segments, 20k chips / tiles with this project's splits |
+| Overture Maps (2026-11-18) | GeoParquet 1.1 | 358 MB | 2.7 M buildings (height, source), 537k road / rail segments, 274k places |
+| Basemap | PMTiles + fonts + sprites | 230 MB | Protomaps planet build cut to world z0–6 plus the six cities to z15, with 381 range requests against the 140 GB planet file |
+
+**How the browser reads only what it needs:**
+* **COG** (`map/cog.js`, about 150 lines):
+  * reads the TIFF header and overview IFDs once;
+  * loads tile offsets lazily, 1,024 at a time;
+  * fetches each 512 px WebP tile with one range request;
+  * decodes it natively with `createImageBitmap`.
+  * The COGs use GDAL's GoogleMapsCompatible tiling, so each map tile is one COG tile.
+* **GeoParquet** (`map/geoparquet.js`, hyparquet in Web Workers):
+  * reads the footer once;
+  * gets every row group's extent from the min/max statistics of the GeoParquet 1.1 `bbox` covering columns;
+  * fetches only the row groups that intersect the view;
+  * decodes WKB straight into flat `Float64Array`s for deck.gl.
+  * Rows are Hilbert-sorted within each city, and row groups (2–8k rows) never cross a city.
+  * Only the bbox columns carry statistics, so the footer of the 2.7 M-row Overture file is 348 KB.
+* **PMTiles:** the basemap, one vector tile per request.
+* **Signed-URL reuse:** a Hugging Face `resolve` URL redirects to a signed CDN URL valid for about an hour. The page
+  resolves each file once and sends later ranges straight to the CDN, so the Hub is not hit once per tile.
+
+**Measured** (headless Chromium):
+
+| View | Streamed | Share of hosted data | Requests |
+|---|---|---|---|
+| World view | 342 KB | 0.03 % | 9 |
+| A Vegas street view with imagery, model buildings, model roads, road labels and POIs | 3.1 MB | 0.26 % | 33 |
+
+The HUD on the page shows these numbers live, with the latest byte ranges. The **X-ray** button outlines the COG tiles
+and Parquet row groups that make up the view.
+
+**Rebuild** (`scripts/map/`, local CPU only):
+```bash
+python scripts/map/build_vectors.py out --cache cache --repo <dir with results/roads/{joint_split.json,runs/mt_all_40k.json}>
+python scripts/map/build_cog.py AOI_2_Vegas work out/imagery/AOI_2_Vegas.tif --stretch stretch.json
+python scripts/map/build_cog.py AOI_3_Paris work out/imagery/AOI_3_Paris --stretch stretch.json --chunk_zoom 12 --chunks "2073,1406;..."
+python scripts/map/build_cog.py AOI_3_Paris work_ov out/imagery/AOI_3_Paris/AOI_3_Paris_overview.tif --stretch stretch.json --decimate 8
+python scripts/map/build_basemap.py out --bounds cache/city_bounds.json
+python scripts/map/build_manifest.py out
+```
+
+**Limits:**
+* Model roads exist only on the SN3 / SN5 test tiles. A whole-strip road run, like section 10 for buildings, would
+  fill the strips.
+* Outside the SpaceNet areas, imagery for Paris, Shanghai and Khartoum is only the 2.4 m strip overview. Their full
+  strips at 0.3 m would take about 5 more CPU-hours locally, or under an hour as HF CPU jobs.
+* Moscow and Mumbai (SN5) have labels and model roads but no imagery layer.
+
 ## What it took to win in 2017 vs. now
 
 XD_XD's 2017 winning recipe had four parts:
@@ -848,6 +919,9 @@ jobs/strip_eval.py         HF Jobs (GPU): model inference on the full WorldView-
 jobs/strip_footprints.py   HF Jobs (GPU): seamless footprints for a whole strip -> GeoParquet 1.1 (Hilbert-sorted, bbox covering)
 scripts/plot_learning_curve.py label-budget learning curve figure + summary
 scripts/build_story_assets.py  imagery pyramid + chunked vector layers for the story map (story/index.html)
+scripts/map/               cloud-native map data (14): build_cog.py (Web Mercator WebP COGs), build_vectors.py
+                             (GeoParquet 1.1 layers), build_basemap.py (PMTiles extract), build_manifest.py
+map/                       the cloud-native map page (14): COG reader, GeoParquet row-group reader, MapLibre + deck.gl
 scripts/footprints_qa.py   QA of a strip footprint product (vs SpaceNet val labels, vs Overture, duplicates)
 scripts/session_costs.py   Claude + Hugging Face cost from the transcript and job records → results/costs.json
 scripts/export_trace.py    scrubbed session transcript → trace/

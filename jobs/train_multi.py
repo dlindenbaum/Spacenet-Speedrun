@@ -415,7 +415,7 @@ def main():
         log("saved checkpoint", f"{time.time() - t_start:.0f}s")
 
     model.eval()
-    res = dict(run=args.run, tasks=args.tasks, roads=roads_train, extra=extra, steps=args.steps,
+    res = dict(run=args.run, tasks=args.tasks, road_train_sets=roads_train, extra=extra, steps=args.steps,
                encoder=args.encoder, task_p=args.task_p, road_w=args.road_w, extra_frac=args.extra_frac)
     lim = (lambda L: L[:args.limit]) if args.limit else (lambda L: L)
 

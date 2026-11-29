@@ -1,0 +1,130 @@
+{
+ "run": "mt_b_20k",
+ "tasks": "b",
+ "roads": [],
+ "extra": [],
+ "steps": 20000,
+ "encoder": "tu-convnext_base.fb_in22k_ft_in1k",
+ "task_p": 0.5,
+ "road_w": 1.0,
+ "extra_frac": 0.6,
+ "buildings": {
+  "sn2": {
+   "AOI_2_Vegas": {
+    "precision": 0.9228,
+    "recall": 0.8587,
+    "f1": 0.8896,
+    "tp": 9332,
+    "fp": 781,
+    "fn": 1535
+   },
+   "AOI_3_Paris": {
+    "precision": 0.8372,
+    "recall": 0.7621,
+    "f1": 0.7979,
+    "tp": 977,
+    "fp": 190,
+    "fn": 305
+   },
+   "AOI_4_Shanghai": {
+    "precision": 0.7487,
+    "recall": 0.6767,
+    "f1": 0.7109,
+    "tp": 4491,
+    "fp": 1507,
+    "fn": 2146
+   },
+   "AOI_5_Khartoum": {
+    "precision": 0.6347,
+    "recall": 0.575,
+    "f1": 0.6034,
+    "tp": 1192,
+    "fp": 686,
+    "fn": 881
+   },
+   "overall_f1": 0.7505,
+   "postproc": {
+    "t_mask": 0.4,
+    "t_seed": 0.8,
+    "min_seed": 30
+   },
+   "tune_f1": 0.7411,
+   "building_pixel_iou": 0.821232494697125
+  },
+  "sn4": {
+   "all": {
+    "f1": 0.2185,
+    "precision": 0.677,
+    "recall": 0.1303,
+    "tp": 7313,
+    "fp": 3489,
+    "fn": 48820
+   },
+   "band:NADIR": {
+    "f1": 0.3723,
+    "precision": 0.7632,
+    "recall": 0.2462,
+    "tp": 5631,
+    "fp": 1747,
+    "fn": 17238
+   },
+   "band:OFF": {
+    "f1": 0.1726,
+    "precision": 0.5544,
+    "recall": 0.1022,
+    "tp": 1487,
+    "fp": 1195,
+    "fn": 13066
+   },
+   "band:VOFF": {
+    "f1": 0.02,
+    "precision": 0.2628,
+    "recall": 0.0104,
+    "tp": 195,
+    "fp": 547,
+    "fn": 18516
+   },
+   "mean_of_bands_f1": 0.1883,
+   "n_tiles": 1080
+  },
+  "sn6": {
+   "all": {
+    "f1": 0.3235,
+    "precision": 0.6733,
+    "recall": 0.2129,
+    "tp": 3779,
+    "fp": 1834,
+    "fn": 13974
+   },
+   "n_tiles": 300
+  },
+  "sn8": {
+   "all": {
+    "f1": 0.4673,
+    "precision": 0.7998,
+    "recall": 0.3301,
+    "tp": 1326,
+    "fp": 332,
+    "fn": 2691
+   },
+   "region:Germany": {
+    "f1": 0.0888,
+    "precision": 0.6667,
+    "recall": 0.0476,
+    "tp": 54,
+    "fp": 27,
+    "fn": 1081
+   },
+   "region:Louisiana-East": {
+    "f1": 0.5705,
+    "precision": 0.8066,
+    "recall": 0.4414,
+    "tp": 1272,
+    "fp": 305,
+    "fn": 1610
+   },
+   "n_tiles": 377
+  }
+ },
+ "wall_minutes": 83.7
+}

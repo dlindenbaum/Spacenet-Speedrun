@@ -42,8 +42,12 @@ def main():
     ref_r = dict(r.split("=", 1) for r in a.ref_r)
     res = {n: json.loads((Path(d) / "results.json").read_text()) for n, d in runs.items()}
     rng = np.random.default_rng(0)
-    out = {"runs": {n: {k: r.get(k) for k in ("run", "tasks", "roads", "extra", "steps", "task_p", "wall_minutes")}
-                    for n, r in res.items()}, "sn2_buildings": {}, "roads": {}, "xds_buildings": {}}
+    out = {"runs": {n: {k: r.get(k) for k in ("run", "tasks", "road_train_sets", "extra", "steps", "task_p",
+                                               "wall_minutes")} for n, r in res.items()},
+           "sn2_buildings": {}, "roads": {}, "xds_buildings": {}}
+    for n, r in res.items():  # runs before road_train_sets was recorded: infer it from the in_training flags
+        if out["runs"][n]["road_train_sets"] is None and "r" in r["tasks"]:
+            out["runs"][n]["road_train_sets"] = [d for d, v in r.get("roads", {}).items() if v.get("in_training")]
 
     # ---- SN2 buildings
     bruns = [n for n in res if "sn2" in res[n].get("buildings", {})]

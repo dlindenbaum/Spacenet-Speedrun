@@ -1,0 +1,435 @@
+{
+ "runs": {
+  "b": {
+   "run": "mt_b_20k",
+   "tasks": "b",
+   "road_train_sets": null,
+   "extra": [],
+   "steps": 20000,
+   "task_p": 0.5,
+   "wall_minutes": 83.7
+  },
+  "r3": {
+   "run": "mt_r3_20k",
+   "tasks": "r",
+   "road_train_sets": [
+    "sn3"
+   ],
+   "extra": [],
+   "steps": 20000,
+   "task_p": 0.5,
+   "wall_minutes": 62.4
+  },
+  "r5": {
+   "run": "mt_r5_20k",
+   "tasks": "r",
+   "road_train_sets": [
+    "sn5"
+   ],
+   "extra": [],
+   "steps": 20000,
+   "task_p": 0.5,
+   "wall_minutes": 60.8
+  },
+  "br": {
+   "run": "mt_br_20k",
+   "tasks": "br",
+   "road_train_sets": [
+    "sn3"
+   ],
+   "extra": [],
+   "steps": 20000,
+   "task_p": 0.5,
+   "wall_minutes": 93.9
+  },
+  "br40k": {
+   "run": "mt_br_40k",
+   "tasks": "br",
+   "road_train_sets": [
+    "sn3"
+   ],
+   "extra": [],
+   "steps": 40000,
+   "task_p": 0.5,
+   "wall_minutes": 142.8
+  },
+  "all40k": {
+   "run": "mt_all_40k",
+   "tasks": "br",
+   "road_train_sets": [
+    "sn3",
+    "sn5"
+   ],
+   "extra": [
+    "sn4",
+    "sn6",
+    "sn8"
+   ],
+   "steps": 40000,
+   "task_p": 0.5,
+   "wall_minutes": 176.5
+  }
+ },
+ "sn2_buildings": {
+  "b": {
+   "overall_f1": 0.7504,
+   "job_reported_f1": 0.7505,
+   "per_city": {
+    "AOI_2_Vegas": 0.8896,
+    "AOI_3_Paris": 0.7979,
+    "AOI_4_Shanghai": 0.7109,
+    "AOI_5_Khartoum": 0.6034
+   },
+   "pixel_iou": 0.8212,
+   "diff_vs_ref": 0.0,
+   "diff_95ci": [
+    0.0,
+    0.0
+   ]
+  },
+  "br": {
+   "overall_f1": 0.7373,
+   "job_reported_f1": 0.7373,
+   "per_city": {
+    "AOI_2_Vegas": 0.8824,
+    "AOI_3_Paris": 0.7854,
+    "AOI_4_Shanghai": 0.6927,
+    "AOI_5_Khartoum": 0.5888
+   },
+   "pixel_iou": 0.8129,
+   "diff_vs_ref": -0.0131,
+   "diff_95ci": [
+    -0.0193,
+    -0.0072
+   ]
+  },
+  "br40k": {
+   "overall_f1": 0.7387,
+   "job_reported_f1": 0.7387,
+   "per_city": {
+    "AOI_2_Vegas": 0.8898,
+    "AOI_3_Paris": 0.7806,
+    "AOI_4_Shanghai": 0.6904,
+    "AOI_5_Khartoum": 0.5939
+   },
+   "pixel_iou": 0.8163,
+   "diff_vs_ref": -0.0118,
+   "diff_95ci": [
+    -0.0181,
+    -0.0055
+   ]
+  },
+  "all40k": {
+   "overall_f1": 0.7376,
+   "job_reported_f1": 0.7376,
+   "per_city": {
+    "AOI_2_Vegas": 0.8859,
+    "AOI_3_Paris": 0.7806,
+    "AOI_4_Shanghai": 0.6876,
+    "AOI_5_Khartoum": 0.5962
+   },
+   "pixel_iou": 0.8115,
+   "diff_vs_ref": -0.0129,
+   "diff_95ci": [
+    -0.0196,
+    -0.006
+   ]
+  }
+ },
+ "roads": {
+  "sn3": {
+   "r3": {
+    "overall_apls": 0.6363,
+    "per_city": {
+     "AOI_2_Vegas": 0.7887,
+     "AOI_3_Paris": 0.5394,
+     "AOI_4_Shanghai": 0.5863,
+     "AOI_5_Khartoum": 0.6308
+    },
+    "in_training": true,
+    "postproc": {
+     "thr": 0.3,
+     "spur_px": 10,
+     "bridge_px": 0
+    },
+    "postproc_tuned_on": "sn3",
+    "pixel_iou": 0.5691,
+    "diff_vs_ref": 0.0,
+    "diff_95ci": [
+     0.0,
+     0.0
+    ]
+   },
+   "r5": {
+    "overall_apls": 0.321,
+    "per_city": {
+     "AOI_2_Vegas": 0.5528,
+     "AOI_3_Paris": 0.3192,
+     "AOI_4_Shanghai": 0.209,
+     "AOI_5_Khartoum": 0.2031
+    },
+    "in_training": false,
+    "postproc": {
+     "thr": 0.3,
+     "spur_px": 25,
+     "bridge_px": 0
+    },
+    "postproc_tuned_on": "sn5",
+    "pixel_iou": 0.3439,
+    "diff_vs_ref": -0.3152,
+    "diff_95ci": [
+     -0.3412,
+     -0.2904
+    ]
+   },
+   "br": {
+    "overall_apls": 0.6244,
+    "per_city": {
+     "AOI_2_Vegas": 0.7824,
+     "AOI_3_Paris": 0.5317,
+     "AOI_4_Shanghai": 0.5782,
+     "AOI_5_Khartoum": 0.6055
+    },
+    "in_training": true,
+    "postproc": {
+     "thr": 0.3,
+     "spur_px": 10,
+     "bridge_px": 25
+    },
+    "postproc_tuned_on": "sn3",
+    "pixel_iou": 0.5651,
+    "diff_vs_ref": -0.0118,
+    "diff_95ci": [
+     -0.0211,
+     -0.0025
+    ]
+   },
+   "br40k": {
+    "overall_apls": 0.6231,
+    "per_city": {
+     "AOI_2_Vegas": 0.788,
+     "AOI_3_Paris": 0.5373,
+     "AOI_4_Shanghai": 0.5722,
+     "AOI_5_Khartoum": 0.5951
+    },
+    "in_training": true,
+    "postproc": {
+     "thr": 0.3,
+     "spur_px": 10,
+     "bridge_px": 25
+    },
+    "postproc_tuned_on": "sn3",
+    "pixel_iou": 0.5596,
+    "diff_vs_ref": -0.0131,
+    "diff_95ci": [
+     -0.0247,
+     -0.002
+    ]
+   },
+   "all40k": {
+    "overall_apls": 0.6346,
+    "per_city": {
+     "AOI_2_Vegas": 0.7942,
+     "AOI_3_Paris": 0.5412,
+     "AOI_4_Shanghai": 0.5872,
+     "AOI_5_Khartoum": 0.6157
+    },
+    "in_training": true,
+    "postproc": {
+     "thr": 0.3,
+     "spur_px": 10,
+     "bridge_px": 0
+    },
+    "postproc_tuned_on": "sn3",
+    "pixel_iou": 0.5689,
+    "diff_vs_ref": -0.0017,
+    "diff_95ci": [
+     -0.0123,
+     0.0093
+    ]
+   }
+  },
+  "sn5": {
+   "r3": {
+    "overall_apls": 0.0632,
+    "per_city": {
+     "AOI_7_Moscow": 0.0156,
+     "AOI_8_Mumbai": 0.1108
+    },
+    "in_training": false,
+    "postproc": {
+     "thr": 0.3,
+     "spur_px": 10,
+     "bridge_px": 0
+    },
+    "postproc_tuned_on": "sn3",
+    "pixel_iou": 0.0805,
+    "diff_vs_ref": -0.486,
+    "diff_95ci": [
+     -0.5062,
+     -0.4658
+    ]
+   },
+   "r5": {
+    "overall_apls": 0.5491,
+    "per_city": {
+     "AOI_7_Moscow": 0.572,
+     "AOI_8_Mumbai": 0.5262
+    },
+    "in_training": true,
+    "postproc": {
+     "thr": 0.3,
+     "spur_px": 25,
+     "bridge_px": 0
+    },
+    "postproc_tuned_on": "sn5",
+    "pixel_iou": 0.5248,
+    "diff_vs_ref": 0.0,
+    "diff_95ci": [
+     0.0,
+     0.0
+    ]
+   },
+   "br": {
+    "overall_apls": 0.0872,
+    "per_city": {
+     "AOI_7_Moscow": 0.0277,
+     "AOI_8_Mumbai": 0.1466
+    },
+    "in_training": false,
+    "postproc": {
+     "thr": 0.3,
+     "spur_px": 10,
+     "bridge_px": 25
+    },
+    "postproc_tuned_on": "sn3",
+    "pixel_iou": 0.1089,
+    "diff_vs_ref": -0.462,
+    "diff_95ci": [
+     -0.4823,
+     -0.4412
+    ]
+   },
+   "br40k": {
+    "overall_apls": 0.0706,
+    "per_city": {
+     "AOI_7_Moscow": 0.0023,
+     "AOI_8_Mumbai": 0.139
+    },
+    "in_training": false,
+    "postproc": {
+     "thr": 0.3,
+     "spur_px": 10,
+     "bridge_px": 25
+    },
+    "postproc_tuned_on": "sn3",
+    "pixel_iou": 0.0713,
+    "diff_vs_ref": -0.4785,
+    "diff_95ci": [
+     -0.4988,
+     -0.4566
+    ]
+   },
+   "all40k": {
+    "overall_apls": 0.5347,
+    "per_city": {
+     "AOI_7_Moscow": 0.5642,
+     "AOI_8_Mumbai": 0.5053
+    },
+    "in_training": true,
+    "postproc": {
+     "thr": 0.3,
+     "spur_px": 25,
+     "bridge_px": 25
+    },
+    "postproc_tuned_on": "sn5",
+    "pixel_iou": 0.5199,
+    "diff_vs_ref": -0.0144,
+    "diff_95ci": [
+     -0.0224,
+     -0.0063
+    ]
+   }
+  }
+ },
+ "xds_buildings": {
+  "sn4": {
+   "b": {
+    "all": 0.2185,
+    "band:NADIR": 0.3723,
+    "band:OFF": 0.1726,
+    "band:VOFF": 0.02,
+    "mean_of_bands_f1": 0.1883,
+    "n_tiles": 1080
+   },
+   "br": {
+    "all": 0.2633,
+    "band:NADIR": 0.4373,
+    "band:OFF": 0.2148,
+    "band:VOFF": 0.0262,
+    "mean_of_bands_f1": 0.2261,
+    "n_tiles": 1080
+   },
+   "br40k": {
+    "all": 0.2603,
+    "band:NADIR": 0.4279,
+    "band:OFF": 0.2182,
+    "band:VOFF": 0.0286,
+    "mean_of_bands_f1": 0.2249,
+    "n_tiles": 1080
+   },
+   "all40k": {
+    "all": 0.5253,
+    "band:NADIR": 0.7275,
+    "band:OFF": 0.4882,
+    "band:VOFF": 0.247,
+    "mean_of_bands_f1": 0.4876,
+    "n_tiles": 1080
+   }
+  },
+  "sn6": {
+   "b": {
+    "all": 0.3235,
+    "n_tiles": 300
+   },
+   "br": {
+    "all": 0.3333,
+    "n_tiles": 300
+   },
+   "br40k": {
+    "all": 0.338,
+    "n_tiles": 300
+   },
+   "all40k": {
+    "all": 0.4327,
+    "n_tiles": 300
+   }
+  },
+  "sn8": {
+   "b": {
+    "all": 0.4673,
+    "region:Germany": 0.0888,
+    "region:Louisiana-East": 0.5705,
+    "n_tiles": 377
+   },
+   "br": {
+    "all": 0.4522,
+    "region:Germany": 0.0646,
+    "region:Louisiana-East": 0.5571,
+    "n_tiles": 377
+   },
+   "br40k": {
+    "all": 0.5056,
+    "region:Germany": 0.1133,
+    "region:Louisiana-East": 0.6102,
+    "n_tiles": 377
+   },
+   "all40k": {
+    "all": 0.749,
+    "region:Germany": 0.5915,
+    "region:Louisiana-East": 0.8113,
+    "n_tiles": 377
+   }
+  }
+ }
+}

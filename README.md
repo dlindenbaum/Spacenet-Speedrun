@@ -12,6 +12,8 @@ Khartoum (650 × 650 px tiles). This repo re-runs it with 2026 tools as a measur
 4. **Ablations**: post-processing search, 8-band multispectral vs RGB input.
 5. **Generalisation**: the same models on the other SpaceNet building datasets (SN4, SN6, SN7, SN8), a model trained on
    all of them, and a model trained without SN2 tested on the SN2 cities.
+6. **Roads and one shared model**: road networks (SpaceNet 3 and 5, scored with APLS), and whether one model for
+   buildings and roads beats separate ones ([section 13](#13-roads-spacenet-3-and-5-and-one-shared-model-for-buildings-and-roads)).
 
 All compute ran on Hugging Face (Inference Providers for the VLMs, HF Jobs for GPUs and CPUs). The work was done by Claude
 (Claude Code, Opus 5.5) over about 38 hours of wall-clock time. **Story map:**
@@ -60,6 +62,16 @@ model itself costs $2.26 of GPU time.
    OpenStreetMap) matches SpaceNet's Vegas labels at F1 0.80. Against it, our model holds its accuracy on 15 km² of
    unseen strip, with pixel agreement unchanged. In Paris, Shanghai and Khartoum, Overture outlines terraces,
    compounds or footprints rather than SpaceNet-style roofs, so it cannot measure accuracy there.
+9. **Roads: close to the 2018 winners, and one shared model does it all at little cost.**
+   * The same recipe with a road output scores APLS 0.636 on our SN3 test tiles, against the 2018 winner's 0.666 on the
+     official test set. That is between 4th and 5th place, with the gap in Paris and Shanghai.
+   * Training buildings and roads together does not help either task: −0.013 F1 and −0.012 APLS, outside noise. Doubling
+     the compute does not recover it.
+   * A single model trained on all six SpaceNet building and road datasets matches the SN3 road specialist. It is 0.013
+     behind on SN2 buildings, 0.014 behind on SN5 roads, and level with the building generalist elsewhere.
+   * Road models do not transfer between SN3 and SN5: snowy Moscow scores 0.016 with an SN3-only model.
+   * Graph-extraction rules (gap bridging, hysteresis) trade broken links for false ones and add nothing significant,
+     so the remaining errors are in the probabilities ([section 13](#13-roads-spacenet-3-and-5-and-one-shared-model-for-buildings-and-roads)).
 
 ![qualitative](results/qualitative.png)
 
@@ -683,6 +695,171 @@ Summary: `results/geobench2/summary.json`.
   GEO-Bench-2 entry. The splits, bands and tiling differ, so it is indicative only.
 * **Frozen encoders cost 0.01–0.05 mIoU on SpaceNet 2.** Full fine-tuning, as we do, is the right default.
 
+### 13. Roads (SpaceNet 3 and 5), and one shared model for buildings and roads
+
+Two questions:
+1. How does the same recipe do on road networks, SpaceNet 3 (the four SN2 cities, 2018) and SpaceNet 5 (Moscow and
+   Mumbai, 2019)?
+2. Does one model trained for buildings *and* roads do better than separate models?
+
+**Data and split.**
+* **SN3 tiles are cut from exactly the same images as the SN2 chips.** Every SN3 tile (1300 px, 400 m) is a 2 × 2
+  block of SN2 chips, byte-identical in pixel values (checked on 240 sampled quadrants). About 63 % of our SN2 `val`
+  chips sit inside SN3 *training* tiles, so training roads on SN3 as published would put building-validation pixels into
+  training.
+* **The split is therefore by 400 m block** (`scripts/prepare_sn3_split.py`, `results/roads/joint_split.json`):
+  * a block holding any SN2 `val` chip is test for both tasks;
+  * no model in this section trains on any test pixel;
+  * SN2 `val` and `tune` are unchanged, so building scores stay comparable with section 4.
+* **SN3:** 2,032 train, 149 tune and 599 test tiles. 556 test tiles contain roads; tiles without roads are skipped by
+  APLS, as in the reference scorer. SN3's official test labels were never released.
+* **Building training drops to 7,280 chips.** The 1,761 SN2 training chips inside road-test blocks are excluded, so the
+  buildings-only baseline is retrained on 7,280 chips (0.750, against 0.755 on all 9,041).
+* **SN5** (`jobs/prep_sn5.py`): Moscow (1,071 / 45 / 237 tiles) and Mumbai (712 / 90 / 214) for train / tune / test.
+  * Split by 1.2 km cells.
+  * The tiles form a clean, non-overlapping lattice, so there is no SN6-style leakage.
+  * SN5's third city, San Juan, has no public labels.
+  * SN5 ships 8-bit PS-RGB, which is re-stretched per city like the other datasets.
+
+**Metric.** APLS (Average Path Length Similarity), the SN3/SN5 metric, reimplemented in `sn2/apls.py` because CosmiQ's
+reference code pins a 2019 GDAL:
+* control points every 50 m;
+* 4 m snapping and 10 m minimum path;
+* harmonic mean of the two directions;
+* mean over tiles per city, then mean of cities (the SN3 leaderboard rule).
+
+It has passed behavioural checks but has not been run side by side with the reference code:
+* identical graphs score 1.000;
+* a 2 m shift scores 0.988 and a 6 m shift 0.318;
+* dropping 20 % of roads scores 0.768;
+* ground truth → road mask → our graph extraction scores 0.981, the road analogue of the buildings pipeline's 0.998.
+
+SN5's official metric weights paths by travel time over a hidden test set that includes unseen cities, so we report
+the length version and make no leaderboard comparison for SN5.
+
+**Model** (`jobs/train_multi.py`): the section 4 recipe with one change:
+* **Outputs:** ConvNeXt-B U-Net, 1.5× upsampling, 512 px crops, 20k steps × batch 12, with a fourth output for a road
+  centre-line band 13 px wide (about 3.5 m).
+* **Partial labels:** each training sample carries every label that exists at its pixels. Each task's loss counts only
+  pixels where that task is labelled, so a missing label never counts as "no road" or "no building".
+* **Same network in every arm:** a task that is not trained has zero loss weight but keeps its head.
+* **Graph extraction:** road probability → threshold → skeleton → graph, with spur pruning.
+* **Post-processing selection:** building thresholds are tuned on the SN2 `tune` chips as before. Road graph settings
+  are tuned on a road dataset's own tune split only if that dataset was trained on; otherwise the setting from the
+  trained dataset is reused. An unseen dataset therefore contributes no labels to any choice.
+
+**SN3 against the 2018 leaderboard** (our test tiles are not the official test set):
+
+| Entry | Vegas | Paris | Shanghai | Khartoum | **APLS** |
+|---|---|---|---|---|---|
+| albu (1st) | 0.798 | 0.604 | 0.654 | 0.609 | **0.666** |
+| cannab (2nd) / pfr (3rd) / selim_sef (4th) | | | | | 0.666 / 0.666 / 0.657 |
+| **Ours: roads only, SN3** | 0.789 | 0.539 | 0.586 | **0.631** | **0.636** |
+| **Ours: shared model, all six datasets** | **0.794** | 0.541 | 0.587 | 0.616 | **0.635** |
+| fbastani (5th) | | | | | 0.628 |
+| Challenge baseline | | | | | 0.49 |
+
+*Leaderboard: SpaceNet paper ([arXiv:1807.01232](https://arxiv.org/abs/1807.01232)), Table 4.*
+
+* **Unlike buildings, the 2026 recipe does not beat the 2018 winners on roads.** It lands between 4th and 5th place,
+  0.03 behind albu.
+* **The gap is all in Paris and Shanghai** (−0.065 each). Vegas is level, and Khartoum is ahead.
+* **Nothing in the recipe was adapted to roads.** The 512 px crops at 1.5× give the network about 100 m of context, which
+  is little for long-range road continuity, and the graph extraction is basic. The 2018 winners trained on larger
+  windows and engineered their graph post-processing.
+
+**One model or several: every model scored on every test set.** Δ is against the single-task specialist for that test
+set, with a paired bootstrap 95 % CI over tiles (`scripts/multitask_compare.py`, `results/roads/multitask_summary.json`).
+
+| Model (training data, steps) | SN2 buildings F1 | SN3 roads APLS | SN5 roads APLS | SN4 nadir / off / very off | SN6 | SN8 Germany / Louisiana |
+|---|---|---|---|---|---|---|
+| Buildings only (SN2, 20k) | **0.750** | – | – | 0.372 / 0.173 / 0.020 | 0.324 | 0.089 / 0.571 |
+| Roads only (SN3, 20k) | – | **0.636** | 0.063 *(unseen)* | – | – | – |
+| Roads only (SN5, 20k) | – | 0.321 *(unseen)* | **0.549** | – | – | – |
+| Joint (SN2 + SN3, 20k: compute of one model) | 0.737 (−0.013 [−0.019, −0.007]) | 0.624 (−0.012 [−0.021, −0.003]) | 0.087 *(unseen)* | 0.437 / 0.215 / 0.026 | 0.333 | 0.065 / 0.557 |
+| Joint (SN2 + SN3, 40k: compute of both) | 0.739 (−0.012 [−0.018, −0.006]) | 0.623 (−0.013 [−0.025, −0.002]) | 0.071 *(unseen)* | 0.428 / 0.218 / 0.029 | 0.338 | 0.113 / 0.610 |
+| **Shared: SN2/4/6/8 buildings + SN3/5 roads, 40k** | 0.738 (−0.013 [−0.020, −0.006]) | **0.635** (−0.002 [−0.012, +0.009]) | 0.535 (−0.014 [−0.022, −0.006]) | **0.728 / 0.488 / 0.247** | **0.433** | **0.592 / 0.811** |
+| *Section 8 building generalist (SN2/4/6/8, 20k)* | *0.738* | – | – | *0.735 / 0.504 / 0.271* | *0.436* | *0.581 / 0.809* |
+
+![roads](results/roads/qualitative_roads.jpg)
+
+*Shared model on the median-APLS test tile of each city. Green: ground-truth centre-lines. Red: predicted graph.*
+
+* **Training on both tasks does not improve either one.**
+  * At equal compute (20k steps), the joint SN2 + SN3 model loses 0.013 on buildings and 0.012 on roads. Both drops are
+    outside noise.
+  * Doubling the steps to the compute of both specialists recovers neither. So the cost is interference between the
+    tasks, not a lack of samples.
+  * The two tasks share no labels to exploit: roads are not buildings and vice versa. They only share imagery, and
+    an ImageNet encoder already extracts what both need from it.
+* **One shared model for everything is still nearly free.**
+  * A single network trained on six datasets matches the SN3 specialist (Δ −0.002, CI includes 0).
+  * It is 0.014 behind the SN5 specialist.
+  * It matches the section 8 building generalist on SN2, SN6 and SN8. It is within 0.025 on SN4, where very
+    off-nadir drops most (0.247 vs 0.271).
+  * For about the cost of two specialist runs ($7.40) it replaces six specialist models (two road datasets and four
+    building datasets).
+* **Varied road data helps roads.** The shared model scores 0.635 on SN3, against 0.623 for the SN2 + SN3 joint model
+  at the same 40k steps. Adding Moscow and Mumbai, not more steps, restored the specialist level.
+* **Road training slightly helps building transfer.** On building datasets never trained on, both SN2 + SN3 joint models
+  beat buildings-only on SN4 (nadir 0.43–0.44 vs 0.37) and, at 40k, on SN8 Louisiana (0.61 vs 0.57). These are single
+  runs.
+* **Road models do not transfer between SN3 and SN5, and the failure is lopsided.**
+  * SN3 → SN5: 0.063. Moscow is a snow-covered winter collect, unlike anything in SN3's four cities, and scores 0.016.
+  * SN5 → SN3: 0.321, about half the in-domain score. It mirrors section 8's no-SN2 building model (0.325).
+  * Road detection, like building detection, needs training imagery that looks like the target. The fix is the same:
+    pool the datasets.
+
+**Can better graph extraction close the gap? Not on its own.** We split the APLS loss of the SN3 roads-only model by
+cause (`sn2/apls.py: apls_breakdown`, `scripts/road_error_analysis.py`, `results/roads/error_analysis_r3_sn3.json`):
+
+| Cause (share of APLS lost, mean over tiles) | GT → prediction | Prediction → GT |
+|---|---|---|
+| Control point with no road within 4 m on the other side (missed / spurious road) | 0.209 | 0.209 |
+| Both ends matched but not connected (broken road / false link) | 0.070 | 0.043 |
+| Connected, but path length differs (detour / shortcut) | 0.025 | 0.029 |
+
+* **Missed control points dominate, and some of that is the labels.** APLS amplifies misses: one unmatched control point
+  voids every path through it, so about 11 % unmatched points cost about 21 %.
+  * Scoring with an 8 m instead of 4 m snap radius alone lifts APLS from 0.636 to 0.680.
+  * The worst cases show why. The model draws a clean band along the road, while the labelled centre-line follows the
+    road's edge or median, 4–8 m away.
+  * That share is label convention and registration, which every method pays.
+* **Extraction rules trade one error for another.** `sn2/roads.py` adds three rules:
+  * hysteresis thresholding;
+  * probability-guided gap bridging (link a dead end to any road point ahead of it if the model's probability along the
+    link supports it);
+  * extending dead ends to the tile border.
+
+  On synthetic gaps these recover APLS from 0.76 to 0.97–0.98 without touching clean masks. On the real model, 121
+  settings were tuned on the 149 tune tiles (`scripts/road_extract_dev.py`), and four were then scored once on test:
+
+  | Extraction (same model, SN3 test) | APLS | Δ [95 % CI] | Broken-link loss | Spurious-road loss |
+  |---|---|---|---|---|
+  | Threshold 0.3, skeleton, prune (used above) | 0.636 | – | 0.070 | 0.209 |
+  | + probability-guided bridging (40 px) | 0.640 | +0.004 [−0.002, +0.009] | 0.050 | 0.214 |
+  | Hysteresis 0.15 / 0.7 | 0.633 | −0.003 [−0.011, +0.004] | 0.049 | 0.241 |
+  | Best on tune (hysteresis + bridging + border) | 0.637 | +0.001 [−0.008, +0.010] | **0.036** | 0.245 |
+
+  Bridging halves the broken-link loss, but each gap closed on a real road is matched by a false link or spurious
+  branch elsewhere. The probability map alone cannot tell a road under trees from a dead-end driveway. As with buildings'
+  post-processing (section 6), **the remaining errors are in the probabilities**. The next levers are network outputs
+  built for graphs, not extraction rules:
+  * an orientation head (Batra et al., CVPR 2019), so bridges must agree with the road's direction;
+  * a topology-aware loss (clDice);
+  * junction and connectivity heads (Sat2Graph).
+
+**Cost.**
+* **Training and scoring, all on A100s:**
+  * buildings-only $3.51;
+  * SN3 roads $2.63;
+  * SN5 roads $2.56;
+  * joint 20k $3.94;
+  * joint 40k $5.98;
+  * shared 40k $7.39.
+* **Other:** data preparation (2 CPU jobs, 6 min) about $0.01; probability dumps $0.27; smoke tests about $1.20.
+* **Total: about $27.5 of Hugging Face compute.** Graph extraction development ran on the local CPU.
+
 ## What it took to win in 2017 vs. now
 
 XD_XD's 2017 winning recipe had four parts:
@@ -732,8 +909,20 @@ jobs/train_sn4.py          HF Jobs (GPU): SN4 model with look-angle input, scale
 jobs/prep_sn4_full.py      HF Jobs (CPU): all 27 SN4 collects at native 0.5 m, location-held-out (for 8b)
 jobs/prep_ms.py            HF Jobs (CPU): 8-band PS-MS → uint8 shards aligned with the RGB shards
 jobs/xdxd/                 XD_XD 2017 reproduction: Keras-1 → PyTorch shim, data staging, 2017 OSM rebuild, run script
+scripts/prepare_sn3_split.py  joint SN2/SN3 split by 400 m block (SN3 tiles are 2 x 2 blocks of SN2 chips) (13)
+jobs/prep_sn3.py           HF Jobs (CPU): SN3 road tiles in the SN2 8-bit format + centre-line labels (13)
+jobs/prep_sn5.py           HF Jobs (CPU): SN5 (Moscow, Mumbai) tiles, 1.2 km-cell split, labels (13)
+jobs/train_multi.py        HF Jobs (GPU): one model for buildings and/or roads on any mix of SN2-SN8 datasets; scores
+                             every test set it has a head for (SN2 F1, SN4/6/8 F1, SN3/SN5 APLS) (13)
+jobs/road_probs.py         HF Jobs (GPU): dump a model's native-resolution road probabilities for extraction work (13)
+sn2/apls.py                APLS road metric (CosmiQ reference re-implemented) + per-cause loss breakdown
+sn2/roads.py               road label rendering; mask -> skeleton -> graph, hysteresis, gap bridging, border extension
+scripts/road_error_analysis.py  where APLS is lost: missed / broken / length, per city (13)
+scripts/road_extract_dev.py    tune graph extraction on saved probabilities (CPU), score on test with a bootstrap (13)
+scripts/multitask_compare.py   cross-table of the section 13 models with paired bootstrap CIs
+scripts/road_figure.py     qualitative road figure (GT vs predicted graph, median tile per city)
 trace/                     the Claude Code session that built this repo (readable TRACE.md + full transcript)
-results/                   JSON results per section (vlm_*, sam/, sam3/, supervised/, transfer/, xdxd/), raw VLM outputs
+results/                   JSON results per section (vlm_*, sam/, sam3/, supervised/, transfer/, xdxd/, roads/), raw VLM outputs
 ```
 
 Data and job outputs live on the Hub (private):
@@ -766,6 +955,15 @@ hf jobs run --flavor a10g-large --timeout 6h -d $M python:3.11-bookworm bash /sn
 # local, no GPU
 python scripts/pp_search.py --probs val_probs_u8.npz --out results/supervised/pp_search_convnextb.json
 python scripts/band_ablation.py <dir with val_predictions csvs> results/supervised/band_ablation.json
+# roads (section 13): data once, then any task / dataset mix; --tasks b|r|br, --roads sn3,sn5, --extra sn4,sn6,sn8
+python scripts/prepare_sn3_split.py --splits data/sn2/splits.json --out data/sn3/joint_split.json  # -> /sn2/sn3/
+hf jobs uv run --flavor cpu-upgrade --timeout 3h -d $M jobs/prep_sn3.py
+hf jobs uv run --flavor cpu-upgrade --timeout 3h -d $M jobs/prep_sn5.py
+hf jobs uv run --flavor a100-large --timeout 4h -d $M jobs/train_multi.py --run mt_r3_20k --tasks r --roads sn3
+hf jobs uv run --flavor a100-large --timeout 6h -d $M jobs/train_multi.py --run mt_all_40k --tasks br \
+  --roads sn3,sn5 --extra sn4,sn6,sn8 --steps 40000 --max_hours 5.5
+python scripts/road_extract_dev.py tune --probs road_probs_native_sn3_road_tune.npz --labels road_labels.json \
+  --out results/roads/extract_grid_r3_tune.json
 ```
 
 ## Cost: Claude and Hugging Face
@@ -812,6 +1010,10 @@ session ran from 2026-11-26 00:47 to 2026-11-27 14:40 UTC.
 | SAM 2.1 | 4 | 0.6 h | $1.38 |
 | SAM 3 | 2 | 0.4 h | $1.11 |
 | Smoke tests and checks | 6 | – | $0.00 |
+
+Section 13 (roads and the shared model) was run later, in a separate session: 14 Hugging Face jobs, about $27.5
+(itemised in [section 13](#13-roads-spacenet-3-and-5-and-one-shared-model-for-buildings-and-roads)). It is not included
+in the totals above.
 
 **Hugging Face, by hardware.**
 
@@ -863,3 +1065,11 @@ Some mistakes are visible in the trace and were fixed:
   * Longer schedules on larger crops.
   * Fine-tuning SAM 3 on pooled SpaceNet data, to combine its open-world recognition with SpaceNet's labelling style.
   * Using the supervised model's boxes as SAM prompts.
+* **Roads (section 13):**
+  * The SN3 test tiles come from SN3's training release (the official test labels were never published), so the
+    leaderboard comparison is close but not exact. SN5 is scored with length-based APLS, not the challenge's
+    travel-time APLS, and San Juan cannot be scored.
+  * APLS is a re-implementation checked by behavioural tests, not side by side with CosmiQ's code.
+  * Every road model uses the building recipe unchanged (1.5x upsampling, 512 px crops): no road-specific resolution,
+    context, loss or output. An orientation head, a topology-aware loss and larger native-resolution crops are the
+    untried levers.

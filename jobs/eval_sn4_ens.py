@@ -88,10 +88,10 @@ def _init_worker(code_dirs, scale):
 # ------------------------------------------------------------------ main side
 class Member:
     def __init__(self, spec, meta, default_collects, a):
-        if "@" in spec:  # legacy checkpoint
-            ck, sc = spec.split("@")
-            cfg = {"encoder": a.encoder, "scale": float(sc), "cond": True, "pos": False, "no_geo_aug": True,
-                   "collects": default_collects}
+        if "@" in spec:  # legacy checkpoint: path@scale[@flip] (flip: trained with flips, keeps flip TTA)
+            ck, sc, *opt = spec.split("@")
+            cfg = {"encoder": a.encoder, "scale": float(sc), "cond": True, "pos": False,
+                   "no_geo_aug": "flip" not in opt, "collects": default_collects}
             cfg["in_ch"] = 3 + 1 + len(cfg["collects"])
             self.name = Path(ck).parent.name
         else:

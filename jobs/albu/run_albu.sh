@@ -18,6 +18,7 @@ set -euo pipefail
 STAGE=$1; FOLD=${2:-}
 OUT=/out/albu; [ "$STAGE" = smoke ] && OUT=/out/albu_smoke
 mkdir -p $OUT /wdata /results /data
+ln -sfn /results /results/results  # his evaluator writes /results/<run>_test, his merge_preds.py and skeleton.py read /results/results/<run>_test
 exec > >(tee -a $OUT/log_${STAGE}${FOLD}.txt) 2>&1
 echo "== $(date) $STAGE $FOLD"
 

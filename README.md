@@ -663,6 +663,11 @@ as a public Hugging Face dataset:
 * **Explore mode:** toggle layers, colour footprints by confidence or SpaceNet coverage, and hover any building.
 * **Rebuild:** `python scripts/build_story_assets.py data/story_assets` regenerates all assets from the public
   SpaceNet strip and this repo's outputs, about 61 MB in 240 files.
+* **Roads story:** [`story/roads/index.html`](story/roads/index.html) tells sections 13 and 13b in the same format.
+  * Private Claude artifact: <https://claude.ai/artifact/4uBp3pfbvdB4dZK4pcWKt9>.
+  * The viewer shows ten real test tiles (the median tile per city, plus the tiles where each method wins) with the
+    labels, every model's road graph, albu's 2018 graph and the predicted road ends.
+  * `python scripts/build_road_story.py data/road_story` rebuilds its assets (about 4 MB in 20 files).
 
 ### 12. Cross-check: GEO-Bench-2
 
@@ -1033,6 +1038,7 @@ jobs/train_road.py         HF Jobs (GPU): road model with junction / road-end ou
 jobs/albu/                 albu's 2018 SN3 solution rerun unmodified: env shims, data staging, run script (13b)
 scripts/road_ensemble.py   average saved road probabilities of several models (13b)
 scripts/score_road_csv.py  score road submissions / runs on our test tiles, paired bootstrap vs a reference (13b)
+scripts/build_road_story.py  tiles and road layers for the roads story page (story/roads/index.html)
 trace/                     the Claude Code session that built this repo (readable TRACE.md + full transcript)
 results/                   JSON results per section (vlm_*, sam/, sam3/, supervised/, transfer/, xdxd/, roads/), raw VLM outputs
 ```

@@ -1,0 +1,543 @@
+<title>SpaceNet Roads Speedrun</title>
+<link rel="artifact-thumbnail" href="thumb.jpg">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Condensed:wght@500;600;700&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap">
+<style>
+/* Layout: a narrative column scrolls beside a full-height viewer of real test tiles; on phones the viewer sits above.
+   Same system as the buildings story (story/index.html): tokens, type and components are shared. */
+:root {
+  color-scheme: dark;
+  --ground: #0f1316;      /* page */
+  --panel: #161c20;       /* raised panels */
+  --rule: #26313a;
+  --ink: #e8ecee;
+  --ink-2: #a3afb7;
+  --ink-3: #73808a;
+  --accent: #3fd0ad;      /* our final road graph: the thread through the story */
+  --s1: #338ced;          /* chart series 1: 2026 supervised */
+  --s2: #e76624;          /* chart series 2: 2017 / baseline */
+  --s3: #00a888;          /* chart series 3: zero-shot */
+  --gt: #f2c230;          /* SpaceNet labels on the map */
+  --ov: #ff7ab6;          /* predicted road ends on the map */
+  --plain: #9887ef;       /* our ensemble with plain extraction */
+  --shared: #b9f27c;      /* the shared buildings + roads model */
+  --f-display: "IBM Plex Sans Condensed", "Arial Narrow", "Roboto Condensed", system-ui, sans-serif;
+  --f-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --f-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+  --step--1: 0.82rem; --step-0: 1rem; --step-1: 1.2rem; --step-2: 1.55rem; --step-3: 2.3rem;
+}
+html, body { height: 100%; }
+body { background: var(--ground); color: var(--ink); font: 400 var(--step-0)/1.6 var(--f-body); }
+a { color: var(--accent); }
+a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.app { display: grid; grid-template-columns: minmax(340px, 460px) 1fr; height: 100%; }
+.story { overflow-y: auto; border-right: 1px solid var(--rule); min-width: 0;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: 24px; }
+.mapwrap { position: relative; min-width: 0; }
+#map { position: absolute; inset: 0; background: #0b0e10; }
+
+.hero { padding-block: 40px 8px; }
+.eyebrow { font: 500 var(--step--1)/1.3 var(--f-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3); }
+h1 { font: 700 var(--step-3)/1.05 var(--f-display); margin: 10px 0 14px; text-wrap: balance; letter-spacing: -.01em; }
+h2 { font: 600 var(--step-2)/1.15 var(--f-display); margin: 0 0 10px; text-wrap: balance; }
+p { margin: 0 0 12px; max-width: 62ch; color: var(--ink-2); }
+p strong, li strong { color: var(--ink); font-weight: 600; }
+.lede { font-size: var(--step-1); line-height: 1.5; color: var(--ink); }
+.chapter { padding-block: 28px 36px; border-top: 1px solid var(--rule); scroll-margin-top: 12px; }
+.chapter .kicker { font: 500 var(--step--1)/1.3 var(--f-mono); color: var(--ink-3); margin-bottom: 6px; display: flex; gap: 10px; align-items: baseline; }
+.chapter .kicker b { color: var(--accent); font-weight: 500; }
+.chapter.active .kicker::after { content: "● on the map"; margin-left: auto; color: var(--accent); }
+.mapnote { font: 400 var(--step--1)/1.45 var(--f-mono); color: var(--ink-3); margin-top: 10px; }
+.mapnote .sw { display: inline-block; width: 10px; height: 10px; border-radius: 2px; vertical-align: -1px; margin-right: 4px; }
+ul.facts { list-style: none; padding: 0; margin: 8px 0 14px; display: grid; gap: 8px; }
+ul.facts li { display: grid; grid-template-columns: 7.5ch 1fr; gap: 12px; align-items: baseline; color: var(--ink-2); }
+ul.facts .v { font: 500 var(--step-0)/1.2 var(--f-mono); color: var(--ink); font-variant-numeric: tabular-nums; text-align: right; }
+.stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 10px 0 14px; }
+.stat { background: var(--panel); border: 1px solid var(--rule); border-radius: 6px; padding: 10px 12px; }
+.stat .n { font: 600 var(--step-2)/1.1 var(--f-display); font-variant-numeric: tabular-nums; }
+.stat .l { font-size: var(--step--1); color: var(--ink-3); line-height: 1.35; }
+.chart { margin: 12px 0 6px; }
+.chart svg { width: 100%; height: auto; display: block; overflow: visible; }
+.chart .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: var(--step--1); color: var(--ink-2); margin-bottom: 6px; }
+.chart .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; }
+.chart text { fill: var(--ink-2); font: 400 11px var(--f-body); }
+.chart text.v { fill: var(--ink); font: 500 11px var(--f-mono); }
+.chart .grid line { stroke: var(--rule); }
+.chart .note { font-size: var(--step--1); color: var(--ink-3); margin-top: 4px; }
+details.table { margin: 4px 0 10px; font-size: var(--step--1); color: var(--ink-3); }
+details.table summary { cursor: pointer; }
+.tablewrap { overflow-x: auto; }
+table { border-collapse: collapse; margin-top: 6px; font-variant-numeric: tabular-nums; }
+th, td { text-align: left; padding: 3px 10px 3px 0; border-bottom: 1px solid var(--rule); color: var(--ink-2); white-space: nowrap; }
+td.num { text-align: right; font-family: var(--f-mono); color: var(--ink); }
+.cta { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
+button, .btn { font: 500 var(--step--1)/1 var(--f-body); color: var(--ink); background: var(--panel); border: 1px solid var(--rule);
+  border-radius: 5px; padding: 8px 11px; cursor: pointer; }
+button:hover { border-color: var(--ink-3); }
+button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+.foot { padding-block: 24px 48px; color: var(--ink-3); font-size: var(--step--1); border-top: 1px solid var(--rule); }
+code { font-family: var(--f-mono); font-size: .9em; color: var(--ink); }
+
+/* map overlays */
+.panel { position: absolute; top: calc(12px + env(safe-area-inset-top, 0px)); right: max(12px, env(safe-area-inset-right, 0px));
+  width: 236px; background: color-mix(in oklab, var(--panel) 92%, transparent); border: 1px solid var(--rule); border-radius: 8px;
+  padding: 10px 12px; font-size: var(--step--1); backdrop-filter: blur(6px); }
+.panel h3 { font: 600 var(--step--1)/1.2 var(--f-mono); letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3); margin: 0 0 8px;
+  display: flex; justify-content: space-between; align-items: center; }
+.panel h3 button { padding: 3px 7px; }
+.panel label { display: grid; grid-template-columns: 16px 12px 1fr auto; gap: 7px; align-items: center; padding: 3px 0; color: var(--ink-2); cursor: pointer; }
+.panel label .sw { width: 12px; height: 12px; border-radius: 2px; }
+.panel label .cnt { font: 400 10px var(--f-mono); color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.panel .row { display: flex; gap: 6px; align-items: center; margin-top: 8px; color: var(--ink-2); }
+.panel select { font: inherit; color: var(--ink); background: var(--ground); border: 1px solid var(--rule); border-radius: 4px; padding: 3px 4px; flex: 1; min-width: 0; }
+.panel .ramp { height: 8px; border-radius: 2px; margin-top: 6px; }
+.panel .rampl { display: flex; justify-content: space-between; font: 400 10px var(--f-mono); color: var(--ink-3); }
+.panel .splitkey { display: flex; flex-wrap: wrap; gap: 2px 10px; margin-top: 6px; color: var(--ink-3); }
+.panel .splitkey i { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 4px; }
+.panel.collapsed .body { display: none; }
+.status { position: absolute; left: max(12px, env(safe-area-inset-left, 0px)); bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  font: 400 10.5px/1.4 var(--f-mono); color: var(--ink-2); background: color-mix(in oklab, var(--ground) 80%, transparent);
+  border: 1px solid var(--rule); border-radius: 5px; padding: 5px 8px; font-variant-numeric: tabular-nums; max-width: calc(100% - 24px); }
+.tip { position: absolute; pointer-events: none; background: var(--panel); border: 1px solid var(--rule); border-radius: 6px;
+  padding: 7px 9px; font: 400 11.5px/1.45 var(--f-body); color: var(--ink-2); max-width: 240px; z-index: 5; }
+.tip b { color: var(--ink); font-weight: 600; display: block; margin-bottom: 2px; }
+.tip span { font-family: var(--f-mono); color: var(--ink); }
+.charttip { position: fixed; pointer-events: none; background: var(--panel); border: 1px solid var(--rule); border-radius: 6px;
+  padding: 6px 8px; font: 400 11.5px/1.4 var(--f-body); color: var(--ink-2); z-index: 20; }
+.charttip span { font-family: var(--f-mono); color: var(--ink); }
+
+@media (max-width: 820px) {
+  html, body { height: auto; }
+  .app { display: block; height: auto; }
+  .mapwrap { position: sticky; top: env(safe-area-inset-top, 0px); height: 52vh; z-index: 3; border-bottom: 1px solid var(--rule); }
+  .story { overflow: visible; border-right: 0; padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+  .panel { width: 200px; }
+  .panel:not(.open-mobile) .body { display: none; }
+  h1 { font-size: 1.9rem; }
+  body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--ground); }
+}
+@media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
+
+.panel select.tile { width: 100%; margin-bottom: 8px; }
+.panel label .cnt { font-size: 10.5px; }
+.chart line.ci { stroke: var(--ink); stroke-width: 1.4; }
+.tilebtns { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
+</style>
+
+<div class="app">
+  <main class="story" id="story">
+    <header class="hero">
+      <div class="eyebrow">SpaceNet 3 &amp; 5 · roads · WorldView-3 · scored with APLS</div>
+      <h1>On roads, one 2026 model ties the 2018 winner and an ensemble beats it</h1>
+      <p class="lede">The SpaceNet 3 leaderboard put us 0.03 behind the 2018 winner. Rerunning his code on the same tiles showed a tie at APLS 0.636. Five models that also predict where roads end reach 0.661.</p>
+      <p>Scroll to follow the project. The viewer on the right shows real test tiles at 0.3 m with the labelled roads and each model's road graph. Use the panel to switch tiles and layers.</p>
+    </header>
+
+    <section class="chapter" data-ch="split">
+      <div class="kicker"><b>01</b> The data</div>
+      <h2>The road tiles are the building chips, glued four at a time</h2>
+      <p>SpaceNet 3 labelled road centre-lines in the same four cities as SpaceNet 2. Every 1,300 px road tile is exactly a 2 × 2 block of the 650 px building chips, with <strong>identical pixel values</strong>.</p>
+      <p>That creates a trap. About 63 % of our building-validation chips sit inside road <em>training</em> tiles. So the split is made by 400 m block: a block holding any validation chip is test for both tasks, and no model trains on it.</p>
+      <ul class="facts">
+        <li><span class="v">2,032</span><span>road tiles for training, 149 for tuning, <strong>599 for testing</strong></span></li>
+        <li><span class="v">7,280</span><span>building chips for training, after dropping 1,761 that share ground with road-test tiles</span></li>
+      </ul>
+      <div class="mapnote">On the map: one road-test tile with its four building chips.
+        <span class="sw" style="background:#e76624"></span>validation chip · <span class="sw" style="background:#338ced"></span>training chip, dropped here · <span class="sw" style="background:var(--gt)"></span>road and building labels</div>
+    </section>
+
+    <section class="chapter" data-ch="score">
+      <div class="kicker"><b>02</b> The score</div>
+      <h2>APLS rewards a road network you could route on</h2>
+      <p>Road entries are scored with APLS. It drops control points along the labelled roads, finds the shortest path between every pair, and asks whether the predicted network gives the same path lengths. The comparison then runs the other way round.</p>
+      <p>A point with no predicted road within 4 m voids every route through it. That makes the score harsh on gaps, stray stubs and roads that stop in the wrong place.</p>
+      <ul class="facts">
+        <li><span class="v">1.000</span><span>identical networks</span></li>
+        <li><span class="v">0.988</span><span>the whole network shifted by 2 m</span></li>
+        <li><span class="v">0.318</span><span>shifted by 6 m</span></li>
+        <li><span class="v">0.522</span><span>a 10 m gap at the start of each road</span></li>
+      </ul>
+      <p>The scorer is our own rewrite of the official code, which no longer installs. It was checked with tests like these, not side by side with the original.</p>
+      <div class="mapnote">On the map: the median Vegas test tile. <span class="sw" style="background:var(--gt)"></span>labelled roads · <span class="sw" style="background:var(--s1)"></span>one model's graph.</div>
+    </section>
+
+    <section class="chapter" data-ch="first">
+      <div class="kicker"><b>03</b> First result</div>
+      <h2>The building recipe, with one more output, looks 0.03 short</h2>
+      <p>The road model is the buildings model unchanged: a ConvNeXt-B U-Net that also outputs a thin band along each road. The band is thresholded, thinned to a skeleton and turned into a graph.</p>
+      <p>It scores <strong>0.636</strong>. The 2018 winner, albu, scored 0.666 on the official test set. On that reading we sit between 4th and 5th place, behind in Paris and Shanghai.</p>
+      <div class="chart" id="chartA"></div>
+      <details class="table"><summary>Show as table</summary><div class="tablewrap" id="tableA"></div></details>
+      <div class="mapnote">On the map: the median Shanghai test tile, <span class="sw" style="background:var(--gt)"></span>labels and <span class="sw" style="background:var(--s1)"></span>the single model's graph.</div>
+    </section>
+
+    <section class="chapter" data-ch="shared">
+      <div class="kicker"><b>04</b> One model for everything</div>
+      <h2>Training buildings and roads together helps neither, and costs little</h2>
+      <p>The original question was whether one model for both tasks beats two. It does not.</p>
+      <ul class="facts">
+        <li><span class="v">−0.013</span><span><strong>Buildings</strong> F1 when roads are added to training (0.750 → 0.737)</span></li>
+        <li><span class="v">−0.012</span><span><strong>Roads</strong> APLS when buildings are added (0.636 → 0.624). Doubling the training recovers neither.</span></li>
+      </ul>
+      <p>A single model trained on all six SpaceNet building and road datasets is still close to free. It matches the SpaceNet 3 road specialist (0.635), gives up 0.013 on SpaceNet 2 buildings and 0.014 on SpaceNet 5 roads, and replaces six separate models.</p>
+      <div class="mapnote">On the map: the shared model's <span class="sw" style="background:var(--shared)"></span>roads and <span class="sw" style="background:var(--accent)"></span>buildings on the same tile. Buildings are drawn only on the validation chip.</div>
+    </section>
+
+    <section class="chapter" data-ch="transfer">
+      <div class="kicker"><b>05</b> New cities</div>
+      <h2>A road model trained on four cities fails in snow</h2>
+      <p>SpaceNet 5 added Moscow and Mumbai. Road models do not carry over between the two datasets.</p>
+      <ul class="facts">
+        <li><span class="v">0.063</span><span>SpaceNet 3 model on SpaceNet 5. Moscow, a winter image under snow, scores <strong>0.016</strong>.</span></li>
+        <li><span class="v">0.321</span><span>SpaceNet 5 model on SpaceNet 3, about half the in-domain score</span></li>
+        <li><span class="v">0.535</span><span>the shared model on SpaceNet 5, close to the specialist's 0.549</span></li>
+      </ul>
+      <p>The fix is the same as for buildings: train on imagery that looks like the target, by pooling the datasets.</p>
+      <div class="mapnote">On the map: a Moscow test tile. <span class="sw" style="background:var(--gt)"></span>labels · <span class="sw" style="background:var(--s2)"></span>the SpaceNet 3 model finds almost nothing · <span class="sw" style="background:var(--accent)"></span>the shared model.</div>
+    </section>
+
+    <section class="chapter" data-ch="review">
+      <div class="kicker"><b>06</b> Review</div>
+      <h2>Was "behind 2018" ever a fair reading?</h2>
+      <p>Losing to a 2018 entry looked wrong, so the comparison itself was checked. It did not hold up.</p>
+      <ul class="facts">
+        <li><span class="v">±0.025</span><span><strong>Sampling error.</strong> Our 0.636 has a 95 % interval of 0.611 to 0.661. Paris rests on 61 tiles.</span></li>
+        <li><span class="v">0.08</span><span><strong>Scorer settings.</strong> The official code's own alternative settings move the same predictions between 0.573 and 0.657.</span></li>
+        <li><span class="v">49 %</span><span><strong>Road ends.</strong> Dead ends are 27 % of labelled control points but 49 % of the unmatched ones.</span></li>
+      </ul>
+      <div class="chart" id="chartB"></div>
+      <details class="table"><summary>Show as table</summary><div class="tablewrap" id="tableB"></div></details>
+      <p>And the 2018 road winners already used today's recipe: pretrained encoders, the same loss, and averages of several models. On buildings we won because 2017 trained from scratch. That advantage does not exist here.</p>
+      <div class="mapnote">On the map: the median Khartoum test tile. Compare where <span class="sw" style="background:var(--s1)"></span>the graph and <span class="sw" style="background:var(--gt)"></span>the labels stop.</div>
+    </section>
+
+    <section class="chapter" data-ch="albu">
+      <div class="kicker"><b>07</b> Head to head</div>
+      <h2>The 2018 winner's own code scores 0.636 on our tiles</h2>
+      <p>albu's released solution was rerun with <strong>no source changes</strong>: his masks, his ResNet34 U-Net, his four training folds for 30 epochs each, his inference and his graph extraction. Only the 2018 environment was replaced, since PyTorch 0.3 cannot drive current GPUs.</p>
+      <ul class="facts">
+        <li><span class="v">0.666</span><span>albu on the official 2018 leaderboard</span></li>
+        <li><span class="v">0.636</span><span><strong>albu's code on our 599 test tiles</strong>, scored by our scorer</span></li>
+        <li><span class="v">0.636</span><span>our single model on the same tiles</span></li>
+      </ul>
+      <p>Our tiles and scorer run 0.03 lower than the official ones. The same offset showed up when XD_XD's building code was rerun. One 2026 model equals the 2018 four-model ensemble.</p>
+      <p>His engineering was real, though. His graph clean-up is worth about 0.01 over ours on his own maps, and he is still ahead in Paris (0.581 against 0.573).</p>
+      <div class="mapnote">On the map: a Paris tile where <span class="sw" style="background:var(--s2)"></span>albu's graph beats <span class="sw" style="background:var(--accent)"></span>ours, 0.584 to 0.511.</div>
+    </section>
+
+    <section class="chapter" data-ch="ends">
+      <div class="kicker"><b>08</b> A new idea</div>
+      <h2>Let the network say where roads end</h2>
+      <p>Rules that bridge gaps or prune stubs all failed the same way. A probability map cannot tell a road broken by trees from a road that really stops, so each fix on one side made an error on the other.</p>
+      <p>So the network gets two more outputs, trained from the label graph: junctions and true road ends. A dead end with a predicted end nearby is kept. One without is treated as a break: it is bridged to the road ahead, or pruned if short.</p>
+      <ul class="facts">
+        <li><span class="v">+0.016</span><span>to <strong>+0.020</strong> on three different models, each significant on the test tiles</span></li>
+        <li><span class="v">½</span><span>broken-link loss halves (0.077 → 0.037) and spurious roads fall too</span></li>
+        <li><span class="v">44 %</span><span>of labelled road ends are found, and only 25 % of detections are real. A mediocre map is still enough to decide where bridging is safe.</span></li>
+      </ul>
+      <p>What did not help: native resolution or three times more context. Every variant landed between 0.62 and 0.64.</p>
+      <div class="mapnote">On the map: the tile where this helps most. <span class="sw" style="background:var(--plain)"></span>plain extraction, 0.666 · <span class="sw" style="background:var(--accent)"></span>end-aware, 0.842 · <span class="sw" style="background:var(--ov)"></span>predicted road ends.</div>
+    </section>
+
+    <section class="chapter" data-ch="final">
+      <div class="kicker"><b>09</b> Result</div>
+      <h2>Five models and end-aware extraction lead albu by 0.025</h2>
+      <p>Every 2018 winner averaged several models, so we did the same with the five road models already trained. Averaging adds 0.011, and the end-aware extraction adds another 0.014 on top.</p>
+      <div class="chart" id="chartC"></div>
+      <details class="table"><summary>Show as table</summary><div class="tablewrap" id="tableC"></div></details>
+      <p>The lead over albu's rerun is <strong>+0.025</strong>, with a 95 % interval of +0.009 to +0.040 on identical tiles. It comes from Khartoum (+0.08), Shanghai (+0.02) and Vegas (+0.01).</p>
+      <p>One caution: the best <em>single</em> model is 0.641, not significantly above 0.636. Only the ensemble result is solid.</p>
+      <div class="mapnote">On the map: a Shanghai tile, <span class="sw" style="background:var(--accent)"></span>ours 0.785 against <span class="sw" style="background:var(--s2)"></span>albu 0.670.</div>
+    </section>
+
+    <section class="chapter" data-ch="cost">
+      <div class="kicker"><b>10</b> Cost and caveats</div>
+      <h2>About $70 of GPU time for the whole roads study</h2>
+      <div class="stats">
+        <div class="stat"><div class="n">$28</div><div class="l">albu's code: four folds, 2.7 h each on an A100</div></div>
+        <div class="stat"><div class="n">$27</div><div class="l">six building, road and shared models</div></div>
+        <div class="stat"><div class="n">$14</div><div class="l">five road-model variants</div></div>
+        <div class="stat"><div class="n">$2.63</div><div class="l">the single road model that ties 2018</div></div>
+      </div>
+      <ul class="facts">
+        <li><span class="v">tiles</span><span>The official test labels were never released. Test tiles come from the training release, so only the rerun is like for like.</span></li>
+        <li><span class="v">scorer</span><span>APLS is a rewrite. Every entry here is scored the same way.</span></li>
+        <li><span class="v">rerun</span><span>albu's source is unchanged, but his weights are retrained in a newer environment.</span></li>
+        <li><span class="v">noise</span><span>Run-to-run variation was not measured. Read single-model gaps under 0.015 as noise.</span></li>
+      </ul>
+    </section>
+
+    <section class="chapter" data-ch="explore">
+      <div class="kicker"><b>11</b> Explore</div>
+      <h2>Ten test tiles, every layer</h2>
+      <p>Each city's tile is the median one by score, so these are typical results, not the best. The panel lists each layer's APLS on the tile in view.</p>
+      <div class="tilebtns" id="tilebtns"></div>
+      <p>Code and write-up: <a href="https://github.com/dlindenbaum/Spacenet-Speedrun" target="_blank" rel="noopener">github.com/dlindenbaum/Spacenet-Speedrun</a>, README sections 13 and 13b. The buildings story: <a href="https://huggingface.co/spaces/Rootkit29/spacenet-speedrun" target="_blank" rel="noopener">huggingface.co/spaces/Rootkit29/spacenet-speedrun</a>.</p>
+    </section>
+
+    <footer class="foot">Imagery and labels: SpaceNet 2, 3 and 5 (Maxar, CosmiQ Works), CC BY-SA 4.0. 2018 solution: albu, SpaceNetChallenge/RoadDetector. All imagery and vectors on this page are served next to it.</footer>
+  </main>
+
+  <div class="mapwrap">
+    <div id="map" role="img" aria-label="Satellite test tile with labelled roads and predicted road graphs"></div>
+    <div class="panel" id="panel">
+      <h3>Layers <button type="button" id="panelToggle" aria-expanded="true">Hide</button></h3>
+      <div class="body">
+        <select class="tile" id="tileSel" aria-label="Test tile"></select>
+        <div id="layerList"></div>
+      </div>
+    </div>
+    <div class="tip" id="tip" hidden></div>
+    <div class="status" id="status">Loading…</div>
+  </div>
+</div>
+<div class="charttip" id="charttip" hidden></div>
+
+<script src="https://unpkg.com/deck.gl@9.1.12/dist.min.js"></script>
+<script>
+// ---------------------------------------------------------------- tile viewer (deck.gl, pixel coordinates)
+(async function () {
+  const $ = (id) => document.getElementById(id);
+  const css = getComputedStyle(document.documentElement);
+  const tok = (n) => css.getPropertyValue(n).trim();
+  const hex = (h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+  const mapEl = $("map"), statusEl = $("status"), tipEl = $("tip"), panel = $("panel"), pt = $("panelToggle");
+  let D;
+  try { D = await (await fetch("data.json")).json(); }
+  catch (e) { statusEl.textContent = "The tiles did not load. The story and charts still work."; return; }
+  if (!window.deck) { statusEl.textContent = "The map library did not load. The story and charts still work."; return; }
+
+  // key: [label, colour token, line width in tile pixels]
+  const LINES = {
+    gt: ["SpaceNet road labels", "--gt", 10], final: ["Ours: 5 models, end-aware", "--accent", 4.5],
+    plain: ["Ours: 5 models, plain", "--plain", 4.5], single: ["Ours: single model", "--s1", 4.5],
+    albu: ["albu 2018, his code", "--s2", 4.5], shared: ["Shared model, roads", "--shared", 4.5],
+    sn3only: ["SpaceNet 3 model", "--s2", 4.5], sn5only: ["SpaceNet 5 specialist", "--s1", 4.5],
+  };
+  const EXTRA = { ends: ["Predicted road ends", "--ov"], chips: ["Building chips by split", "--s2"],
+    bgt: ["Building labels", "--gt"], bpred: ["Shared model, buildings", "--accent"] };
+  const ORDER = ["chips", "bgt", "bpred", "ends", "gt", "albu", "sn3only", "single", "sn5only", "plain", "shared", "final"];
+  const SPLITC = { val: "#e76624", train: "#338ced", held: "#338ced", tune: "#9887ef" };
+  const byRole = (r) => D.order.find((i) => D.tiles[i].roles.some((x) => x === r));
+  const T = { vegas: byRole("median:Vegas"), paris: byRole("median:Paris"), shanghai: byRole("median:Shanghai"),
+    khartoum: byRole("median:Khartoum"), split: byRole("split"), ends: byRole("ends"), ours: byRole("ours_ahead"),
+    albu: byRole("albu_ahead"), moscow: byRole("transfer:Moscow"), mumbai: byRole("transfer:Mumbai") };
+  const CHAPTERS = {
+    split: [T.split, ["chips", "bgt", "gt"]], score: [T.vegas, ["gt", "single"]], first: [T.shanghai, ["gt", "single"]],
+    shared: [T.split, ["gt", "shared", "bpred"]], transfer: [T.moscow, ["gt", "sn3only", "shared"]],
+    review: [T.khartoum, ["gt", "single"]], albu: [T.albu, ["gt", "albu", "final"]],
+    ends: [T.ends, ["gt", "plain", "final", "ends"]], final: [T.ours, ["gt", "albu", "final"]],
+    cost: [T.ours, ["gt", "final"]], explore: [T.vegas, ["gt", "albu", "final"]],
+  };
+  const NAMES = { Vegas: "Las Vegas", Paris: "Paris", Shanghai: "Shanghai", Khartoum: "Khartoum", Moscow: "Moscow", Mumbai: "Mumbai" };
+  const tileName = (i) => {
+    const t = D.tiles[i], r = t.roles[0];
+    const what = r.startsWith("median") ? "median tile" : r === "split" ? "chips and labels" : r === "ends" ? "end-aware helps most"
+      : r === "ours_ahead" ? "ours ahead" : r === "albu_ahead" ? "albu ahead" : "new city";
+    return `${NAMES[t.city]} · ${what}`;
+  };
+  const state = { tile: T.vegas, on: new Set(["gt", "final"]), viewState: null };
+  const available = (t) => ORDER.filter((k) => (LINES[k] ? t.lines[k] : k === "ends" ? t.ds === "sn3" : k === "chips" ? !!t.chips : (t[k] || []).length));
+
+  function fit() {
+    const w = mapEl.clientWidth || 800, h = mapEl.clientHeight || 600, s = D.tiles[state.tile].size;
+    state.viewState = { target: [s / 2, s / 2, 0], zoom: Math.log2(Math.min(w, h) / s) - 0.06, minZoom: -3, maxZoom: 4 };
+  }
+  fit();
+  const deckgl = new deck.Deck({
+    parent: mapEl, views: new deck.OrthographicView({ id: "tile", flipY: true }), controller: true, viewState: state.viewState, layers: [],
+    onViewStateChange: ({ viewState }) => { state.viewState = viewState; deckgl.setProps({ viewState }); },
+    onHover: (info) => {
+      const k = info.layer && info.layer.id.split(":")[0];
+      if (!info.picked || !LINES[k]) { tipEl.hidden = true; return; }
+      const a = D.tiles[state.tile].apls[k];
+      tipEl.innerHTML = `<b>${LINES[k][0]}</b>` + (a != null ? `APLS on this tile <span>${a.toFixed(3)}</span>` : "the reference every graph is scored against");
+      tipEl.hidden = false; tipEl.style.left = Math.min(info.x + 14, mapEl.clientWidth - 250) + "px"; tipEl.style.top = info.y + 14 + "px";
+    },
+    getCursor: ({ isDragging }) => (isDragging ? "grabbing" : "grab"),
+  });
+
+  function render() {
+    const id = state.tile, t = D.tiles[id], s = t.size, B = [0, s, s, 0], L = [];
+    L.push(new deck.BitmapLayer({ id: "img:" + id, image: `tiles/${id}.jpg`, bounds: B, tintColor: [205, 205, 205] }));
+    for (const k of ORDER) {
+      if (!state.on.has(k)) continue;
+      if (k === "chips" && t.chips) {
+        L.push(new deck.PolygonLayer({ id: "chips:" + id, data: t.chips.filter((c) => c.id),
+          getPolygon: (c) => [[c.c * 650 + 6, c.r * 650 + 6], [c.c * 650 + 644, c.r * 650 + 6], [c.c * 650 + 644, c.r * 650 + 644], [c.c * 650 + 6, c.r * 650 + 644]],
+          filled: true, getFillColor: (c) => [...hex(SPLITC[c.split] || "#73808a"), 38], stroked: true,
+          getLineColor: (c) => [...hex(SPLITC[c.split] || "#73808a"), 255], getLineWidth: 7, lineWidthUnits: "common", lineWidthMinPixels: 1.5 }));
+      } else if ((k === "bgt" || k === "bpred") && t[k] && t[k].length) {
+        const c = hex(tok(EXTRA[k][1]));
+        L.push(new deck.PolygonLayer({ id: k + ":" + id, data: t[k], getPolygon: (d) => d, filled: k === "bpred", getFillColor: [...c, 110],
+          stroked: true, getLineColor: [...c, 255], getLineWidth: k === "bgt" ? 2.5 : 1.5, lineWidthUnits: "common", lineWidthMinPixels: 1 }));
+      } else if (k === "ends" && t.ds === "sn3") {
+        L.push(new deck.BitmapLayer({ id: "ends:" + id, image: `ends/${id}.png`, bounds: B }));
+      } else if (LINES[k] && t.lines[k]) {
+        const c = hex(tok(LINES[k][1]));
+        L.push(new deck.PathLayer({ id: k + ":" + id, data: t.lines[k], getPath: (d) => d, getColor: [...c, k === "gt" ? 215 : 255],
+          getWidth: LINES[k][2], widthUnits: "common", widthMinPixels: k === "gt" ? 3 : 1.6, capRounded: true, jointRounded: true, pickable: true }));
+      }
+    }
+    deckgl.setProps({ layers: L });
+    const a = t.apls, parts = Object.keys(a).filter((k) => state.on.has(k)).map((k) => `${LINES[k][0].replace("Ours: ", "ours, ")} ${a[k].toFixed(3)}`);
+    statusEl.textContent = `${NAMES[t.city]} · ${id.replace(/^AOI_\d_[A-Za-z]+_/, "")} · 0.3 m` + (parts.length ? " · APLS here: " + parts.join(" · ") : "");
+  }
+
+  function drawPanel() {
+    const t = D.tiles[state.tile];
+    $("tileSel").value = state.tile;
+    $("layerList").innerHTML = available(t).map((k) => {
+      const [label, token] = LINES[k] || EXTRA[k], a = t.apls[k];
+      return `<label><input type="checkbox" id="L-${k}" data-k="${k}" ${state.on.has(k) ? "checked" : ""}><span class="sw" style="background:var(${token})"></span>${label}<span class="cnt">${a != null ? a.toFixed(2) : ""}</span></label>`;
+    }).join("");
+  }
+  function show(tile, on) {
+    const changed = tile !== state.tile;
+    state.tile = tile; state.on = new Set(on.filter((k) => available(D.tiles[tile]).includes(k)));
+    if (changed) { fit(); deckgl.setProps({ viewState: state.viewState }); }
+    drawPanel(); render();
+  }
+  $("tileSel").innerHTML = D.order.map((i) => `<option value="${i}">${tileName(i)}</option>`).join("");
+  $("tileSel").addEventListener("change", (e) => {
+    const t = D.tiles[e.target.value];
+    show(e.target.value, t.ds === "sn5" ? ["gt", "sn3only", "shared"] : ["gt", "albu", "final"]);
+  });
+  $("layerList").addEventListener("change", (e) => {
+    const k = e.target.dataset.k; if (!k) return;
+    e.target.checked ? state.on.add(k) : state.on.delete(k); render();
+  });
+  $("tilebtns").innerHTML = D.order.map((i) => `<button type="button" data-tile="${i}">${tileName(i)}</button>`).join("");
+  $("tilebtns").addEventListener("click", (e) => {
+    const i = e.target.dataset.tile; if (!i) return;
+    show(i, D.tiles[i].ds === "sn5" ? ["gt", "sn3only", "shared"] : ["gt", "albu", "final"]);
+  });
+  addEventListener("resize", () => { fit(); deckgl.setProps({ viewState: state.viewState }); });
+
+  const mobile = () => matchMedia("(max-width: 820px)").matches;
+  function setPanel(open) {
+    if (mobile()) panel.classList.toggle("open-mobile", open); else panel.classList.toggle("collapsed", !open);
+    pt.textContent = open ? "Hide" : "Show"; pt.setAttribute("aria-expanded", String(open));
+  }
+  setPanel(!mobile());
+  pt.addEventListener("click", () => setPanel(pt.getAttribute("aria-expanded") !== "true"));
+
+  // ---------------------------------------------------------------- chapters drive the viewer
+  const chapters = [...document.querySelectorAll(".chapter")];
+  let active = null;
+  function activate(el) {
+    if (active === el) return;
+    active?.classList.remove("active"); active = el; el.classList.add("active");
+    const c = CHAPTERS[el.dataset.ch];
+    if (c) show(c[0], c[1]);
+  }
+  const io = new IntersectionObserver((entries) => {
+    const vis = entries.filter((e) => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+    if (vis.length) activate(vis[0].target);
+  }, { root: mobile() ? null : $("story"), rootMargin: mobile() ? "-55% 0px -30% 0px" : "-30% 0px -55% 0px" });
+  chapters.forEach((c) => io.observe(c));
+  show(T.vegas, ["gt", "final"]);
+})();
+
+// ---------------------------------------------------------------- charts (inline SVG, one x scale per chart)
+(function () {
+  const css = getComputedStyle(document.documentElement);
+  const C = { s1: css.getPropertyValue("--s1").trim(), s2: css.getPropertyValue("--s2").trim(), s3: css.getPropertyValue("--s3").trim(), accent: css.getPropertyValue("--accent").trim() };
+  const tip = document.getElementById("charttip");
+  function bindTips(svg) {
+    svg.addEventListener("mousemove", (e) => {
+      const t = e.target.closest("[data-tip]");
+      if (!t) { tip.hidden = true; return; }
+      tip.innerHTML = t.dataset.tip; tip.hidden = false;
+      tip.style.left = Math.min(e.clientX + 12, innerWidth - 220) + "px"; tip.style.top = e.clientY + 12 + "px";
+    });
+    svg.addEventListener("mouseleave", () => (tip.hidden = true));
+  }
+  const fmt = (v) => v.toFixed(3);
+  const NS = "http://www.w3.org/2000/svg";
+  function el(tag, attrs, parent) { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); parent && parent.appendChild(e); return e; }
+  function axis(svg, x0, x1, y0, y1, max, ticks) {
+    const g = el("g", { class: "grid" }, svg);
+    ticks.forEach((t) => {
+      const x = x0 + (t / max) * (x1 - x0);
+      el("line", { x1: x, x2: x, y1: y0, y2: y1 }, g);
+      el("text", { x, y: y1 + 13, "text-anchor": "middle" }, g).textContent = t.toFixed(1);
+    });
+  }
+  function legend(host, items) {
+    const d = document.createElement("div"); d.className = "legend";
+    d.innerHTML = items.map(([c, n]) => `<span><i style="background:${c}"></i>${n}</span>`).join("");
+    host.appendChild(d);
+  }
+  function table(host, head, rows) {
+    host.innerHTML = `<table><thead><tr>${head.map((h) => `<th>${h}</th>`).join("")}</tr></thead><tbody>${rows.map((r) => `<tr>${r.map((c, i) => `<td class="${i ? "num" : ""}">${c}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
+  }
+  function note(host, text) { const n = document.createElement("div"); n.className = "note"; n.textContent = text; host.appendChild(n); }
+
+  // A: per city, single model vs the 2018 leaderboard
+  const cities = ["Vegas", "Paris", "Shanghai", "Khartoum", "Overall"];
+  const A = { "Ours, single model (our test tiles)": [0.789, 0.539, 0.586, 0.631, 0.636], "albu, 2018 leaderboard (official test)": [0.798, 0.604, 0.654, 0.609, 0.666] };
+  const AC = { "Ours, single model (our test tiles)": C.s1, "albu, 2018 leaderboard (official test)": C.s2 };
+  (function () {
+    const host = document.getElementById("chartA");
+    legend(host, Object.keys(A).map((k) => [AC[k], k]));
+    const w = 420, lw = 70, bh = 9, gap = 2, grp = 2 * (bh + gap) + 10, h = cities.length * grp + 22, max = 1.0, x0 = lw, x1 = w - 40;
+    const svg = el("svg", { viewBox: `0 0 ${w} ${h}`, role: "img", "aria-label": "APLS per city, our single model against the 2018 leaderboard" }, host);
+    axis(svg, x0, x1, 0, cities.length * grp, max, [0, 0.2, 0.4, 0.6, 0.8, 1.0]);
+    cities.forEach((c, ci) => {
+      el("text", { x: lw - 8, y: ci * grp + 16, "text-anchor": "end" }, svg).textContent = c;
+      Object.keys(A).forEach((k, si) => {
+        const v = A[k][ci], y = ci * grp + 3 + si * (bh + gap), bw = (v / max) * (x1 - x0);
+        el("rect", { x: x0, y, width: bw, height: bh, rx: 2, fill: AC[k], "data-tip": `${c} · ${k}<br>APLS <span>${fmt(v)}</span>` }, svg);
+        el("text", { x: x0 + bw + 5, y: y + 8, class: "v" }, svg).textContent = fmt(v);
+      });
+    });
+    bindTips(svg);
+    note(host, "APLS, mean over tiles per city; overall is the mean of the four cities. The two rows are scored on different tiles, which is the problem chapter 06 takes up.");
+    table(document.getElementById("tableA"), ["City", "Ours, single", "albu 2018 leaderboard"], cities.map((c, i) => [c, fmt(A["Ours, single model (our test tiles)"][i]), fmt(A["albu, 2018 leaderboard (official test)"][i])]));
+  })();
+
+  // B: one set of predictions, five readings of the official scorer
+  const Bd = [["Control points every 50 m, all edges (ours)", 0.636], ["… and tiles with no prediction skipped", 0.657],
+    ["50 m, curved edges only (library default)", 0.580], ["200 m, curved edges only (command line)", 0.576], ["Graph nodes only", 0.573]];
+  (function () {
+    const host = document.getElementById("chartB");
+    const w = 420, lw = 232, rh = 22, h = Bd.length * rh + 24, max = 0.8, x0 = lw, x1 = w - 40;
+    const svg = el("svg", { viewBox: `0 0 ${w} ${h}`, role: "img", "aria-label": "The same predictions scored under five readings of the official scorer" }, host);
+    axis(svg, x0, x1, 0, Bd.length * rh, max, [0, 0.4, 0.8]);
+    Bd.forEach(([n, v], i) => {
+      const y = i * rh + 5, bw = (v / max) * (x1 - x0);
+      el("text", { x: lw - 8, y: y + 10, "text-anchor": "end" }, svg).textContent = n;
+      el("rect", { x: x0, y, width: bw, height: 12, rx: 2, fill: C.s1, "data-tip": `${n}<br>APLS <span>${fmt(v)}</span>` }, svg);
+      el("text", { x: x0 + bw + 5, y: y + 10, class: "v" }, svg).textContent = fmt(v);
+    });
+    bindTips(svg);
+    note(host, "One model's predictions on the 599 test tiles. Only the scorer's settings change, all of them taken from the official code.");
+    table(document.getElementById("tableB"), ["Scorer setting", "APLS"], Bd.map(([n, v]) => [n, fmt(v)]));
+  })();
+
+  // C: head to head on identical tiles, with 95 % intervals
+  const Cd = [["ResNet34, one model, our framework", 0.587, 0.560, 0.613, "s2"], ["albu 2018, his code, 4 models", 0.636, 0.613, 0.658, "s2"],
+    ["Ours, one model", 0.636, 0.611, 0.661, "s1"], ["Ours, one model + end-aware", 0.641, 0.615, 0.667, "s1"],
+    ["Ours, 5 models", 0.648, 0.624, 0.672, "s1"], ["Ours, 5 models + end-aware", 0.661, 0.637, 0.686, "accent"]];
+  (function () {
+    const host = document.getElementById("chartC");
+    legend(host, [[C.s2, "2018 recipe"], [C.s1, "2026"], [C.accent, "2026, final"]]);
+    const w = 420, lw = 190, rh = 22, h = Cd.length * rh + 24, max = 0.8, x0 = lw, x1 = w - 44;
+    const svg = el("svg", { viewBox: `0 0 ${w} ${h}`, role: "img", "aria-label": "APLS on the same 599 test tiles, with 95 percent intervals" }, host);
+    axis(svg, x0, x1, 0, Cd.length * rh, max, [0, 0.4, 0.8]);
+    Cd.forEach(([n, v, lo, hi, s], i) => {
+      const y = i * rh + 5, X = (t) => x0 + (t / max) * (x1 - x0);
+      el("text", { x: lw - 8, y: y + 10, "text-anchor": "end" }, svg).textContent = n;
+      el("rect", { x: x0, y, width: X(v) - x0, height: 12, rx: 2, fill: C[s], "data-tip": `${n}<br>APLS <span>${fmt(v)}</span><br>95 % interval <span>${fmt(lo)}–${fmt(hi)}</span>` }, svg);
+      el("line", { x1: X(lo), x2: X(hi), y1: y + 6, y2: y + 6, class: "ci" }, svg);
+      el("text", { x: X(hi) + 5, y: y + 10, class: "v" }, svg).textContent = fmt(v);
+    });
+    bindTips(svg);
+    note(host, "Same 599 SpaceNet 3 test tiles, same scorer. Whiskers are bootstrap 95 % intervals over tiles. The final entry's lead over albu is paired: +0.025 (+0.009 to +0.040).");
+    table(document.getElementById("tableC"), ["Entry", "APLS", "95 % interval"], Cd.map(([n, v, lo, hi]) => [n, fmt(v), `${fmt(lo)}–${fmt(hi)}`]));
+  })();
+})();
+</script>

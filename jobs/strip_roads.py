@@ -28,6 +28,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 import rasterio
+import rasterio.errors
 import torch
 from rasterio.windows import Window
 
@@ -176,8 +177,16 @@ def main():
         def read(rc):
             r, c = rc
             t = time.time()
-            with rasterio.Env(**SE.ENV), rasterio.open(vrt) as s:
-                arr = s.read(window=Window(c - MARGIN, r - MARGIN, WIN, WIN), boundless=True, fill_value=0)
+            for k in range(6):  # transient S3 read errors happen over a 70-minute run; retry with backoff
+                try:
+                    with rasterio.Env(**SE.ENV), rasterio.open(vrt) as s:
+                        arr = s.read(window=Window(c - MARGIN, r - MARGIN, WIN, WIN), boundless=True, fill_value=0)
+                    break
+                except rasterio.errors.RasterioIOError:
+                    if k == 5:
+                        raise
+                    log("read retry", rc, k + 1)
+                    time.sleep(5 * (k + 1))
             return rc, arr, time.time() - t
 
         pool = ProcessPoolExecutor(a.workers)

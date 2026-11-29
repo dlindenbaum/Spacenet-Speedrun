@@ -991,6 +991,11 @@ WorldView-3 strip, as was done for buildings in section 10 (`jobs/strip_roads.py
   boundary are snapped to their neighbour's within 2.5 m, so roads continue across window edges (14,327 joins).
 * **3,998 km of road in 74,838 segments, 67 min on one A100, $2.81.** Output: GeoParquet 1.1 in the bucket
   (`strip_roads/aoi_2_vegas_roads.parquet`, 4.9 MB).
+* **Best run** (`--tag _best`, the five main-road ensemble members of 13d): 3,999 km in 76,035 segments for every
+  road, and a second network of 2,821 km in 38,993 segments for main roads only, 74 min on one A100, $3.09
+  (`strip_roads/aoi_2_vegas_roads_best.parquet`, `aoi_2_vegas_main_roads_best.parquet`). A first attempt failed at 75 %
+  on a transient S3 read error ($2.60); reads now retry. Its every-road agreement with OpenStreetMap is unchanged
+  (0.748 unseen, 0.757 calibration, 0.827 against SpaceNet; `results/roads/strip_vs_overture_best.json`).
 
 **Reference.** Overture Maps road segments (release 2026-11-18), which in this area are 97 % OpenStreetMap and 3 %
 TomTom. "Drivable" excludes footways, paths, cycleways, steps, pedestrian ways and tracks. Measures on 1,300 px
@@ -1039,6 +1044,24 @@ and has no service roads at all.
 * **+0.091 (paired 95 % CI +0.065 to +0.118).** The gain is where "unclassified" is common (Vegas +0.14, Shanghai
   +0.17) and absent in Paris.
 * **The all-road output is unaffected:** 0.621 on all roads, within noise of the other single models (0.62–0.64).
+* **Five-model ensemble** (`rn_s15_kp_major`, `_b`, `rn_512_kp_major`, `rn_1024_kp_major`, `_b`; four more runs,
+  $13.18), averaged and tuned as in 13b (`scripts/road_ensemble.py`):
+
+| 5-model ensemble, SN3 test | Vegas | Paris | Shanghai | Khartoum | **APLS** |
+|---|---|---|---|---|---|
+| All roads, end-aware extraction (599 tiles) | 0.808 | 0.579 | 0.603 | 0.655 | **0.661** |
+| Main roads only: main-road output (487 tiles) | 0.797 | 0.582 | 0.545 | 0.681 | **0.651** |
+| Main roads only: all-road output | 0.639 | 0.587 | 0.343 | 0.568 | 0.534 |
+
+  * **All roads: 0.661, equal to the previous best ensemble.** Adding the fourth output costs nothing.
+  * **Main roads: +0.117 over the all-road output (paired 95 % CI +0.092 to +0.141),** and +0.024 [0.011, 0.039] over
+    the single main-road model.
+  * **Run-to-run noise:** identical runs (`_b`) differ by 0.01–0.02 APLS, so single-model differences of that size are
+    not significant.
+  * **On the whole strip (13c best run), checked on 210 Vegas test tiles:** the main-road network scores 0.817 against
+    SpaceNet's main-road labels, where OpenStreetMap without service roads scores 0.701. On 95 unlabelled windows it
+    agrees with OpenStreetMap-without-service at 0.722 (precision 0.91, recall 0.85), slightly above the every-road
+    network on the same comparison (0.713; precision 0.86).
 * **Limits:** the type cannot separate parking aisles from alleys or access roads, and "unclassified" is not a parking
   class outside Vegas. For a strict parking-aisle filter the only source with that tag is OpenStreetMap.
 
@@ -1211,7 +1234,8 @@ session ran from 2026-11-26 00:47 to 2026-11-27 14:40 UTC.
 | Smoke tests and checks | 6 | – | $0.00 |
 
 Sections 13 and 13b (roads, the shared model, the albu rerun) were run later, in a separate session: about $27.5 and
-$42 of Hugging Face compute, itemised in those sections. They are not included in the totals above.
+$42 of Hugging Face compute, itemised in those sections. Sections 13c and 13d added about $25 (the strip runs, five
+main-road models, ensemble probability dumps). They are not included in the totals above.
 
 **Hugging Face, by hardware.**
 

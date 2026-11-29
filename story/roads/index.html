@@ -162,7 +162,7 @@ ol.take li::marker { color: var(--accent); font-family: var(--f-mono); }
         <div class="stat" role="listitem"><div class="n">0.636</div><div class="l">the 2018 winner's code, rerun on our test images</div></div>
         <div class="stat" role="listitem"><div class="n">0.636</div><div class="l">one 2026 AI model, same images: a tie</div></div>
         <div class="stat hl" role="listitem"><div class="n">0.661</div><div class="l">our final system, five models averaged</div></div>
-        <div class="stat" role="listitem"><div class="n">$76</div><div class="l">total GPU cost of the whole study</div></div>
+        <div class="stat" role="listitem"><div class="n">$95</div><div class="l">total GPU cost of the whole study</div></div>
       </div>
       <h3>What we learned</h3>
       <ol class="take">
@@ -170,8 +170,8 @@ ol.take li::marker { color: var(--accent); font-family: var(--f-mono); }
         <li><strong>The one idea that worked was teaching the AI where roads end</strong> (more below).</li>
         <li><strong>One model can map buildings and roads together</strong> for a small loss of accuracy, but training them together does not make either better.</li>
         <li><strong>Roads don't travel well.</strong> A model trained on four cities found almost no roads in snowy Moscow.</li>
-        <li><strong>The same model can also draw main roads only</strong>, leaving out parking lanes and driveways, at no cost to the full map.</li>
-        <li><strong>It scales to a whole city.</strong> The final system mapped 4,000 km of Las Vegas roads in about an hour for under $3. On streets nobody had checked, it agrees with OpenStreetMap as well as where we could check it.</li>
+        <li><strong>The same model can also draw main roads only</strong>, leaving out parking lanes and driveways, at no cost to the full map. Scored on main roads, that map beats the every-road map by 0.12.</li>
+        <li><strong>It scales to a whole city.</strong> The final system mapped 4,000 km of Las Vegas roads, and a 2,800 km main-roads map alongside, in about an hour for $3. On streets nobody had checked, it agrees with OpenStreetMap as well as where we could check it.</li>
       </ol>
     </section>
 
@@ -291,11 +291,12 @@ ol.take li::marker { color: var(--accent); font-family: var(--f-mono); }
       <h2>4,000 km of Las Vegas roads in an hour</h2>
       <p>The test images are small squares. To see a real road network, we ran the final system over the entire satellite image they were cut from: a strip about 15 by 16 km.</p>
       <ul class="facts">
-        <li><span class="v">3,998</span><span>km of road found, in 67 minutes of cloud GPU time</span></li>
-        <li><span class="v">$2.81</span><span>total cost of the run</span></li>
+        <li><span class="v">3,999</span><span>km of road found, in 74 minutes of cloud GPU time</span></li>
+        <li><span class="v">2,821</span><span>km of it main roads, drawn by the same run</span></li>
+        <li><span class="v">$3.09</span><span>total cost of the run</span></li>
       </ul>
       <p>To judge it where no answer key exists, we compared it with <strong>OpenStreetMap</strong>, the volunteer-built world map (here via Overture Maps, which takes 97 % of its Las Vegas roads from OpenStreetMap).</p>
-      <div class="mapnote">On the map: the whole strip. <span class="sw" style="background:var(--accent)"></span>our road network · <span class="sw" style="background:var(--ov)"></span>OpenStreetMap. Pink without teal is a road only OpenStreetMap has. Zoom in with the mouse or by pinching.</div>
+      <div class="mapnote">On the map: the whole strip. <span class="sw" style="background:var(--accent)"></span>our road network · <span class="sw" style="background:var(--ov)"></span>OpenStreetMap. Pink without teal is a road only OpenStreetMap has. Turn on <span class="sw" style="background:var(--mainc)"></span>main roads in the panel. Zoom in with the mouse or by pinching.</div>
     </section>
 
     <section class="chapter" data-ch="stripzoom">
@@ -316,21 +317,21 @@ ol.take li::marker { color: var(--accent); font-family: var(--f-mono); }
       <div class="kicker"><b>12</b> Main roads only</div>
       <h2>A second map without the parking lots</h2>
       <p>SpaceNet's answer key also draws parking-lot lanes and driveways. That's right for some uses, but a navigation map usually wants streets only.</p>
-      <p>The labels record each road's type, and in Las Vegas the type "unclassified" turned out to be mostly parking lanes and service roads. So we trained a model that draws two maps at once: every road, and main roads only.</p>
+      <p>The labels record each road's type, and in Las Vegas the type "unclassified" turned out to be mostly parking lanes and service roads. So we trained models that draw two maps at once: every road, and main roads only. The final system averages five of them.</p>
       <ul class="facts">
-        <li><span class="v">0.63</span><span>main-roads map, scored against main roads only</span></li>
-        <li><span class="v">0.54</span><span>the every-road map, scored the same way</span></li>
-        <li><span class="v">+0.09</span><span>gain, with 95 % confidence between +0.06 and +0.12; largest in Las Vegas and Shanghai</span></li>
+        <li><span class="v">0.65</span><span>main-roads map, scored against main roads only</span></li>
+        <li><span class="v">0.53</span><span>the every-road map, scored the same way</span></li>
+        <li><span class="v">+0.12</span><span>gain, with 95 % confidence between +0.09 and +0.14; largest in Las Vegas and Shanghai</span></li>
       </ul>
-      <p>The every-road map lost nothing by sharing the model. One limit: the road types can't separate parking lanes from alleys and delivery roads, and "unclassified" means different things in different cities.</p>
-      <div class="mapnote">On the map: a Las Vegas image full of parking lots. <span class="sw" style="background:var(--gt)"></span>true main roads · <span class="sw" style="background:var(--plain)"></span>our every-road map, 0.10 here · <span class="sw" style="background:var(--accent)"></span>our main-roads map, 0.94.</div>
+      <p>The every-road map lost nothing by sharing the model: 0.661, the same as before. On the Las Vegas test images, the whole-strip main-roads map matches SpaceNet's main roads at 0.82, while OpenStreetMap without its service roads manages 0.70. One limit: the road types can't separate parking lanes from alleys and delivery roads, and "unclassified" means different things in different cities.</p>
+      <div class="mapnote">On the map: a Las Vegas image full of parking lots. <span class="sw" style="background:var(--gt)"></span>true main roads · <span class="sw" style="background:var(--plain)"></span>our every-road map, 0.13 here · <span class="sw" style="background:var(--accent)"></span>our main-roads map, 0.87.</div>
     </section>
 
     <section class="chapter" data-ch="cost">
       <div class="kicker"><b>13</b> Fine print</div>
       <h2>Cost and caveats</h2>
       <ul class="facts">
-        <li><span class="v">$76</span><span>GPU time for everything: $28 rerunning the 2018 code, $2.81 the whole-strip map, $2.43 the main-roads model</span></li>
+        <li><span class="v">$95</span><span>GPU time for everything: $28 rerunning the 2018 code, $15.60 the five main-roads models, $3.09 the whole-strip map (plus $2.60 for a first attempt that hit a storage error)</span></li>
         <li><span class="v">tests</span><span>The official 2018 test answers were never released, so the fair comparison is the rerun, not the leaderboard.</span></li>
         <li><span class="v">scorer</span><span>We rewrote the scoring code, because the original no longer installs. Every entry here is scored the same way.</span></li>
         <li><span class="v">noise</span><span>Differences under about 0.015 between single models may be chance.</span></li>

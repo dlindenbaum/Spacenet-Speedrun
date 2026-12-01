@@ -62,8 +62,9 @@ def rot180(p):
 
 
 class SarDS(torch.utils.data.Dataset):
-    def __init__(self, imgs, masks, crop, n, aug):
+    def __init__(self, imgs, masks, crop, n, aug, pol="all", rot_jitter=0.0, domain_aug=0):
         self.imgs, self.masks, self.crop, self.n, self.aug = imgs, masks, crop, n, aug
+        self.pol, self.rot_jitter, self.domain_aug = pol, rot_jitter, domain_aug
 
     def __len__(self):
         return self.n
@@ -81,7 +82,12 @@ class SarDS(torch.utils.data.Dataset):
             y0, x0 = rng.integers(0, H - src + 1), rng.integers(0, W - src + 1)
             if (img[y0:y0 + src:8, x0:x0 + src:8].max(2) > 0).mean() > 0.3:
                 break
-        im = cv2.resize(img[y0:y0 + src, x0:x0 + src], (self.crop, self.crop), interpolation=cv2.INTER_LINEAR)
+        win = img[y0:y0 + src, x0:x0 + src]
+        if self.pol != "all":  # single polarisation, repeated into the 3 input channels
+            c = {"hh": 0, "vv": 2}.get(self.pol, None)
+            c = c if c is not None else int(rng.choice([0, 2]))
+            win = np.repeat(np.ascontiguousarray(win[..., c:c + 1]), 3, axis=2)
+        im = cv2.resize(win, (self.crop, self.crop), interpolation=cv2.INTER_LINEAR)
         mx0, my0, msrc = int(x0 * T.SCALE), int(y0 * T.SCALE), int(src * T.SCALE)
         mk = cv2.resize(msk[my0:my0 + msrc, mx0:mx0 + msrc], (self.crop, self.crop), interpolation=cv2.INTER_NEAREST)
         if self.aug in ("lr", "all") and rng.random() < 0.5:
@@ -89,7 +95,18 @@ class SarDS(torch.utils.data.Dataset):
         if self.aug == "all":
             r = rng.integers(4)
             im, mk = np.rot90(im, r), np.rot90(mk, r)
+        if self.rot_jitter:  # residual look-direction error of spaceborne scenes after rotating the sensor to the top
+            M = cv2.getRotationMatrix2D((self.crop / 2, self.crop / 2), rng.uniform(-self.rot_jitter, self.rot_jitter), 1)
+            im = cv2.warpAffine(np.ascontiguousarray(im), M, (self.crop, self.crop), flags=cv2.INTER_LINEAR)
+            mk = cv2.warpAffine(np.ascontiguousarray(mk), M, (self.crop, self.crop), flags=cv2.INTER_NEAREST)
+        if self.domain_aug and rng.random() < 0.5:  # coarser resolution (spaceborne ground-range resolution 0.5-0.8 m)
+            f = rng.uniform(1.0, 2.0)
+            sm = cv2.resize(np.ascontiguousarray(im), (int(self.crop / f),) * 2, interpolation=cv2.INTER_AREA)
+            im = cv2.resize(sm, (self.crop, self.crop), interpolation=cv2.INTER_LINEAR)
+        valid = im.max(2, keepdims=True) > 0 if im.ndim == 3 else im > 0
         im = im.astype(np.float32) / 255.0
+        if self.domain_aug and rng.random() < 0.3:  # extra speckle-like noise
+            im = np.clip(im + rng.normal(0, rng.uniform(0.01, 0.04), im.shape).astype(np.float32), 0, 1) * valid
         if rng.random() < 0.8:
             im = np.clip((im - 0.5) * rng.uniform(0.8, 1.2) + 0.5 + rng.uniform(-0.1, 0.1), 0, 1)
             im = im ** rng.uniform(0.8, 1.25)
@@ -171,6 +188,12 @@ def main():
     ap.add_argument("--align", type=int, default=1, help="rotate orientation-1 strips by 180 degrees")
     ap.add_argument("--aug", default="lr", choices=["none", "lr", "all"])
     ap.add_argument("--tune_pct", type=int, default=5)
+    ap.add_argument("--pol", default="all", choices=["all", "hh", "vv", "any"],
+                    help="SAR input: all = HH, (HV+VH)/2, VV; hh / vv = that channel repeated 3x; any = HH or VV at random "
+                         "per training sample (one model for HH and VV sensors)")
+    ap.add_argument("--eval_pol", default="", help="hh / vv for evaluation when --pol any (default vv)")
+    ap.add_argument("--rot_jitter", type=float, default=0.0, help="random rotation (degrees) in training")
+    ap.add_argument("--domain_aug", type=int, default=0, help="spaceborne-style resolution loss and noise in training")
     ap.add_argument("--fuse", type=int, default=0, help="also score multi-look fusion (see module docstring)")
     ap.add_argument("--ensemble", default="", help="extra checkpoints (same encoder/align/aug) averaged at inference")
     ap.add_argument("--workers", type=int, default=10)
@@ -219,12 +242,20 @@ def main():
             log("loaded", s, arr[s].shape, f"{time.time() - t_start:.0f}s")
         pos = {i: (s, k) for s in ("train", "test") for k, i in enumerate(ids[s])}
 
-        def load_img(i):
+        def load_raw(i):
             s, k = pos[i]
             return cv2.resize(np.asarray(arr[s][k]), (TILE, TILE), interpolation=cv2.INTER_CUBIC)
     else:
-        def load_img(i):
+        def load_raw(i):
             return cv2.cvtColor(cv2.imread(str(xds / "images" / f"{i}.png")), cv2.COLOR_BGR2RGB)
+    eval_pol = args.eval_pol or (args.pol if args.pol in ("hh", "vv") else "vv" if args.pol == "any" else "all")
+
+    def load_img(i):  # what the model sees at inference
+        im = load_raw(i)
+        if args.modality == "sar" and eval_pol != "all":
+            c = {"hh": 0, "vv": 2}[eval_pol]
+            im = np.repeat(np.ascontiguousarray(im[..., c:c + 1]), 3, axis=2)
+        return im
 
     gt = {i: [W.loads(w) for w in labels[i]] for i in train_ids + tune_ids + test_ids}
 
@@ -239,14 +270,15 @@ def main():
         from multiprocessing import Pool
 
         with ThreadPoolExecutor(16) as ex:
-            imgs = list(ex.map(load_img, train_ids))
+            imgs = list(ex.map(load_raw, train_ids))
         imgs = [np.ascontiguousarray(im[::-1, ::-1]) if flip(i) else im for i, im in zip(train_ids, imgs)]
         jobs_ = [([rot180(p) for p in gt[i]] if flip(i) else gt[i], (TILE, TILE)) for i in train_ids]
         with Pool(os.cpu_count()) as pool:
             masks = pool.map(T.render_masks, jobs_, chunksize=8)
         masks = [cv2.imencode(".png", m)[1].tobytes() for m in masks]  # ~5 MB raw each at 1.5x; keep RAM low
         log("train set ready", len(imgs), f"{time.time() - t_start:.0f}s")
-        ds = SarDS(imgs, masks, args.crop, args.steps * args.bs, args.aug)
+        ds = SarDS(imgs, masks, args.crop, args.steps * args.bs, args.aug, args.pol if args.modality == "sar" else "all",
+                   args.rot_jitter, args.domain_aug)
         dl = torch.utils.data.DataLoader(ds, batch_size=args.bs, num_workers=args.workers, drop_last=True,
                                          pin_memory=True, persistent_workers=True, prefetch_factor=4)
         opt = torch.optim.AdamW(model.parameters(), lr=args.lr, weight_decay=1e-4)
@@ -354,7 +386,8 @@ def main():
 
     tune_probs = None if args.pp else infer(tune_ids, "tune")
     probs = infer(test_ids, "test")
-    res = {"run": args.run, "modality": args.modality, "align": align, "aug": args.aug, "scale": args.scale,
+    res = {"run": args.run, "modality": args.modality, "pol": args.pol, "eval_pol": eval_pol,
+           "rot_jitter": args.rot_jitter, "domain_aug": args.domain_aug, "align": align, "aug": args.aug, "scale": args.scale,
            "encoder": args.encoder, "init_from": args.init_from, "ensemble": args.ensemble,
            "steps": 0 if args.eval_only else args.steps, "n_train": len(train_ids), "n_tune": len(tune_ids),
            "n_test": len(test_ids), "variants": {}}

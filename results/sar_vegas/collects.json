@@ -1,0 +1,876 @@
+[
+ {
+  "name": "capella_C09_SP_GEO_HH_20231119132416",
+  "sensor": "capella",
+  "date": "2023-11-19",
+  "pol": "HH",
+  "sat_az": 335.9,
+  "incidence": 28.9,
+  "orbit": "ascending",
+  "look": "right",
+  "bbox": [
+   -115.205,
+   36.085,
+   -115.132,
+   36.145
+  ],
+  "res_rg": 0.79,
+  "res_az": 0.56,
+  "url": "https://capella-open-data.s3.amazonaws.com/data/2023/11/19/CAPELLA_C09_SP_GEO_HH_20231119132416_20231119132442/CAPELLA_C09_SP_GEO_HH_20231119132416_20231119132442.tif"
+ },
+ {
+  "name": "umbra_2025-02-11-05-36-22_UMBRA-10",
+  "sensor": "umbra",
+  "url": "https://umbra-open-data-catalog.s3.us-west-2.amazonaws.com/sar-data/tasks/New%20Las%20Vegas%20Stadium%2C%20Nevada%2C%20United%20States/1206a00f-3440-4f19-bfe3-5c6141b05e73/2025-02-11-05-36-22_UMBRA-10/2025-02-11-05-36-22_UMBRA-10_GEC.tif",
+  "date": "2025-02-11",
+  "pol": "VV",
+  "sat_az": 78.62539367608319,
+  "incidence": 44.46259423045454,
+  "orbit": "ascending",
+  "look": "left",
+  "bbox": [
+   -115.20346710721803,
+   36.07248977945153,
+   -115.13808716711597,
+   36.12554917767466
+  ],
+  "res_rg": 0.2499999999459312,
+  "res_az": 0.12500000002910902
+ },
+ {
+  "name": "umbra_2025-10-19-19-18-17_UMBRA-10",
+  "sensor": "umbra",
+  "url": "https://umbra-open-data-catalog.s3.us-west-2.amazonaws.com/sar-data/tasks/New%20Las%20Vegas%20Stadium%2C%20Nevada%2C%20United%20States/15fa76bc-292c-4e80-8355-5bee49dde525/2025-10-19-19-18-17_UMBRA-10/2025-10-19-19-18-17_UMBRA-10_GEC.tif",
+  "date": "2025-10-19",
+  "pol": "VV",
+  "sat_az": 297.6579589477467,
+  "incidence": 43.08804017507252,
+  "orbit": "descending",
+  "look": "left",
+  "bbox": [
+   -115.2082359057676,
+   36.068609166100245,
+   -115.13328730576644,
+   36.129434060590405
+  ],
+  "res_rg": 0.2499999999038281,
+  "res_az": 0.1250000000513969
+ },
+ {
+  "name": "umbra_2025-09-16-06-13-19_UMBRA-08",
+  "sensor": "umbra",
+  "url": "https://umbra-open-data-catalog.s3.us-west-2.amazonaws.com/sar-data/tasks/New%20Las%20Vegas%20Stadium%2C%20Nevada%2C%20United%20States/18732c41-16f3-4a06-8b82-efe5b8d616d8/2025-09-16-06-13-19_UMBRA-08/2025-09-16-06-13-19_UMBRA-08_GEC.tif",
+  "date": "2025-09-16",
+  "pol": "VV",
+  "sat_az": 247.83779542108525,
+  "incidence": 40.32451917675815,
+  "orbit": "ascending",
+  "look": "right",
+  "bbox": [
+   -115.20695378690755,
+   36.069658729954114,
+   -115.13459117167591,
+   36.1283849540443
+  ],
+  "res_rg": 0.2499999998446921,
+  "res_az": 0.12500000008069775
+ },
+ {
+  "name": "umbra_2025-06-17-18-20-39_UMBRA-08",
+  "sensor": "umbra",
+  "url": "https://umbra-open-data-catalog.s3.us-west-2.amazonaws.com/sar-data/tasks/New%20Las%20Vegas%20Stadium%2C%20Nevada%2C%20United%20States/1bd40eed-00b8-4d6c-b26e-67b2bde5202c/2025-06-17-18-20-39_UMBRA-08/2025-06-17-18-20-39_UMBRA-08_GEC.tif",
+  "date": "2025-06-17",
+  "pol": "VV",
+  "sat_az": 88.94432692933486,
+  "incidence": 33.621605988972895,
+  "orbit": "descending",
+  "look": "right",
+  "bbox": [
+   -115.19904492337665,
+   36.07607826295249,
+   -115.14251091715074,
+   36.12195869820721
+  ],
+  "res_rg": 0.24999999973718393,
+  "res_az": 0.12500000013461535
+ },
+ {
+  "name": "umbra_2025-07-16-05-35-58_UMBRA-08",
+  "sensor": "umbra",
+  "url": "https://umbra-open-data-catalog.s3.us-west-2.amazonaws.com/sar-data/tasks/New%20Las%20Vegas%20Stadium%2C%20Nevada%2C%20United%20States/24a09122-f414-4ed9-ab0d-4c44fc15cfb5/2025-07-16-05-35-58_UMBRA-08/2025-07-16-05-35-58_UMBRA-08_GEC.tif",
+  "date": "2025-07-16",
+  "pol": "VV",
+  "sat_az": 87.79812696944008,
+  "incidence": 40.86301815665602,
+  "orbit": "ascending",
+  "look": "left",
+  "bbox": [
+   -115.19958233701057,
+   36.075640320531384,
+   -115.14196970483228,
+   36.1223961202571
+  ],
+  "res_rg": 0.24999999987605256,
+  "res_az": 0.12500000006517495
+ },
+ {
+  "name": "umbra_2025-10-05-18-31-01_UMBRA-08",
+  "sensor": "umbra",
+  "url": "https://umbra-open-data-catalog.s3.us-west-2.amazonaws.com/sar-data/tasks/New%20Las%20Vegas%20Stadium%2C%20Nevada%2C%20United%20States/2b2f5263-2c1e-472b-a86a-307d96f1c9d1/2025-10-05-18-31-01_UMBRA-08/2025-10-05-18-31-01_UMBRA-08_GEC.tif",
+  "date": "2025-10-05",
+  "pol": "VV",
+  "sat_az": 85.87399132644428,
+  "incidence": 37.352127720437906,
+  "orbit": "descending",
+  "look": "right",
+  "bbox": [
+   -115.20046158935503,
+   36.074926875807286,
+   -115.14109027379367,
+   36.12310994395405
+  ],
+  "res_rg": 0.2499999998585379,
+  "res_az": 0.12500000007288736
+ },
+ {
+  "name": "umbra_2025-07-04-06-22-54_UMBRA-10",
+  "sensor": "umbra",
+  "url": "https://umbra-open-data-catalog.s3.us-west-2.amazonaws.com/sar-data/tasks/New%20Las%20Vegas%20Stadium%2C%20Nevada%2C%20United%20States/33f5b04e-2db2-45b6-ba66-84fa882d29dc/2025-07-04-06-22-54_UMBRA-10/2025-07-04-06-22-54_UMBRA-10_GEC.tif",
+  "date": "2025-07-04",
+  "pol": "VV",
+  "sat_az": 248.0364024717888,
+  "incidence": 38.06123788772319,
+  "orbit": "ascending",
+  "look": "right",
+  "bbox": [
+   -115.20690266423092,
+   36.069702115228885,
+   -115.13464608998888,
+   36.12834228100733
+  ],
+  "res_rg": 0.2499999997785355,
+  "res_az": 0.12500000011512347
+ },
+ {
+  "name": "umbra_2025-02-20-05-39-14_UMBRA-10",
+  "sensor": "umbra",
+  "url": "https://umbra-open-data-catalog.s3.us-west-2.amazonaws.com/sar-data/tasks/New%20Las%20Vegas%20Stadium%2C%20Nevada%2C%20United%20States/40ffb9e8-454c-4733-bc62-8187ac438f2d/2025-02-20-05-39-14_UMBRA-10/2025-02-20-05-39-14_UMBRA-10_GEC.tif",
+  "date": "2025-02-20",
+  "pol": "VV",
+  "sat_az": 87.09172090971737,
+  "incidence": 41.23628653704042,
+  "orbit": "ascending",
+  "look": "left",
+  "bbox": [
+   -115.19991084262115,
+   36.07537565225146,
+   -115.14164486906344,
+   36.12266167433656
+  ],
+  "res_rg": 0.24999999986270713,
+  "res_az": 0.12500000007297798
+ },
+ {
+  "name": "umbra_2025-06-10-06-25-42_UMBRA-10",
+  "sensor": "umbra",
+  "url": "https://umbra-open-data-catalog.s3.us-west-2.amazonaws.com/sar-data/tasks/New%20Las%20Vegas%20Stadium%2C%20Nevada%2C%20United%20States/4b789f30-95b3-4eef-b6c7-cc6ac5966e6f/2025-06-10-06-25-42_UMBRA-10/2025-06-10-06-25-42_UMBRA-10_GEC.tif",
+  "date": "2025-06-10",
+  "pol": "VV",
+  "sat_az": 251.8935413662871,
+  "incidence": 44.31256737875686,
+  "orbit": "ascending",
+  "look": "right",
+  "bbox": [
+   -115.20578801250673,
+   36.07060685801971,
+   -115.13576196461231,
+   36.12743682825684
+  ],
+  "res_rg": 0.24999999986975296,
+  "res_az": 0.12500000006917858
+ },
+ {
+  "name": "umbra_2025-10-24-18-41-30_UMBRA-10",
+  "sensor": "umbra",
+  "url": "https://umbra-open-data-catalog.s3.us-west-2.amazonaws.com/sar-data/tasks/New%20Las%20Vegas%20Stadium%2C%20Nevada%2C%20United%20States/4baeb6d5-d287-474f-b7ca-d863ea91d3a2/2025-10-24-18-41-30_UMBRA-10/2025-10-24-18-41-30_UMBRA-10_GEC.tif",
+  "date": "2025-10-24",
+  "pol": "VV",
+  "sat_az": 100.160411091783,
+  "incidence": 38.38460432837782,
+  "orbit": "descending",
+  "look": "right",
+  "bbox": [
+   -115.20298280444125,
+   36.07286937147315,
+   -115.13853891923051,
+   36.125169109461844
+  ],
+  "res_rg": 0.2500000000047456,
+  "res_az": 0.12499999999753474
+ },
+ {
+  "name": "umbra_2025-09-01-17-16-44_UMBRA-05",
+  "sensor": "umbra",
+  "url": "https://umbra-open-data-catalog.s3.us-west-2.amazonaws.com/sar-data/tasks/New%20Las%20Vegas%20Stadium%2C%20Nevada%2C%20United%20States/5a10a787-f868-4c5c-8fb6-a17495ca9308/2025-09-01-17-16-44_UMBRA-05/2025-09-01-17-16-44_UMBRA-05_GEC.tif",
+  "date": "2025-09-01",
+  "pol": "VV",
+  "sat_az": 100.63111136743001,
+  "incidence": 37.18837650504029,
+  "orbit": "descending",
+  "look": "right",
+  "bbox": [
+   -115.20316601788431,
+   36.072720781280125,
+   -115.13835580967067,
+   36.12531781060127
+  ],
+  "res_rg": 0.25000000002037415,
+  "res_az": 0.12499999998951192
+ },
+ {
+  "name": "umbra_2025-07-24-18-50-50_UMBRA-08",
+  "sensor": "umbra",
+  "url": "https://umbra-open-data-catalog.s3.us-west-2.amazonaws.com/sar-data/tasks/New%20Las%20Vegas%20Stadium%2C%20Nevada%2C%20United%20States/720d5f47-3b06-4b2a-af77-75d247ac3196/2025-07-24-18-50-50_UMBRA-08/2025-07-24-18-50-50_UMBRA-08_GEC.tif",
+  "date": "2025-07-24",
+  "pol": "VV",
+  "sat_az": 295.8791644852156,
+  "incidence": 38.62670795968769,
+  "orbit": "descending",
+  "look": "left",
+  "bbox": [
+   -115.20785422061714,
+   36.06891852562078,
+   -115.13366822342395,
+   36.12912452563489
+  ],
+  "res_rg": 0.2499999998739153,
+  "res_az": 0.12500000006582856
+ },
+ {
+  "name": "umbra_2025-10-25-18-36-18_UMBRA-08",
+  "sensor": "umbra",
+  "url": "https://umbra-open-data-catalog.s3.us-west-2.amazonaws.com/sar-data/tasks/New%20Las%20Vegas%20Stadium%2C%20Nevada%2C%20United%20States/736824b6-3256-405a-b317-e87072924342/2025-10-25-18-36-18_UMBRA-08/2025-10-25-18-36-18_UMBRA-08_GEC.tif",
+  "date": "2025-10-25",
+  "pol": "VV",
+  "sat_az": 86.90757391280887,
+  "incidence": 33.687710017287266,
+  "orbit": "descending",
+  "look": "right",
+  "bbox": [
+   -115.19999338742319,
+   36.07530678839667,
+   -115.14155858077729,
+   36.12272982797422
+  ],
+  "res_rg": 0.24999999986094268,
+  "res_az": 0.1250000000710653
+ },
+ {
+  "name": "umbra_2025-10-30-06-16-49_UMBRA-08",
+  "sensor": "umbra",
+  "url": "https://umbra-open-data-catalog.s3.us-west-2.amazonaws.com/sar-data/tasks/New%20Las%20Vegas%20Stadium%2C%20Nevada%2C%20United%20States/7be277d0-865c-4422-a5a1-a7f1bf1a2281/2025-10-30-06-16-49_UMBRA-08/2025-10-30-06-16-49_UMBRA-08_GEC.tif",
+  "date": "2025-10-30",
+  "pol": "VV",
+  "sat_az": 248.19247498745307,
+  "incidence": 35.422553152856345,
+  "orbit": "ascending",
+  "look": "right",
+  "bbox": [
+   -115.20685883150763,
+   36.06973581044125,
+   -115.13468624932796,
+   36.12830781218979
+  ],
+  "res_rg": 0.2499999997817985,
+  "res_az": 0.1250000001118457
+ },
+ {
+  "name": "umbra_2025-09-09-04-37-04_UMBRA-05",
+  "sensor": "umbra",
+  "url": "https://umbra-open-data-catalog.s3.us-west-2.amazonaws.com/sar-data/tasks/New%20Las%20Vegas%20Stadium%2C%20Nevada%2C%20United%20States/7ef71d83-1092-4aee-aa68-1d1732ae91e7/2025-09-09-04-37-04_UMBRA-05/2025-09-09-04-37-04_UMBRA-05_GEC.tif",
+  "date": "2025-09-09",
+  "pol": "VV",
+  "sat_az": 86.65396754020337,
+  "incidence": 32.22041545819302,
+  "orbit": "ascending",
+  "look": "left",
+  "bbox": [
+   -115.20010915552712,
+   36.07521285151114,
+   -115.14144278884167,
+   36.122823814813735
+  ],
+  "res_rg": 0.249999999834972,
+  "res_az": 0.12500000008467385
+ },
+ {
+  "name": "umbra_2025-11-05-18-44-12_UMBRA-09",
+  "sensor": "umbra",
+  "url": "https://umbra-open-data-catalog.s3.us-west-2.amazonaws.com/sar-data/tasks/New%20Las%20Vegas%20Stadium%2C%20Nevada%2C%20United%20States/801071cd-f287-4be4-9a0b-fd6974f62cdb/2025-11-05-18-44-12_UMBRA-09/2025-11-05-18-44-12_UMBRA-09_GEC.tif",
+  "date": "2025-11-05",
+  "pol": "VV",
+  "sat_az": 128.45356747065856,
+  "incidence": 39.760840825772405,
+  "orbit": "descending",
+  "look": "right",
+  "bbox": [
+   -115.20976965064202,
+   36.067368660271065,
+   -115.13176376921027,
+   36.130674708612545
+  ],
+  "res_rg": 0.25000000090684726,
+  "res_az": 0.1249999995253658
+ },
+ {
+  "name": "umbra_2025-03-26-04-19-34_UMBRA-05",
+  "sensor": "umbra",
+  "url": "https://umbra-open-data-catalog.s3.us-west-2.amazonaws.com/sar-data/tasks/New%20Las%20Vegas%20Stadium%2C%20Nevada%2C%20United%20States/86a7f2f0-caa8-43ed-9c1a-a9b131aedc3a/2025-03-26-04-19-34_UMBRA-05/2025-03-26-04-19-34_UMBRA-05_GEC.tif",
+  "date": "2025-03-26",
+  "pol": "VV",
+  "sat_az": 87.27830134029969,
+  "incidence": 35.80861686751388,
+  "orbit": "ascending",
+  "look": "left",
+  "bbox": [
+   -115.19982499971938,
+   36.07544530661512,
+   -115.14173072801226,
+   36.122591983193914
+  ],
+  "res_rg": 0.24999999985237994,
+  "res_az": 0.12500000007659245
+ },
+ {
+  "name": "umbra_2025-03-29-18-29-51_UMBRA-10",
+  "sensor": "umbra",
+  "url": "https://umbra-open-data-catalog.s3.us-west-2.amazonaws.com/sar-data/tasks/New%20Las%20Vegas%20Stadium%2C%20Nevada%2C%20United%20States/96d164ab-b2fe-455f-a0ea-bf9d9f6d04da/2025-03-29-18-29-51_UMBRA-10/2025-03-29-18-29-51_UMBRA-10_GEC.tif",
+  "date": "2025-03-29",
+  "pol": "VV",
+  "sat_az": 89.0923047571636,
+  "incidence": 35.341623741436635,
+  "orbit": "descending",
+  "look": "right",
+  "bbox": [
+   -115.19897446954852,
+   36.07613542850405,
+   -115.14258137834071,
+   36.1219015034673
+  ],
+  "res_rg": 0.24999999976279316,
+  "res_az": 0.1250000001224507
+ },
+ {
+  "name": "umbra_2025-10-12-17-47-14_UMBRA-05",
+  "sensor": "umbra",
+  "url": "https://umbra-open-data-catalog.s3.us-west-2.amazonaws.com/sar-data/tasks/New%20Las%20Vegas%20Stadium%2C%20Nevada%2C%20United%20States/991ce5dd-3272-44f0-8958-382781d470e2/2025-10-12-17-47-14_UMBRA-05/2025-10-12-17-47-14_UMBRA-05_GEC.tif",
+  "date": "2025-10-12",
+  "pol": "VV",
+  "sat_az": 257.9968983310975,
+  "incidence": 64.30874487028841,
+  "orbit": "descending",
+  "look": "left",
+  "bbox": [
+   -115.20370568635994,
+   36.07229456065859,
+   -115.13784336846132,
+   36.12574543468854
+  ],
+  "res_rg": 0.7180000057242009,
+  "res_az": 0.7179999910688948
+ },
+ {
+  "name": "umbra_2025-03-07-05-28-24_UMBRA-08",
+  "sensor": "umbra",
+  "url": "https://umbra-open-data-catalog.s3.us-west-2.amazonaws.com/sar-data/tasks/New%20Las%20Vegas%20Stadium%2C%20Nevada%2C%20United%20States/9a3570d4-187d-4514-b96b-1c089631a1b1/2025-03-07-05-28-24_UMBRA-08/2025-03-07-05-28-24_UMBRA-08_GEC.tif",
+  "date": "2025-03-07",
+  "pol": "VV",
+  "sat_az": 87.91519240244462,
+  "incidence": 39.33300686481242,
+  "orbit": "ascending",
+  "look": "left",
+  "bbox": [
+   -115.199529658213,
+   36.07568494983006,
+   -115.1420261191193,
+   36.12235221436981
+  ],
+  "res_rg": 0.24999999984464755,
+  "res_az": 0.12500000008151144
+ },
+ {
+  "name": "umbra_2025-05-25-05-59-56_UMBRA-08",
+  "sensor": "umbra",
+  "url": "https://umbra-open-data-catalog.s3.us-west-2.amazonaws.com/sar-data/tasks/New%20Las%20Vegas%20Stadium%2C%20Nevada%2C%20United%20States/9e506207-1abf-4aff-bc58-9d46a78e22a4/2025-05-25-05-59-56_UMBRA-08/2025-05-25-05-59-56_UMBRA-08_GEC.tif",
+  "date": "2025-05-25",
+  "pol": "VV",
+  "sat_az": 248.54849693924388,
+  "incidence": 31.102907759972645,
+  "orbit": "ascending",
+  "look": "right",
+  "bbox": [
+   -115.2067640031596,
+   36.06981467247887,
+   -115.13478492562825,
+   36.128229634316455
+  ],
+  "res_rg": 0.24999999970283762,
+  "res_az": 0.12500000015156654
+ },
+ {
+  "name": "umbra_2025-10-28-06-34-00_UMBRA-09",
+  "sensor": "umbra",
+  "url": "https://umbra-open-data-catalog.s3.us-west-2.amazonaws.com/sar-data/tasks/New%20Las%20Vegas%20Stadium%2C%20Nevada%2C%20United%20States/9f648431-cf7c-4d63-b777-575954f8df46/2025-10-28-06-34-00_UMBRA-09/2025-10-28-06-34-00_UMBRA-09_GEC.tif",
+  "date": "2025-10-28",
+  "pol": "VV",
+  "sat_az": 247.18910404401925,
+  "incidence": 43.838538366212674,
+  "orbit": "ascending",
+  "look": "right",
+  "bbox": [
+   -115.20712386407575,
+   36.06952066555223,
+   -115.13442086652773,
+   36.12852312873757
+  ],
+  "res_rg": 0.24999999982054544,
+  "res_az": 0.12500000009509044
+ },
+ {
+  "name": "umbra_2025-05-22-17-08-17_UMBRA-05",
+  "sensor": "umbra",
+  "url": "https://umbra-open-data-catalog.s3.us-west-2.amazonaws.com/sar-data/tasks/New%20Las%20Vegas%20Stadium%2C%20Nevada%2C%20United%20States/a1d8602a-3f04-4dfe-bcb2-1dd2bd947d9d/2025-05-22-17-08-17_UMBRA-05/2025-05-22-17-08-17_UMBRA-05_GEC.tif",
+  "date": "2025-05-22",
+  "pol": "VV",
+  "sat_az": 90.81795230697838,
+  "incidence": 31.93787674429508,
+  "orbit": "descending",
+  "look": "right",
+  "bbox": [
+   -115.1989158318781,
+   36.07617019211684,
+   -115.14260838454116,
+   36.12186676235442
+  ],
+  "res_rg": 0.24999999975318557,
+  "res_az": 0.12500000012599083
+ },
+ {
+  "name": "umbra_2025-06-20-18-21-06_UMBRA-08",
+  "sensor": "umbra",
+  "url": "https://umbra-open-data-catalog.s3.us-west-2.amazonaws.com/sar-data/tasks/New%20Las%20Vegas%20Stadium%2C%20Nevada%2C%20United%20States/a359f9d8-7692-4e05-ae5b-ca208369cb0d/2025-06-20-18-21-06_UMBRA-08/2025-06-20-18-21-06_UMBRA-08_GEC.tif",
+  "date": "2025-06-20",
+  "pol": "VV",
+  "sat_az": 91.83912789018956,
+  "incidence": 32.99074857891186,
+  "orbit": "descending",
+  "look": "right",
+  "bbox": [
+   -115.19939901687569,
+   36.075778209603556,
+   -115.14212525592887,
+   36.12225899650147
+  ],
+  "res_rg": 0.24999999976062062,
+  "res_az": 0.12500000012245518
+ },
+ {
+  "name": "umbra_2025-01-31-05-31-00_UMBRA-08",
+  "sensor": "umbra",
+  "url": "https://umbra-open-data-catalog.s3.us-west-2.amazonaws.com/sar-data/tasks/New%20Las%20Vegas%20Stadium%2C%20Nevada%2C%20United%20States/a457af3e-e895-49a3-9609-17d548ed16fb/2025-01-31-05-31-00_UMBRA-08/2025-01-31-05-31-00_UMBRA-08_GEC.tif",
+  "date": "2025-01-31",
+  "pol": "VV",
+  "sat_az": 87.16127039886359,
+  "incidence": 32.78965459974418,
+  "orbit": "ascending",
+  "look": "left",
+  "bbox": [
+   -115.19987888003578,
+   36.07540158725509,
+   -115.14167683771075,
+   36.12263572562452
+  ],
+  "res_rg": 0.24999999982606544,
+  "res_az": 0.1250000000897203
+ },
+ {
+  "name": "umbra_2025-02-07-05-36-19_UMBRA-09",
+  "sensor": "umbra",
+  "url": "https://umbra-open-data-catalog.s3.us-west-2.amazonaws.com/sar-data/tasks/New%20Las%20Vegas%20Stadium%2C%20Nevada%2C%20United%20States/a6cbd1a8-3472-4619-a5e6-4a4407fb7a60/2025-02-07-05-36-19_UMBRA-09/2025-02-07-05-36-19_UMBRA-09_GEC.tif",
+  "date": "2025-02-07",
+  "pol": "VV",
+  "sat_az": 77.1919465877613,
+  "incidence": 44.520966389674065,
+  "orbit": "ascending",
+  "look": "left",
+  "bbox": [
+   -115.20400053268162,
+   36.072056853796106,
+   -115.13755336528709,
+   36.125982365916975
+  ],
+  "res_rg": 0.24999999996333724,
+  "res_az": 0.12500000001973788
+ },
+ {
+  "name": "umbra_2025-09-28-05-02-50_UMBRA-05",
+  "sensor": "umbra",
+  "url": "https://umbra-open-data-catalog.s3.us-west-2.amazonaws.com/sar-data/tasks/New%20Las%20Vegas%20Stadium%2C%20Nevada%2C%20United%20States/a7fb720b-ba95-4276-8006-602525a9b1da/2025-09-28-05-02-50_UMBRA-05/2025-09-28-05-02-50_UMBRA-05_GEC.tif",
+  "date": "2025-09-28",
+  "pol": "VV",
+  "sat_az": 248.76209708334358,
+  "incidence": 35.502428139924795,
+  "orbit": "ascending",
+  "look": "right",
+  "bbox": [
+   -115.20670343730818,
+   36.0698619495879,
+   -115.13484183625505,
+   36.12818157293874
+  ],
+  "res_rg": 0.24999999981884,
+  "res_az": 0.12500000009288573
+ },
+ {
+  "name": "umbra_2025-02-15-05-37-56_UMBRA-10",
+  "sensor": "umbra",
+  "url": "https://umbra-open-data-catalog.s3.us-west-2.amazonaws.com/sar-data/tasks/New%20Las%20Vegas%20Stadium%2C%20Nevada%2C%20United%20States/ac4819f8-1340-4bc3-a438-86c9da8bfec0/2025-02-15-05-37-56_UMBRA-10/2025-02-15-05-37-56_UMBRA-10_GEC.tif",
+  "date": "2025-02-15",
+  "pol": "VV",
+  "sat_az": 87.29606951026555,
+  "incidence": 42.90942589918124,
+  "orbit": "ascending",
+  "look": "left",
+  "bbox": [
+   -115.19981680875085,
+   36.075451952891136,
+   -115.14173892047314,
+   36.12258533341487
+  ],
+  "res_rg": 0.24999999986174543,
+  "res_az": 0.12500000007400608
+ },
+ {
+  "name": "umbra_2025-10-23-05-07-11_UMBRA-05",
+  "sensor": "umbra",
+  "url": "https://umbra-open-data-catalog.s3.us-west-2.amazonaws.com/sar-data/tasks/New%20Las%20Vegas%20Stadium%2C%20Nevada%2C%20United%20States/afd42bee-e0c4-4c7c-b453-fe58b59cb1f3/2025-10-23-05-07-11_UMBRA-05/2025-10-23-05-07-11_UMBRA-05_GEC.tif",
+  "date": "2025-10-23",
+  "pol": "VV",
+  "sat_az": 248.71319358267542,
+  "incidence": 36.14552731781476,
+  "orbit": "ascending",
+  "look": "right",
+  "bbox": [
+   -115.20671691796062,
+   36.069851006983974,
+   -115.1348283392328,
+   36.128192524210974
+  ],
+  "res_rg": 0.2499999998274672,
+  "res_az": 0.12500000008839052
+ },
+ {
+  "name": "umbra_2025-05-05-04-18-07_UMBRA-05",
+  "sensor": "umbra",
+  "url": "https://umbra-open-data-catalog.s3.us-west-2.amazonaws.com/sar-data/tasks/New%20Las%20Vegas%20Stadium%2C%20Nevada%2C%20United%20States/b048ed77-23c2-415d-a3f1-80997fc36c89/2025-05-05-04-18-07_UMBRA-05/2025-05-05-04-18-07_UMBRA-05_GEC.tif",
+  "date": "2025-05-05",
+  "pol": "VV",
+  "sat_az": 88.45071553187154,
+  "incidence": 43.47211894486253,
+  "orbit": "ascending",
+  "look": "left",
+  "bbox": [
+   -115.1992785693688,
+   36.07588868382513,
+   -115.14227724346432,
+   36.122148374717746
+  ],
+  "res_rg": 0.24999999989155125,
+  "res_az": 0.12500000005755377
+ },
+ {
+  "name": "umbra_2025-11-09-06-33-06_UMBRA-10",
+  "sensor": "umbra",
+  "url": "https://umbra-open-data-catalog.s3.us-west-2.amazonaws.com/sar-data/tasks/New%20Las%20Vegas%20Stadium%2C%20Nevada%2C%20United%20States/b93a21e3-f6fd-4bb5-b4b4-7c151a721b3c/2025-11-09-06-33-06_UMBRA-10/2025-11-09-06-33-06_UMBRA-10_GEC.tif",
+  "date": "2025-11-09",
+  "pol": "VV",
+  "sat_az": 236.78116779668824,
+  "incidence": 43.01776920056244,
+  "orbit": "ascending",
+  "look": "right",
+  "bbox": [
+   -115.2092021148917,
+   36.06783298886213,
+   -115.13233829229307,
+   36.1302121921859
+  ],
+  "res_rg": 0.24999999975774329,
+  "res_az": 0.12500000012819465
+ },
+ {
+  "name": "umbra_2025-06-06-04-51-17_UMBRA-05",
+  "sensor": "umbra",
+  "url": "https://umbra-open-data-catalog.s3.us-west-2.amazonaws.com/sar-data/tasks/New%20Las%20Vegas%20Stadium%2C%20Nevada%2C%20United%20States/b9f9bae1-ed74-4851-90d1-76a292dec9de/2025-06-06-04-51-17_UMBRA-05/2025-06-06-04-51-17_UMBRA-05_GEC.tif",
+  "date": "2025-06-06",
+  "pol": "VV",
+  "sat_az": 248.89034953270655,
+  "incidence": 35.825497405593666,
+  "orbit": "ascending",
+  "look": "right",
+  "bbox": [
+   -115.20666983701861,
+   36.06989110970334,
+   -115.13487920628606,
+   36.12815313653384
+  ],
+  "res_rg": 0.24999999977976936,
+  "res_az": 0.12500000011326878
+ },
+ {
+  "name": "umbra_2025-05-10-05-31-13_UMBRA-08",
+  "sensor": "umbra",
+  "url": "https://umbra-open-data-catalog.s3.us-west-2.amazonaws.com/sar-data/tasks/New%20Las%20Vegas%20Stadium%2C%20Nevada%2C%20United%20States/c212339a-8311-4276-93cb-50742bc3a459/2025-05-10-05-31-13_UMBRA-08/2025-05-10-05-31-13_UMBRA-08_GEC.tif",
+  "date": "2025-05-10",
+  "pol": "VV",
+  "sat_az": 87.33635658724474,
+  "incidence": 40.38472920852911,
+  "orbit": "ascending",
+  "look": "left",
+  "bbox": [
+   -115.19979822641135,
+   36.07546703087501,
+   -115.14175750617336,
+   36.122570247487985
+  ],
+  "res_rg": 0.24999999988113242,
+  "res_az": 0.12500000006246506
+ },
+ {
+  "name": "umbra_2025-05-02-04-22-39_UMBRA-05",
+  "sensor": "umbra",
+  "url": "https://umbra-open-data-catalog.s3.us-west-2.amazonaws.com/sar-data/tasks/New%20Las%20Vegas%20Stadium%2C%20Nevada%2C%20United%20States/c4c48baa-3991-41a8-8af9-78941867e8c2/2025-05-02-04-22-39_UMBRA-05/2025-05-02-04-22-39_UMBRA-05_GEC.tif",
+  "date": "2025-05-02",
+  "pol": "VV",
+  "sat_az": 77.29210004532703,
+  "incidence": 34.01652428757656,
+  "orbit": "ascending",
+  "look": "left",
+  "bbox": [
+   -115.20396393527979,
+   36.07208655668375,
+   -115.13758999018445,
+   36.12595264486344
+  ],
+  "res_rg": 0.24999999996741734,
+  "res_az": 0.12500000001681158
+ },
+ {
+  "name": "umbra_2025-05-15-06-24-08_UMBRA-10",
+  "sensor": "umbra",
+  "url": "https://umbra-open-data-catalog.s3.us-west-2.amazonaws.com/sar-data/tasks/New%20Las%20Vegas%20Stadium%2C%20Nevada%2C%20United%20States/cd85ab07-bd2e-47d0-8604-6622934f61d2/2025-05-15-06-24-08_UMBRA-10/2025-05-15-06-24-08_UMBRA-10_GEC.tif",
+  "date": "2025-05-15",
+  "pol": "VV",
+  "sat_az": 251.26836869972726,
+  "incidence": 44.17255999297529,
+  "orbit": "ascending",
+  "look": "right",
+  "bbox": [
+   -115.20597959758423,
+   36.07045136198576,
+   -115.13557019611336,
+   36.12759244485145
+  ],
+  "res_rg": 0.2499999998616777,
+  "res_az": 0.1250000000734423
+ },
+ {
+  "name": "umbra_2025-08-29-05-01-50_UMBRA-05",
+  "sensor": "umbra",
+  "url": "https://umbra-open-data-catalog.s3.us-west-2.amazonaws.com/sar-data/tasks/New%20Las%20Vegas%20Stadium%2C%20Nevada%2C%20United%20States/dd6e9774-525a-4489-ba1a-ac11aee0a048/2025-08-29-05-01-50_UMBRA-05/2025-08-29-05-01-50_UMBRA-05_GEC.tif",
+  "date": "2025-08-29",
+  "pol": "VV",
+  "sat_az": 242.32745553031427,
+  "incidence": 42.788378089244766,
+  "orbit": "ascending",
+  "look": "right",
+  "bbox": [
+   -115.20824870489794,
+   36.0686074042388,
+   -115.13329414917047,
+   36.12943713162065
+  ],
+  "res_rg": 0.2499999998662839,
+  "res_az": 0.12500000006996723
+ },
+ {
+  "name": "umbra_2025-07-25-06-25-30_UMBRA-09",
+  "sensor": "umbra",
+  "url": "https://umbra-open-data-catalog.s3.us-west-2.amazonaws.com/sar-data/tasks/New%20Las%20Vegas%20Stadium%2C%20Nevada%2C%20United%20States/de9930e3-d955-4a2e-bd75-491fdf87147e/2025-07-25-06-25-30_UMBRA-09/2025-07-25-06-25-30_UMBRA-09_GEC.tif",
+  "date": "2025-07-25",
+  "pol": "VV",
+  "sat_az": 247.40259595000413,
+  "incidence": 40.39608091046859,
+  "orbit": "ascending",
+  "look": "right",
+  "bbox": [
+   -115.2070684033626,
+   36.06956568768044,
+   -115.13447640289235,
+   36.128478070591456
+  ],
+  "res_rg": 0.24999999979377524,
+  "res_az": 0.12500000010797677
+ },
+ {
+  "name": "umbra_2025-07-19-04-56-25_UMBRA-05",
+  "sensor": "umbra",
+  "url": "https://umbra-open-data-catalog.s3.us-west-2.amazonaws.com/sar-data/tasks/New%20Las%20Vegas%20Stadium%2C%20Nevada%2C%20United%20States/e75576f3-2181-4770-91f2-49ce4c4a41f2/2025-07-19-04-56-25_UMBRA-05/2025-07-19-04-56-25_UMBRA-05_GEC.tif",
+  "date": "2025-07-19",
+  "pol": "VV",
+  "sat_az": 242.3966646820977,
+  "incidence": 40.513167667928116,
+  "orbit": "ascending",
+  "look": "right",
+  "bbox": [
+   -115.20823456810338,
+   36.06861888392757,
+   -115.13330831460624,
+   36.129425642480754
+  ],
+  "res_rg": 0.24999999980445012,
+  "res_az": 0.12500000010171952
+ },
+ {
+  "name": "umbra_2025-03-04-05-37-47_UMBRA-10",
+  "sensor": "umbra",
+  "url": "https://umbra-open-data-catalog.s3.us-west-2.amazonaws.com/sar-data/tasks/New%20Las%20Vegas%20Stadium%2C%20Nevada%2C%20United%20States/e99fcbb3-dd3c-4c13-a65f-8c0e64006fc3/2025-03-04-05-37-47_UMBRA-10/2025-03-04-05-37-47_UMBRA-10_GEC.tif",
+  "date": "2025-03-04",
+  "pol": "VV",
+  "sat_az": 85.82972728484874,
+  "incidence": 43.97133628199019,
+  "orbit": "ascending",
+  "look": "left",
+  "bbox": [
+   -115.20048330108307,
+   36.07491114352467,
+   -115.1410722840717,
+   36.12312643143876
+  ],
+  "res_rg": 0.2499999998931188,
+  "res_az": 0.12500000005745737
+ },
+ {
+  "name": "umbra_2025-09-21-18-56-36_UMBRA-08",
+  "sensor": "umbra",
+  "url": "https://umbra-open-data-catalog.s3.us-west-2.amazonaws.com/sar-data/tasks/New%20Las%20Vegas%20Stadium%2C%20Nevada%2C%20United%20States/ec47fcdc-60e4-4f13-ac65-d7fc07ea3d4c/2025-09-21-18-56-36_UMBRA-08/2025-09-21-18-56-36_UMBRA-08_GEC.tif",
+  "date": "2025-09-21",
+  "pol": "VV",
+  "sat_az": 295.55264641046006,
+  "incidence": 39.03994040946684,
+  "orbit": "descending",
+  "look": "left",
+  "bbox": [
+   -115.20778026530995,
+   36.06897847182411,
+   -115.13374204211182,
+   36.12906454504713
+  ],
+  "res_rg": 0.24999999989360974,
+  "res_az": 0.12500000005551803
+ },
+ {
+  "name": "umbra_2025-05-15-06-24-17_UMBRA-09",
+  "sensor": "umbra",
+  "url": "https://umbra-open-data-catalog.s3.us-west-2.amazonaws.com/sar-data/tasks/New%20Las%20Vegas%20Stadium%2C%20Nevada%2C%20United%20States/ee86511a-be02-47d9-a659-ce89098e826c/2025-05-15-06-24-17_UMBRA-09/2025-05-15-06-24-17_UMBRA-09_GEC.tif",
+  "date": "2025-05-15",
+  "pol": "VV",
+  "sat_az": 251.75792192630124,
+  "incidence": 44.25613654592725,
+  "orbit": "ascending",
+  "look": "right",
+  "bbox": [
+   -115.20582992838354,
+   36.0705728381883,
+   -115.13572000944842,
+   36.1274708744131
+  ],
+  "res_rg": 0.24999999986101837,
+  "res_az": 0.12500000007381723
+ },
+ {
+  "name": "umbra_2025-08-03-04-27-28_UMBRA-05",
+  "sensor": "umbra",
+  "url": "https://umbra-open-data-catalog.s3.us-west-2.amazonaws.com/sar-data/tasks/New%20Las%20Vegas%20Stadium%2C%20Nevada%2C%20United%20States/f4db539a-d5bd-4ee4-bc26-3d98c7faaaa0/2025-08-03-04-27-28_UMBRA-05/2025-08-03-04-27-28_UMBRA-05_GEC.tif",
+  "date": "2025-08-03",
+  "pol": "VV",
+  "sat_az": 88.07660162786358,
+  "incidence": 42.004567370646576,
+  "orbit": "ascending",
+  "look": "left",
+  "bbox": [
+   -115.19945236753203,
+   36.075745778489434,
+   -115.14209969412414,
+   36.12229060736178
+  ],
+  "res_rg": 0.2499999998837447,
+  "res_az": 0.12500000006120726
+ },
+ {
+  "name": "umbra_2025-02-03-06-04-01_UMBRA-08",
+  "sensor": "umbra",
+  "url": "https://umbra-open-data-catalog.s3.us-west-2.amazonaws.com/sar-data/tasks/New%20Las%20Vegas%20Stadium%2C%20Nevada%2C%20United%20States/f595d5ec-49d4-4971-a20c-373860ea2fe9/2025-02-03-06-04-01_UMBRA-08/2025-02-03-06-04-01_UMBRA-08_GEC.tif",
+  "date": "2025-02-03",
+  "pol": "VV",
+  "sat_az": 257.91348506133676,
+  "incidence": 44.65648877701217,
+  "orbit": "ascending",
+  "look": "right",
+  "bbox": [
+   -115.2037332762191,
+   36.072274350402665,
+   -115.13781814938369,
+   36.125768081070355
+  ],
+  "res_rg": 0.24999999995265457,
+  "res_az": 0.12500000002505324
+ },
+ {
+  "name": "umbra_2025-07-10-19-11-32_UMBRA-09",
+  "sensor": "umbra",
+  "url": "https://umbra-open-data-catalog.s3.us-west-2.amazonaws.com/sar-data/tasks/New%20Las%20Vegas%20Stadium%2C%20Nevada%2C%20United%20States/f6436fc5-06c0-44a7-b270-a90fabef76eb/2025-07-10-19-11-32_UMBRA-09/2025-07-10-19-11-32_UMBRA-09_GEC.tif",
+  "date": "2025-07-10",
+  "pol": "VV",
+  "sat_az": 297.5902955549899,
+  "incidence": 42.81382905027623,
+  "orbit": "descending",
+  "look": "left",
+  "bbox": [
+   -115.20822392367062,
+   36.068620760618565,
+   -115.13330298492363,
+   36.1294232062816
+  ],
+  "res_rg": 0.24999999988384863,
+  "res_az": 0.12500000006206252
+ },
+ {
+  "name": "umbra_2025-06-26-18-20-33_UMBRA-08",
+  "sensor": "umbra",
+  "url": "https://umbra-open-data-catalog.s3.us-west-2.amazonaws.com/sar-data/tasks/New%20Las%20Vegas%20Stadium%2C%20Nevada%2C%20United%20States/f8a8bc2b-7caf-48e1-8e77-b9ee8bb2af8e/2025-06-26-18-20-33_UMBRA-08/2025-06-26-18-20-33_UMBRA-08_GEC.tif",
+  "date": "2025-06-26",
+  "pol": "VV",
+  "sat_az": 89.49532522394078,
+  "incidence": 35.27362816666409,
+  "orbit": "descending",
+  "look": "right",
+  "bbox": [
+   -115.19878163379246,
+   36.076291892837496,
+   -115.14277423194571,
+   36.12174495966248
+  ],
+  "res_rg": 0.2499999997559415,
+  "res_az": 0.12500000012540965
+ }
+]

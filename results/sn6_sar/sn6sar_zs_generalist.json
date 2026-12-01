@@ -1,0 +1,79 @@
+{
+ "run": "sn6sar_zs_generalist",
+ "modality": "sar",
+ "align": true,
+ "aug": "lr",
+ "scale": 1.5,
+ "encoder": "tu-convnext_base.fb_in22k_ft_in1k",
+ "init_from": "/out/generalist_geo_convnextb_20k/model.pt",
+ "steps": 0,
+ "n_train": 1172,
+ "n_tune": 88,
+ "n_test": 300,
+ "postproc": {
+  "t_mask": 0.3,
+  "t_seed": 0.5,
+  "min_seed": 30
+ },
+ "tune_sn6_f1": {
+  "f1": 0.0,
+  "precision": 0.0,
+  "recall": 0.0,
+  "tp": 0,
+  "fp": 0,
+  "fn": 1050
+ },
+ "sn6": {
+  "all": {
+   "f1": 0.0011,
+   "precision": 0.1471,
+   "recall": 0.0006,
+   "tp": 5,
+   "fp": 29,
+   "fn": 9041
+  },
+  "orient:0": {
+   "f1": 0.0,
+   "precision": 0.0,
+   "recall": 0.0,
+   "tp": 0,
+   "fp": 0,
+   "fn": 4414
+  },
+  "orient:1": {
+   "f1": 0.0021,
+   "precision": 0.1471,
+   "recall": 0.0011,
+   "tp": 5,
+   "fp": 29,
+   "fn": 4627
+  }
+ },
+ "harness": {
+  "all": {
+   "f1": 0.0006,
+   "precision": 0.125,
+   "recall": 0.0003,
+   "tp": 5,
+   "fp": 35,
+   "fn": 17748
+  },
+  "orient:0": {
+   "f1": 0.0,
+   "precision": 0.0,
+   "recall": 0.0,
+   "tp": 0,
+   "fp": 0,
+   "fn": 10286
+  },
+  "orient:1": {
+   "f1": 0.0013,
+   "precision": 0.125,
+   "recall": 0.0007,
+   "tp": 5,
+   "fp": 35,
+   "fn": 7462
+  }
+ },
+ "wall_minutes": 4.0
+}

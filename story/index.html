@@ -234,8 +234,30 @@ code { font-family: var(--f-mono); font-size: .9em; color: var(--ink); }
         <span class="sw" style="background:#eb6263"></span>outside SpaceNet · <span class="sw" style="background:#338ced"></span>train · <span class="sw" style="background:#e76624"></span>val · <span class="sw" style="background:#9887ef"></span>test</div>
     </section>
 
+    <section class="chapter" data-ch="sn6sar">
+      <div class="kicker"><b>11</b> Radar from the air</div>
+      <h2>SpaceNet 6: radar beats the 2020 winner, but trails optical</h2>
+      <p>SpaceNet 6 (Rotterdam, 2020) is a radar challenge. An aircraft flown for Capella Space imaged the city with quad-polarisation X-band SAR at 0.5 m, and the task was to find building footprints from the radar alone. Radar sees through cloud and at night, but buildings look nothing like they do in a photo: bright lines where walls meet the ground, roofs that lean toward the sensor (layover), and dark shadows behind.</p>
+      <p>The same recipe, on the radar tiles of the same held-out Rotterdam ground, scores <strong>0.466</strong> with one model on one look. The 2020 winner scored about 0.42 with eight models, on the official test set. The challenge counts only buildings of at least 20 m².</p>
+      <div class="chart" id="chartF"></div>
+      <details class="table"><summary>Show as table</summary><div class="tablewrap" id="tableF"></div></details>
+      <ul class="facts">
+        <li><span class="v">+0.05</span><span>from fusing the ~13 overlapping strips that see each spot: <strong>0.526</strong>. The largest single gain, and only uses radar images.</span></li>
+        <li><span class="v">+0.03</span><span>each for two 2020 tricks: rotating every strip so the radar looks the same way, and only flipping left-right. Optical pretraining no longer helps.</span></li>
+        <li><span class="v">0.06</span><span>for zero-shot SAM 3 on radar, against 0.455 on the optical image of the same tiles. Nothing from photos transfers.</span></li>
+      </ul>
+      <p>Radar still finds far fewer buildings than optical on the same ground: 0.53 against <strong>0.69</strong>. Satellites like Umbra and Capella record one polarisation, not four. With a single channel the model scores 0.425 (0.483 fused). That single-channel model is the one we send to space next.</p>
+      <div class="mapnote">On the map: what the next chapter uses, spaceborne radar of Las Vegas from Umbra and Capella, laid over the WorldView-3 strip.</div>
+    </section>
+
+    <section class="chapter" data-ch="space">
+      <div class="kicker"><b>12</b> Radar from space</div>
+      <h2>{{SPACE_TITLE}}</h2>
+      {{SPACE_BODY}}
+    </section>
+
     <section class="chapter" data-ch="cost">
-      <div class="kicker"><b>11</b> Time and cost</div>
+      <div class="kicker"><b>13</b> Time and cost</div>
       <h2>What the whole project cost</h2>
       <div class="stats">
         <div class="stat"><div class="n">$0.97</div><div class="l">GPU compute to map the full Vegas strip, 35 min billed</div></div>
@@ -248,7 +270,7 @@ code { font-family: var(--f-mono); font-size: .9em; color: var(--ink); }
     </section>
 
     <section class="chapter" data-ch="explore">
-      <div class="kicker"><b>12</b> Explore</div>
+      <div class="kicker"><b>14</b> Explore</div>
       <h2>Your turn</h2>
       <p>Pan and zoom freely. Imagery sharpens to 1.2 m as you zoom in, and two areas carry the full 0.3 m. Footprint layers load chunk by chunk for the area in view. Hover any building for its details.</p>
       <div class="cta">
@@ -335,6 +357,8 @@ code { font-family: var(--f-mono); font-size: .9em; color: var(--ink); }
     sn4:        { view: "general",    layers: { chips: false, gt: false, overture: false, model: true }, color: "conf" },
     overture:   { view: "val_tile",   layers: { chips: false, gt: true, overture: true, model: false } },
     strip:      { view: "outside_nw", layers: { chips: true, gt: false, overture: false, model: true }, color: "split" },
+    sn6sar:     { view: "sar_area",   layers: { sarimg: true, chips: false, gt: false, overture: false, model: false, sar: false } },
+    space:      { view: "sar_core",   layers: { sarimg: true, chips: false, gt: false, overture: true, model: false, sar: true }, color: "single" },
     cost:       { view: "strip",      layers: { chips: false, gt: false, overture: false, model: true }, color: "split" },
     explore:    { view: null,         layers: {} },
   };
@@ -693,6 +717,31 @@ code { font-family: var(--f-mono); font-size: .9em; color: var(--ink); }
   })();
 
   // E: SN4 by look-angle band, dot plot (cannab, ours on test, ours on the tuning locations, baseline)
+  // F: SpaceNet 6 SAR, horizontal bars
+  const F = [
+    ["Optical model, same tiles", 0.689, "s4"], ["2020 winner (official test)", 0.42, "s2"], ["2020 baseline (official test)", 0.21, "s2"],
+    ["SAR, 2 models + multi-look fusion", 0.526, "s1"], ["SAR, 1 model, one look", 0.466, "s1"], ["SAR, single polarisation, fused", 0.483, "s1"],
+    ["SAR, single polarisation, one look", 0.425, "s1"], ["SAM 3 \"building\" on SAR", 0.061, "s3"], ["Optical model applied to SAR", 0.001, "s3"],
+  ];
+  (function () {
+    const host = document.getElementById("chartF");
+    if (!host) return;
+    legend(host, [[C.s1, "2026, trained on SAR"], [C.s2, "2020 challenge"], [C.s3, "zero-shot"], [C.s4, "optical reference"]]);
+    const w = 420, lw = 170, rh = 22, h = F.length * rh + 24, max = 0.8, x0 = lw, x1 = w - 40;
+    const svg = el("svg", { viewBox: `0 0 ${w} ${h}`, role: "img", "aria-label": "SpaceNet 6 F1 from SAR by approach" }, host);
+    axis(svg, x0, x1, 0, F.length * rh, max, [0, 0.2, 0.4, 0.6, 0.8]);
+    F.forEach(([n, v, s], i) => {
+      const y = i * rh + 5, bw = Math.max(1, (v / max) * (x1 - x0));
+      el("text", { x: lw - 8, y: y + 10, "text-anchor": "end" }, svg).textContent = n;
+      el("rect", { x: x0, y, width: bw, height: 12, rx: 2, fill: C[s], "data-tip": `${n}<br>F1 <span>${fmt(v)}</span>` }, svg);
+      el("text", { x: x0 + bw + 5, y: y + 10, class: "v" }, svg).textContent = n.startsWith("2020 winner") ? "≈ 0.42" : fmt(v);
+    });
+    bindTips(svg);
+    const note = document.createElement("div"); note.className = "note"; note.textContent = "F1 at IoU ≥ 0.5, buildings under 20 m² ignored (the challenge rule). Ours: 300 held-out Rotterdam tiles from 61 strips, never trained on. The 2020 scores are on the official test set, whose labels were never released.";
+    host.appendChild(note);
+    table(document.getElementById("tableF"), ["Approach", "F1"], F.map(([n, v]) => [n, n.startsWith("2020 winner") ? "≈ 0.42" : fmt(v)]));
+  })();
+
   (function () {
     const host = document.getElementById("chartE");
     const bands = ["Nadir ≤ 25°", "Off-nadir 26–40°", "Very off-nadir > 40°", "Overall (mean)"];

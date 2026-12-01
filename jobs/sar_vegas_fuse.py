@@ -317,11 +317,17 @@ def main():
         reg_shift[n] = (dy, dx)
         az = math.radians(cols[n]["sat_az"])
         along = (dx * RES) * math.sin(az) - (dy * RES) * math.cos(az)  # metres toward the satellite
-        reg[n] = dict(sensor="umbra", h_ref=round(h_ref, 1), residual_shift_m=[dy * RES, dx * RES], peak=pk,
-                      peak_fine=pk2, along_look_m=round(along, 1), sat_az=cols[n]["sat_az"],
+        reg[n] = dict(sensor="umbra", h_ref=round(h_ref, 1), residual_shift_m=[float(dy * RES), float(dx * RES)], peak=pk,
+                      peak_fine=pk2, along_look_m=round(float(along), 1), sat_az=cols[n]["sat_az"],
                       incidence=cols[n]["incidence"], fit_on="Overture, tune region only")
         log("reg", n[-28:], reg[n])
         del prob, img, po, io, a, cover
+    bad = [n for n in umb if reg[n]["peak"] < 2.5]  # no correlation peak: registration failed
+    for n in bad:
+        reg[n]["excluded"] = "registration failed (no correlation peak); left out of every result"
+    umb = [n for n in umb if n not in bad]
+    names = [cap] + umb
+    log("excluded", bad)
     maps = {}
     for n in umb:
         po, io, off, _ = load_full(n, shift=reg_shift[n])

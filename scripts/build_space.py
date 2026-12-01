@@ -25,7 +25,7 @@ sdk: static
 app_file: index.html
 pinned: false
 license: cc-by-sa-4.0
-short_description: "SpaceNet revisited: 157k Vegas buildings, optical and radar"
+short_description: SpaceNet 2 revisited; 157k Vegas buildings mapped
 ---
 
 # SpaceNet 2 Speedrun: story map
@@ -38,18 +38,15 @@ WebGL map (deck.gl) of the full Las Vegas WorldView-3 strip (2015-10-22).
 * **Vector layers:** the model's 157,339 footprints, SpaceNet's labels, Overture Maps buildings (2026-11-18) and the
   SpaceNet chip grid. Each layer is cut into 4 × 4 spatial chunks of quantised binary (`vec/`), described in
   `manifest.json`.
-* **Radar (SAR):** a SpaceNet 6 chapter, and 46 open Capella / Umbra satellite radar collects over the Las Vegas
-  Strip. The imagery layer is the registered mean of 45 Umbra looks (`img/sar/`); the radar footprints (`vec/sar_*`)
-  come from the SpaceNet 6 SAR model adapted with Overture labels, and Overture is extended over the radar area.
 * **Streaming:** the page fetches only the tiles and chunks in view.
 
 Data and code:
 * Footprints as GeoParquet 1.1:
   [Rootkit29/vegas-wv3-building-footprints](https://huggingface.co/datasets/Rootkit29/vegas-wv3-building-footprints)
 * Code, results and full write-up: [github.com/dlindenbaum/Spacenet-Speedrun](https://github.com/dlindenbaum/Spacenet-Speedrun)
+* Radar (SAR) has its own story: [Rootkit29/spacenet-sar-speedrun](https://huggingface.co/spaces/Rootkit29/spacenet-sar-speedrun)
 
-Imagery and labels: SpaceNet (Maxar, CosmiQ Works), CC BY-SA 4.0. Radar: Umbra Open Data and Capella Space Open Data,
-CC BY 4.0; SpaceNet 6 (Capella Space), CC BY-SA 4.0. Terrain: Copernicus GLO-30.
+Imagery and labels: SpaceNet (Maxar, CosmiQ Works), CC BY-SA 4.0.
 """
 
 
@@ -78,7 +75,7 @@ def main():
     head_extra = (
         '<meta property="og:title" content="SpaceNet 2 Speedrun">\n'
         '<meta property="og:description" content="Nine years after SpaceNet 2: a one-hour model beats the 2017 winner '
-        'and maps 157,339 buildings across the Las Vegas WorldView-3 strip, then tries radar from the air and from orbit.">\n'
+        'and maps 157,339 buildings across the Las Vegas WorldView-3 strip.">\n'
         '<meta property="og:image" content="thumb.jpg">\n'
         "<style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}"
         " body{margin:0} img{max-width:100%} [hidden]{display:none!important}</style>\n")

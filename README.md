@@ -673,6 +673,8 @@ output for occluded buildings. Not tried: using the other 26 views of the same l
 SpaceNet 6 (MSAW, Rotterdam, 2020) is a SAR challenge. Its imagery was collected for Capella Space by an airborne
 quad-polarisation X-band sensor at 0.5 m, with optical WorldView-2 for training only. **The task is footprints from SAR
 alone at test time.** Section 8 used only the optical half. This section runs the same recipe on the radar.
+Sections 8c and 8d are told as a separate story map:
+[Rootkit29/spacenet-sar-speedrun](https://huggingface.co/spaces/Rootkit29/spacenet-sar-speedrun).
 
 **Data.**
 * **Same tiles, same labels, same split as section 8.** The SAR-Intensity tiles share the optical tiles' grid (identical
@@ -1000,16 +1002,19 @@ as a public Hugging Face dataset:
 * **Scrolling chapters** move a deck.gl (WebGL) map of the Vegas strip and switch its layers.
 * **Streamed layers:**
   * the WorldView-3 imagery, as a 4.8 m overview, 185 tiles at 1.2 m, and 0.3 m insets;
-  * the model's 157k footprints, SpaceNet's 110k labels, 148k Overture buildings and the 5k chip grid;
-  * radar (sections 8c–8d): the registered mean of 45 Umbra looks as a 4 m overview, 58 tiles at 1 m and three 0.5 m
-    insets; 3,324 radar footprints; Overture extended over the radar area (167k in total).
+  * the model's 157k footprints, SpaceNet's 110k labels, 148k Overture buildings and the 5k chip grid.
 * **Streaming is by viewport.** Every layer is served as a static file next to the page, and a layer loads only for
   the area in view. Vector layers are cut into 4 × 4 spatial chunks of quantised, gzipped binary.
 * **Explore mode:** toggle layers, colour footprints by confidence or SpaceNet coverage, and hover any building.
 * **Rebuild:** `python scripts/build_story_assets.py data/story_assets` regenerates all assets from the public
   SpaceNet strip and this repo's outputs, about 61 MB in 240 files.
-  `python scripts/build_sar_story_assets.py <assets> <fused dir> data/overture/vegas_sar_area.parquet` then adds the
-  radar layers from `jobs/sar_vegas_fuse.py`'s outputs (+5 MB).
+* **Radar has its own story map:** **<https://huggingface.co/spaces/Rootkit29/spacenet-sar-speedrun>**
+  ([`sar_story/index.html`](sar_story/index.html), sections 8c–8d).
+  * It covers one Umbra look, the 45-look mean and the Capella look, with the WorldView-3 tiles where they overlap.
+  * Footprint layers: radar fine-tuned (3,324) and as-is from SpaceNet 6 (2,751), Overture (27k) and the optical
+    footprints (8.9k).
+  * Nine chapters, from "what radar sees" to the comparison with optical.
+  * `scripts/build_sar_space.py` builds and uploads it from `jobs/sar_vegas_fuse.py`'s outputs (27 MB).
 
 ### 12. Cross-check: GEO-Bench-2
 
@@ -1101,7 +1106,9 @@ jobs/sam3_sn6.py           HF Jobs (GPU): zero-shot SAM 3 on SN6 SAR and optical
 jobs/sar_vegas_infer.py    HF Jobs (GPU): Capella/Umbra collect -> ground grid, SN6 dB scale, satellite-up rotation, model (8d)
 jobs/sar_vegas_fuse.py     HF Jobs (CPU): DEM orthorectification, registration, fusion, test-cell scoring, GeoParquet (8d)
 jobs/train_sar_vegas.py    HF Jobs (GPU): adapt the SAR model with Overture labels on train cells only (8d)
-scripts/build_sar_story_assets.py  SAR imagery pyramid + SAR footprint / Overture chunks for the story map
+scripts/build_sar_space.py the radar story Space (sar_story/index.html + imagery pyramids and footprint chunks)
+scripts/build_sar_story_assets.py  helpers for it (WebP pyramids, binary vector chunks)
+sar_story/index.html       the radar story map page
 jobs/xdxd/                 XD_XD 2017 reproduction: Keras-1 → PyTorch shim, data staging, 2017 OSM rebuild, run script
 trace/                     the Claude Code session that built this repo (readable TRACE.md + full transcript)
 results/                   JSON results per section (vlm_*, sam/, sam3/, supervised/, transfer/, xdxd/), raw VLM outputs

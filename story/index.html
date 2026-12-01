@@ -19,7 +19,6 @@
   --s3: #00a888;          /* chart series 3: zero-shot */
   --gt: #f2c230;          /* SpaceNet labels on the map */
   --ov: #ff7ab6;          /* Overture on the map */
-  --sar: #ff8f3a;         /* SAR-derived footprints on the map */
   --f-display: "IBM Plex Sans Condensed", "Arial Narrow", "Roboto Condensed", system-ui, sans-serif;
   --f-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
   --f-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
@@ -234,65 +233,37 @@ code { font-family: var(--f-mono); font-size: .9em; color: var(--ink); }
         <span class="sw" style="background:#eb6263"></span>outside SpaceNet · <span class="sw" style="background:#338ced"></span>train · <span class="sw" style="background:#e76624"></span>val · <span class="sw" style="background:#9887ef"></span>test</div>
     </section>
 
-    <section class="chapter" data-ch="sn6sar">
-      <div class="kicker"><b>11</b> Radar from the air</div>
-      <h2>SpaceNet 6: radar beats the 2020 winner, but trails optical</h2>
-      <p>SpaceNet 6 (Rotterdam, 2020) is a radar challenge. An aircraft flown for Capella Space imaged the city with quad-polarisation X-band SAR at 0.5 m, and the task was to find building footprints from the radar alone. Radar sees through cloud and at night, but buildings look nothing like they do in a photo: bright lines where walls meet the ground, roofs that lean toward the sensor (layover), and dark shadows behind.</p>
-      <p>The same recipe, on the radar tiles of the same held-out Rotterdam ground, scores <strong>0.466</strong> with one model on one look. The 2020 winner scored about 0.42 with eight models, on the official test set. The challenge counts only buildings of at least 20 m².</p>
-      <div class="chart" id="chartF"></div>
-      <details class="table"><summary>Show as table</summary><div class="tablewrap" id="tableF"></div></details>
-      <ul class="facts">
-        <li><span class="v">+0.05</span><span>from fusing the ~13 overlapping strips that see each spot: <strong>0.526</strong>. The largest single gain, and only uses radar images.</span></li>
-        <li><span class="v">+0.03</span><span>each for two 2020 tricks: rotating every strip so the radar looks the same way, and only flipping left-right. Optical pretraining no longer helps.</span></li>
-        <li><span class="v">0.06</span><span>for zero-shot SAM 3 on radar, against 0.455 on the optical image of the same tiles. Nothing from photos transfers.</span></li>
-      </ul>
-      <p>Radar still finds far fewer buildings than optical on the same ground: 0.53 against <strong>0.69</strong>. Satellites like Umbra and Capella record one polarisation, not four. With a single channel the model scores 0.425 (0.483 fused). That single-channel model is the one we send to space next.</p>
-      <div class="mapnote">On the map: what the next chapter uses, spaceborne radar of Las Vegas from Umbra and Capella, laid over the WorldView-3 strip.</div>
-    </section>
-
-    <section class="chapter" data-ch="space">
-      <div class="kicker"><b>12</b> Radar from space</div>
-      <h2>From orbit: 46 radar looks at the Las Vegas Strip</h2>
-      <p>Umbra and Capella publish open radar collects from their satellites. Over Las Vegas, Umbra keeps re-imaging the stadium beside the Strip: 45 looks during 2025, from at least six directions. Capella adds one terrain-corrected look from 2023. On the map, the 45 Umbra looks are averaged, which washes out the speckle, next to the 2015 optical strip.</p>
-      <p>Three corrections come first. Each collect is rotated so the satellite sits at the top, the frame the SpaceNet 6 model learned. Each is orthorectified with a terrain model, because the valley rises 145 m across the scene and uncorrected buildings land up to 40 m off. And each is aligned on a strip of ground that is never scored. Everything is then scored against Overture on held-out 500 m cells.</p>
-      <p>Straight from SpaceNet 6, the model scores 0.12 on one look and 0.19 with every look fused. It finds some warehouses, almost no houses (0.04), and never a resort tower. Thirty-two minutes of fine-tuning on Overture outlines from <em>other</em> cells doubles it: <strong>0.31</strong> fused, 0.45 for large buildings. The best single look is Capella's at 0.28: terrain-corrected and already multilooked.</p>
-      <div class="chart" id="chartG"></div>
-      <details class="table"><summary>Show as table</summary><div class="tablewrap" id="tableG"></div></details>
-      <ul class="facts">
-        <li><span class="v">0.29 vs 0.64</span><span>one adapted Capella look against our optical footprints, on the same ground inside the WorldView-3 strip.</span></li>
-        <li><span class="v">0</span><span>recall for buildings over 30 m. Their layover reaches hundreds of metres, in a different direction for every look.</span></li>
-        <li><span class="v">3,324</span><span>radar footprints over 42 km², published next to the optical ones. Precision 0.60, recall 0.21: a demonstration, not yet a map.</span></li>
-      </ul>
-      <div class="mapnote">On the map: <span class="sw" style="background:var(--sar)"></span>radar footprints over the averaged Umbra image west of the Strip, where it works best, with <span class="sw" style="background:var(--ov)"></span>Overture for reference. The explore buttons at the end fly to the resorts, where it fails. The map shows footprints everywhere, including cells used for fine-tuning; the scores above are from held-out cells only.</div>
+    <section class="chapter" data-ch="radar">
+      <div class="kicker"><b>11</b> And radar?</div>
+      <h2>Radar has its own story</h2>
+      <p>Radar satellites see through cloud and at night. We tried the same recipe on SpaceNet 6's airborne radar of Rotterdam, where it beats the 2020 winner, and then on 46 open Capella and Umbra satellite collects over the Las Vegas Strip, next to this strip. From orbit it reaches about half the accuracy of optical imagery, and only after learning from open map data.</p>
+      <p><a href="https://huggingface.co/spaces/Rootkit29/spacenet-sar-speedrun" target="_blank" rel="noopener">Read the radar story →</a></p>
     </section>
 
     <section class="chapter" data-ch="cost">
-      <div class="kicker"><b>13</b> Time and cost</div>
+      <div class="kicker"><b>12</b> Time and cost</div>
       <h2>What the whole project cost</h2>
       <div class="stats">
         <div class="stat"><div class="n">$0.97</div><div class="l">GPU compute to map the full Vegas strip, 35 min billed</div></div>
         <div class="stat"><div class="n">$2.20</div><div class="l">to train the 0.755 model, 53 min on one A100</div></div>
         <div class="stat"><div class="n">≈ $147</div><div class="l">all Hugging Face compute: 96 jobs, mostly SN4 and the XD_XD rerun</div></div>
         <div class="stat"><div class="n">≈ $101</div><div class="l">Claude, the agent that did the work (API list price)</div></div>
-        <div class="stat"><div class="n">≈ $34</div><div class="l">more Hugging Face compute for the two radar chapters: SpaceNet 6 and 46 collects from orbit</div></div>
       </div>
       <p>The work ran over about three days, almost all of it waiting on GPU jobs. The full session transcript, scrubbed of personal details, is in the repository's <code>trace/</code> folder. The per-job cost accounting is in <code>results/costs.json</code>.</p>
       <p>Code and write-up: <a href="https://github.com/dlindenbaum/Spacenet-Speedrun" target="_blank" rel="noopener">github.com/dlindenbaum/Spacenet-Speedrun</a>. Footprints as GeoParquet: <a href="https://huggingface.co/datasets/Rootkit29/vegas-wv3-building-footprints" target="_blank" rel="noopener">huggingface.co/datasets/Rootkit29/vegas-wv3-building-footprints</a>. This story is public at <a href="https://huggingface.co/spaces/Rootkit29/spacenet-speedrun" target="_blank" rel="noopener">huggingface.co/spaces/Rootkit29/spacenet-speedrun</a>.</p>
     </section>
 
     <section class="chapter" data-ch="explore">
-      <div class="kicker"><b>14</b> Explore</div>
+      <div class="kicker"><b>13</b> Explore</div>
       <h2>Your turn</h2>
       <p>Pan and zoom freely. Imagery sharpens to 1.2 m as you zoom in, and two areas carry the full 0.3 m. Footprint layers load chunk by chunk for the area in view. Hover any building for its details.</p>
       <div class="cta">
         <button type="button" data-fly="val_tile">Validation chip, 0.3 m</button>
         <button type="button" data-fly="outside_nw">Outside SpaceNet, 0.3 m</button>
         <button type="button" data-fly="strip">Whole strip</button>
-        <button type="button" data-fly="sar_west">Radar, west of the Strip</button>
-        <button type="button" data-fly="sar_core">Radar, Strip resorts</button>
       </div>
     </section>
-    <footer class="foot">Imagery and labels: SpaceNet (Maxar, CosmiQ Works), CC BY-SA 4.0. Overture Maps buildings, release 2026-11-18. Radar: SpaceNet 6 (Capella Space, CC BY-SA 4.0); Umbra Open Data and Capella Space Open Data (CC BY 4.0); terrain from Copernicus GLO-30. All imagery and vectors on this page are served next to it and streamed by viewport; nothing loads from third-party hosts.</footer>
+    <footer class="foot">Imagery and labels: SpaceNet (Maxar, CosmiQ Works), CC BY-SA 4.0. Overture Maps buildings, release 2026-11-18. All imagery and vectors on this page are served next to it and streamed by viewport; nothing loads from third-party hosts.</footer>
   </main>
 
   <div class="mapwrap">
@@ -301,12 +272,10 @@ code { font-family: var(--f-mono); font-size: .9em; color: var(--ink); }
       <h3>Layers <button type="button" id="panelToggle" aria-expanded="true">Hide</button></h3>
       <div class="body">
         <label><input type="checkbox" id="L-imagery" checked><span class="sw" style="background:linear-gradient(135deg,#7a6450,#3b4a3e)"></span>WV3 imagery<span class="cnt">0.3 m</span></label>
-        <label><input type="checkbox" id="L-sarimg"><span class="sw" style="background:linear-gradient(135deg,#d8d8d8,#2a2a2a)"></span>SAR imagery<span class="cnt">Umbra + Capella</span></label>
         <label><input type="checkbox" id="L-chips"><span class="sw" style="border:1.5px solid #338ced"></span>SpaceNet chips<span class="cnt" id="C-chips"></span></label>
         <label><input type="checkbox" id="L-gt"><span class="sw" style="border:1.5px solid var(--gt)"></span>SpaceNet labels<span class="cnt" id="C-gt"></span></label>
         <label><input type="checkbox" id="L-overture"><span class="sw" style="border:1.5px solid var(--ov)"></span>Overture<span class="cnt" id="C-overture"></span></label>
         <label><input type="checkbox" id="L-model" checked><span class="sw" style="background:var(--accent)"></span>Model footprints<span class="cnt" id="C-model"></span></label>
-        <label><input type="checkbox" id="L-sar"><span class="sw" style="background:var(--sar)"></span>SAR footprints<span class="cnt" id="C-sar"></span></label>
         <div class="row"><span>Colour</span>
           <select id="colorMode" aria-label="Colour model footprints by">
             <option value="single">Single colour</option>
@@ -339,13 +308,13 @@ code { font-family: var(--f-mono); font-size: .9em; color: var(--ink); }
   const hex = (h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
   const SPLIT = [hex("#338ced"), hex("#e76624"), hex("#9887ef"), hex("#eb6263")]; // train, val, test, outside
   const SPLIT_NAME = ["train", "validation", "official test", "outside SpaceNet"];
-  const ACCENT = hex("#3fd0ad"), GT = hex("#f2c230"), OV = hex("#ff7ab6"), OV_MS = hex("#c9a4ff"), SARC = hex("#ff8f3a");
+  const ACCENT = hex("#3fd0ad"), GT = hex("#f2c230"), OV = hex("#ff7ab6"), OV_MS = hex("#c9a4ff");
   const RAMP_LO = hex("#e2574c"), RAMP_HI = hex("#3fd0ad");
-  for (const k of ["model", "gt", "overture", "chips", "sar"]) { const el = $("C-" + k); if (el) el.textContent = man.layers[k].n.toLocaleString(); }
+  for (const k of ["model", "gt", "overture", "chips"]) { const el = $("C-" + k); if (el) el.textContent = man.layers[k].n.toLocaleString(); }
 
   // ---------------------------------------------------------------- state
   const state = {
-    layers: { imagery: true, sarimg: false, chips: false, gt: false, overture: false, model: true, sar: false },
+    layers: { imagery: true, chips: false, gt: false, overture: false, model: true },
     colorMode: "single",
     viewState: { longitude: (W + E) / 2, latitude: (S + N) / 2, zoom: 11.4, pitch: 0, bearing: 0 },
   };
@@ -355,10 +324,6 @@ code { font-family: var(--f-mono); font-size: .9em; color: var(--ink); }
     outside_nw: { longitude: man.full.outside_nw.center[0], latitude: man.full.outside_nw.center[1], zoom: 16.9 },
     grid: { longitude: -115.225, latitude: 36.17, zoom: 13.1 },
     general: { longitude: (W + E) / 2, latitude: (S + N) / 2, zoom: 12.2 },
-    sar_area: { longitude: -115.172, latitude: 36.104, zoom: 12.6 },
-    sar_core: { longitude: man.sar.full.sar_strip_core.center[0], latitude: man.sar.full.sar_strip_core.center[1], zoom: 15.9 },
-    sar_overlap: { longitude: man.sar.full.sar_overlap.center[0], latitude: man.sar.full.sar_overlap.center[1], zoom: 15.6 },
-    sar_west: { longitude: man.sar.full.sar_west.center[0], latitude: man.sar.full.sar_west.center[1], zoom: 15.9 },
   };
   const CHAPTERS = {
     grid:       { view: "grid",       layers: { chips: true, gt: false, overture: false, model: false } },
@@ -371,8 +336,7 @@ code { font-family: var(--f-mono); font-size: .9em; color: var(--ink); }
     sn4:        { view: "general",    layers: { chips: false, gt: false, overture: false, model: true }, color: "conf" },
     overture:   { view: "val_tile",   layers: { chips: false, gt: true, overture: true, model: false } },
     strip:      { view: "outside_nw", layers: { chips: true, gt: false, overture: false, model: true }, color: "split" },
-    sn6sar:     { view: "sar_area",   layers: { sarimg: true, chips: false, gt: false, overture: false, model: false, sar: false } },
-    space:      { view: "sar_west",   layers: { sarimg: true, chips: false, gt: false, overture: true, model: false, sar: true }, color: "single" },
+    radar:      { view: "strip",      layers: { chips: false, gt: false, overture: false, model: true }, color: "single" },
     cost:       { view: "strip",      layers: { chips: false, gt: false, overture: false, model: true }, color: "split" },
     explore:    { view: null,         layers: {} },
   };
@@ -426,10 +390,6 @@ code { font-family: var(--f-mono); font-size: .9em; color: var(--ink); }
     if (layer === "gt") return GT;
     if (layer === "overture") return d.attrs.src[i] === 0 ? OV : OV_MS;
     if (layer === "chips") return SPLIT[d.attrs.split[i]];
-    if (layer === "sar") {
-      if (mode === "conf") { const t = Math.max(0, Math.min(1, (d.attrs.conf[i] / 255 - 0.5) / 0.5)); return RAMP_LO.map((c, k) => Math.round(c + (RAMP_HI[k] - c) * t)); }
-      return SARC;
-    }
     return ACCENT;
   }
   function vertexColors(layer, d, mode, alpha) {
@@ -447,15 +407,14 @@ code { font-family: var(--f-mono); font-size: .9em; color: var(--ink); }
     gt:       { fill: 0, line: 255, width: 1.6, minZoom: 12.5 },
     overture: { fill: 0, line: 255, width: 1.4, minZoom: 12.5 },
     model:    { fill: 120, line: 235, width: 1.1, minZoom: 12.5 },
-    sar:      { fill: 110, line: 235, width: 1.1, minZoom: 12.5 },
   };
   function vectorLayers(vb, zoom) {
     const out = [];
-    for (const name of ["chips", "overture", "model", "sar", "gt"]) {
+    for (const name of ["chips", "overture", "model", "gt"]) {
       if (!state.layers[name]) continue;
       const st = STYLE[name];
       if (zoom < st.minZoom) continue;
-      const mode = name === "model" || name === "sar" ? state.colorMode : "single";
+      const mode = name === "model" ? state.colorMode : "single";
       man.layers[name].chunks.forEach((ch, ci) => {
         if (!visible(ch.b, vb)) return;
         const d = need(name, ch);
@@ -480,25 +439,14 @@ code { font-family: var(--f-mono); font-size: .9em; color: var(--ink); }
   }
 
   // ---------------------------------------------------------------- streaming: imagery
-  function sarOnly(vb, zoom) {
-    const out = [];
-    man.sar.ov.forEach((t, i) => out.push(new BitmapLayer({ id: `sarov-${i}`, image: t.f, bounds: t.b })));
-    if (zoom >= 13.3) man.sar.tiles.forEach((t) => { if (visible(t.b, vb)) out.push(new BitmapLayer({ id: `sart-${t.f}`, image: t.f, bounds: t.b })); });
-    if (zoom >= 15.3) Object.values(man.sar.full).forEach((t) => { if (visible(t.b, vb)) out.push(new BitmapLayer({ id: `sarf-${t.f}`, image: t.f, bounds: t.b })); });
-    return out;
-  }
   function imageryLayers(vb, zoom) {
-    const out = [];
-    if (state.layers.imagery) {
-      man.overview.forEach((t, i) => out.push(new BitmapLayer({ id: `ov-${i}`, image: t.f, bounds: t.b })));
-      if (zoom >= 12.8) man.l4.forEach((t) => { if (visible(t.b, vb)) { out.push(new BitmapLayer({ id: `l4-${t.f}`, image: t.f, bounds: t.b })); } });
-      if (zoom >= 15.3) Object.values(man.full).forEach((t) => { if (visible(t.b, vb)) out.push(new BitmapLayer({ id: `full-${t.f}`, image: t.f, bounds: t.b })); });
-    }
-    if (state.layers.sarimg && man.sar) out.push(...sarOnly(vb, zoom));  // radar drawn over the optical strip
+    if (!state.layers.imagery) return [];
+    const out = man.overview.map((t, i) => new BitmapLayer({ id: `ov-${i}`, image: t.f, bounds: t.b }));
+    if (zoom >= 12.8) man.l4.forEach((t) => { if (visible(t.b, vb)) { out.push(new BitmapLayer({ id: `l4-${t.f}`, image: t.f, bounds: t.b })); } });
+    if (zoom >= 15.3) Object.values(man.full).forEach((t) => { if (visible(t.b, vb)) out.push(new BitmapLayer({ id: `full-${t.f}`, image: t.f, bounds: t.b })); });
     tilesRequested = out.length;
     return out;
   }
-
 
   // ---------------------------------------------------------------- deck
   const mapEl = $("map");
@@ -520,7 +468,6 @@ code { font-family: var(--f-mono); font-size: .9em; color: var(--ink); }
     else if (name === "gt") html = `<b>SpaceNet label</b>${d.attrs.split[i] ? "validation chip" : "training chip"}`;
     else if (name === "overture") html = `<b>Overture building</b>${d.attrs.src[i] === 0 ? "OpenStreetMap" : "Microsoft ML Buildings"}`;
     else if (name === "chips") html = `<b>SpaceNet chip</b>${SPLIT_NAME[d.attrs.split[i]]} · 650 × 650 px`;
-    else if (name === "sar") html = `<b>SAR footprint</b>Confidence <span>${(d.attrs.conf[i] / 255).toFixed(2)}</span><br>Radar looks fused <span>${d.attrs.looks[i]}</span><br>Area <span>${d.attrs.area[i] >= 255 ? "≥ 2,550" : (d.attrs.area[i] * 10).toLocaleString()} m²</span>`;
     tipEl.innerHTML = html; tipEl.hidden = false;
     const x = Math.min(info.x + 14, mapEl.clientWidth - 250), y = Math.min(info.y + 14, mapEl.clientHeight - 90);
     tipEl.style.left = x + "px"; tipEl.style.top = y + "px";
@@ -536,7 +483,7 @@ code { font-family: var(--f-mono); font-size: .9em; color: var(--ink); }
     const vb = viewBounds(), z = state.viewState.zoom;
     deckgl.setProps({ layers: [...imageryLayers(vb, z), ...vectorLayers(vb, z)] });
     const gsd = z >= 15.3 ? "0.3 m insets + 1.2 m" : z >= 12.8 ? "1.2 m" : "4.8 m";
-    const hint = z < 12.5 && (state.layers.model || state.layers.gt || state.layers.overture || state.layers.sar) ? " · zoom in to load footprints" : "";
+    const hint = z < 12.5 && (state.layers.model || state.layers.gt || state.layers.overture) ? " · zoom in to load footprints" : "";
     statusEl.textContent = `zoom ${z.toFixed(1)} · imagery ${gsd} · ${chunksLoaded} vector chunks, ${(bytesLoaded / 1e6).toFixed(1)} MB streamed${hint}`;
   }
   window.addEventListener("resize", scheduleRender);
@@ -586,7 +533,7 @@ code { font-family: var(--f-mono); font-size: .9em; color: var(--ink); }
     active?.classList.remove("active"); active = el; el.classList.add("active");
     const c = CHAPTERS[el.dataset.ch];
     if (!c) return;
-    Object.assign(state.layers, { imagery: true, sarimg: false, sar: false }, c.layers);
+    Object.assign(state.layers, { imagery: true }, c.layers);
     if (c.color) state.colorMode = c.color;
     syncPanel(); flyTo(VIEWS[c.view]); render();
   }
@@ -731,57 +678,6 @@ code { font-family: var(--f-mono); font-size: .9em; color: var(--ink); }
   })();
 
   // E: SN4 by look-angle band, dot plot (cannab, ours on test, ours on the tuning locations, baseline)
-  // G: F1 vs number of radar looks fused (Vegas, test cells)
-  (function () {
-    const host = document.getElementById("chartG");
-    if (!host) return;
-    const K = [1, 2, 4, 8, 16, 32, 45];
-    const Z = [0.116, 0.144, 0.155, 0.184, 0.199, 0.193, 0.186], A = [0.204, 0.255, 0.247, 0.296, 0.297, 0.300, 0.304];
-    legend(host, [[C.s1, "adapted with Overture labels"], [C.s2, "SpaceNet 6 model, zero-shot"], [C.s4, "optical footprints, same city"]]);
-    const w = 420, h = 210, x0 = 44, x1 = w - 16, y0 = 10, y1 = h - 30, lo = 0, hi = 0.7;
-    const X = (k) => x0 + Math.log2(k) / Math.log2(45) * (x1 - x0), Y = (v) => y1 - (v - lo) / (hi - lo) * (y1 - y0);
-    const svg = el("svg", { viewBox: `0 0 ${w} ${h}`, role: "img", "aria-label": "F1 against number of radar looks fused" }, host);
-    const g = el("g", { class: "grid" }, svg);
-    [0, 0.2, 0.4, 0.6].forEach((t) => { el("line", { x1: x0, x2: x1, y1: Y(t), y2: Y(t) }, g); el("text", { x: x0 - 6, y: Y(t) + 4, "text-anchor": "end" }, g).textContent = t.toFixed(1); });
-    K.forEach((k) => { el("text", { x: X(k), y: y1 + 14, "text-anchor": "middle" }, g).textContent = k; });
-    el("text", { x: (x0 + x1) / 2, y: y1 + 27, "text-anchor": "middle" }, g).textContent = "radar looks fused";
-    el("line", { x1: x0, x2: x1, y1: Y(0.635), y2: Y(0.635), stroke: C.s4, "stroke-dasharray": "4 3", "stroke-width": 1.5 }, svg);
-    el("text", { x: x1, y: Y(0.635) - 5, "text-anchor": "end", class: "v" }, svg).textContent = "optical 0.64";
-    [[Z, C.s2, "zero-shot"], [A, C.s1, "adapted"]].forEach(([vals, col, name]) => {
-      el("polyline", { points: K.map((k, i) => `${X(k)},${Y(vals[i])}`).join(" "), fill: "none", stroke: col, "stroke-width": 2 }, svg);
-      K.forEach((k, i) => el("circle", { cx: X(k), cy: Y(vals[i]), r: 4, fill: col, stroke: "var(--ground)", "stroke-width": 2, "data-tip": `${k} look${k > 1 ? "s" : ""} · ${name}<br>F1 <span>${fmt(vals[i])}</span>` }, svg));
-    });
-    bindTips(svg);
-    const note = document.createElement("div"); note.className = "note"; note.textContent = "F1 at IoU ≥ 0.5 against Overture, buildings ≥ 20 m², on held-out 500 m test cells (17 km², 1,341 buildings). One look: median over the Umbra collects. Fused: random subsets, mean of 3 draws. The optical line is our WorldView-3 footprints on nearby ground inside the strip.";
-    host.appendChild(note);
-    table(document.getElementById("tableG"), ["Looks fused", "Zero-shot F1", "Adapted F1"], K.map((k, i) => [k, fmt(Z[i]), fmt(A[i])]));
-  })();
-
-  // F: SpaceNet 6 SAR, horizontal bars
-  const F = [
-    ["Optical model, same tiles", 0.689, "s4"], ["2020 winner (official test)", 0.42, "s2"], ["2020 baseline (official test)", 0.21, "s2"],
-    ["SAR, 2 models + multi-look fusion", 0.526, "s1"], ["SAR, 1 model, one look", 0.466, "s1"], ["SAR, single polarisation, fused", 0.483, "s1"],
-    ["SAR, single polarisation, one look", 0.425, "s1"], ["SAM 3 \"building\" on SAR", 0.061, "s3"], ["Optical model applied to SAR", 0.001, "s3"],
-  ];
-  (function () {
-    const host = document.getElementById("chartF");
-    if (!host) return;
-    legend(host, [[C.s1, "2026, trained on SAR"], [C.s2, "2020 challenge"], [C.s3, "zero-shot"], [C.s4, "optical reference"]]);
-    const w = 420, lw = 170, rh = 22, h = F.length * rh + 24, max = 0.8, x0 = lw, x1 = w - 40;
-    const svg = el("svg", { viewBox: `0 0 ${w} ${h}`, role: "img", "aria-label": "SpaceNet 6 F1 from SAR by approach" }, host);
-    axis(svg, x0, x1, 0, F.length * rh, max, [0, 0.2, 0.4, 0.6, 0.8]);
-    F.forEach(([n, v, s], i) => {
-      const y = i * rh + 5, bw = Math.max(1, (v / max) * (x1 - x0));
-      el("text", { x: lw - 8, y: y + 10, "text-anchor": "end" }, svg).textContent = n;
-      el("rect", { x: x0, y, width: bw, height: 12, rx: 2, fill: C[s], "data-tip": `${n}<br>F1 <span>${fmt(v)}</span>` }, svg);
-      el("text", { x: x0 + bw + 5, y: y + 10, class: "v" }, svg).textContent = n.startsWith("2020 winner") ? "≈ 0.42" : fmt(v);
-    });
-    bindTips(svg);
-    const note = document.createElement("div"); note.className = "note"; note.textContent = "F1 at IoU ≥ 0.5, buildings under 20 m² ignored (the challenge rule). Ours: 300 held-out Rotterdam tiles from 61 strips, never trained on. The 2020 scores are on the official test set, whose labels were never released.";
-    host.appendChild(note);
-    table(document.getElementById("tableF"), ["Approach", "F1"], F.map(([n, v]) => [n, n.startsWith("2020 winner") ? "≈ 0.42" : fmt(v)]));
-  })();
-
   (function () {
     const host = document.getElementById("chartE");
     const bands = ["Nadir ≤ 25°", "Off-nadir 26–40°", "Very off-nadir > 40°", "Overall (mean)"];

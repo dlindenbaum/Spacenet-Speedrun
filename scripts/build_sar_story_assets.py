@@ -1,4 +1,7 @@
-"""Add the spaceborne SAR layers (Las Vegas, jobs/sar_vegas_fuse.py) to an existing story-map asset folder.
+"""Helpers for the radar story Space (scripts/build_sar_space.py): imagery pyramids and binary vector chunks.
+
+Run on its own, it adds the spaceborne SAR layers (Las Vegas, jobs/sar_vegas_fuse.py) to an existing story-map asset
+folder. The public story map no longer uses that; radar has its own Space.
 
 Imagery (WebP, grayscale, transparent where there is no data), reprojected to lon/lat:
   img/sar/ov_{r}_{c}.webp    4 m overview of the whole SAR area

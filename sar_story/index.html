@@ -1,0 +1,566 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta property="og:title" content="SpaceNet SAR Speedrun">
+<meta property="og:description" content="Can radar satellites map buildings? A 2026 model, 46 open Capella and Umbra looks at the Las Vegas Strip, and an honest answer.">
+<title>SpaceNet SAR Speedrun</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Condensed:wght@500;600;700&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap">
+<style>
+/* Layout: a narrative column scrolls beside a full-height map of the Las Vegas Strip in radar; on phones the map sits above. */
+:root {
+  color-scheme: dark;
+  --ground: #0f1316;      /* page */
+  --panel: #161c20;       /* raised panels */
+  --rule: #26313a;
+  --ink: #e8ecee;
+  --ink-2: #a3afb7;
+  --ink-3: #73808a;
+  --accent: #3fd0ad;      /* our model's footprints: the thread through the story */
+  --s1: #338ced;          /* chart series 1: 2026 supervised */
+  --s2: #e76624;          /* chart series 2: 2017 / baseline */
+  --s3: #00a888;          /* chart series 3: zero-shot */
+  --gt: #f2c230;          /* SpaceNet labels on the map */
+  --ov: #ff7ab6;          /* Overture on the map */
+  --sar: #ff8f3a;         /* radar footprints, adapted */
+  --zs: #b388ff;          /* radar footprints, zero-shot */
+  --f-display: "IBM Plex Sans Condensed", "Arial Narrow", "Roboto Condensed", system-ui, sans-serif;
+  --f-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --f-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+  --step--1: 0.82rem; --step-0: 1rem; --step-1: 1.2rem; --step-2: 1.55rem; --step-3: 2.3rem;
+}
+html, body { height: 100%; }
+body { background: var(--ground); color: var(--ink); font: 400 var(--step-0)/1.6 var(--f-body); }
+a { color: var(--accent); }
+a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.app { display: grid; grid-template-columns: minmax(340px, 460px) 1fr; height: 100%; }
+.story { overflow-y: auto; border-right: 1px solid var(--rule); min-width: 0;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: 24px; }
+.mapwrap { position: relative; min-width: 0; }
+#map { position: absolute; inset: 0; background: #0b0e10; }
+
+.hero { padding-block: 40px 8px; }
+.eyebrow { font: 500 var(--step--1)/1.3 var(--f-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3); }
+h1 { font: 700 var(--step-3)/1.05 var(--f-display); margin: 10px 0 14px; text-wrap: balance; letter-spacing: -.01em; }
+h2 { font: 600 var(--step-2)/1.15 var(--f-display); margin: 0 0 10px; text-wrap: balance; }
+p { margin: 0 0 12px; max-width: 62ch; color: var(--ink-2); }
+p strong, li strong { color: var(--ink); font-weight: 600; }
+.lede { font-size: var(--step-1); line-height: 1.5; color: var(--ink); }
+.chapter { padding-block: 28px 36px; border-top: 1px solid var(--rule); scroll-margin-top: 12px; }
+.chapter .kicker { font: 500 var(--step--1)/1.3 var(--f-mono); color: var(--ink-3); margin-bottom: 6px; display: flex; gap: 10px; align-items: baseline; }
+.chapter .kicker b { color: var(--accent); font-weight: 500; }
+.chapter.active .kicker::after { content: "● on the map"; margin-left: auto; color: var(--accent); }
+.mapnote { font: 400 var(--step--1)/1.45 var(--f-mono); color: var(--ink-3); margin-top: 10px; }
+.mapnote .sw { display: inline-block; width: 10px; height: 10px; border-radius: 2px; vertical-align: -1px; margin-right: 4px; }
+ul.facts { list-style: none; padding: 0; margin: 8px 0 14px; display: grid; gap: 8px; }
+ul.facts li { display: grid; grid-template-columns: 7.5ch 1fr; gap: 12px; align-items: baseline; color: var(--ink-2); }
+ul.facts .v { font: 500 var(--step-0)/1.2 var(--f-mono); color: var(--ink); font-variant-numeric: tabular-nums; text-align: right; }
+.stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 10px 0 14px; }
+.stat { background: var(--panel); border: 1px solid var(--rule); border-radius: 6px; padding: 10px 12px; }
+.stat .n { font: 600 var(--step-2)/1.1 var(--f-display); font-variant-numeric: tabular-nums; }
+.stat .l { font-size: var(--step--1); color: var(--ink-3); line-height: 1.35; }
+.chart { margin: 12px 0 6px; }
+.chart svg { width: 100%; height: auto; display: block; overflow: visible; }
+.chart .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: var(--step--1); color: var(--ink-2); margin-bottom: 6px; }
+.chart .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; }
+.chart text { fill: var(--ink-2); font: 400 11px var(--f-body); }
+.chart text.v { fill: var(--ink); font: 500 11px var(--f-mono); }
+.chart .grid line { stroke: var(--rule); }
+.chart .note { font-size: var(--step--1); color: var(--ink-3); margin-top: 4px; }
+details.table { margin: 4px 0 10px; font-size: var(--step--1); color: var(--ink-3); }
+details.table summary { cursor: pointer; }
+.tablewrap { overflow-x: auto; }
+table { border-collapse: collapse; margin-top: 6px; font-variant-numeric: tabular-nums; }
+th, td { text-align: left; padding: 3px 10px 3px 0; border-bottom: 1px solid var(--rule); color: var(--ink-2); white-space: nowrap; }
+td.num { text-align: right; font-family: var(--f-mono); color: var(--ink); }
+.cta { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
+button, .btn { font: 500 var(--step--1)/1 var(--f-body); color: var(--ink); background: var(--panel); border: 1px solid var(--rule);
+  border-radius: 5px; padding: 8px 11px; cursor: pointer; }
+button:hover { border-color: var(--ink-3); }
+button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+.foot { padding-block: 24px 48px; color: var(--ink-3); font-size: var(--step--1); border-top: 1px solid var(--rule); }
+code { font-family: var(--f-mono); font-size: .9em; color: var(--ink); }
+
+/* map overlays */
+.panel { position: absolute; top: calc(12px + env(safe-area-inset-top, 0px)); right: max(12px, env(safe-area-inset-right, 0px));
+  width: 236px; background: color-mix(in oklab, var(--panel) 92%, transparent); border: 1px solid var(--rule); border-radius: 8px;
+  padding: 10px 12px; font-size: var(--step--1); backdrop-filter: blur(6px); }
+.panel h3 { font: 600 var(--step--1)/1.2 var(--f-mono); letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3); margin: 0 0 8px;
+  display: flex; justify-content: space-between; align-items: center; }
+.panel h3 button { padding: 3px 7px; }
+.panel label { display: grid; grid-template-columns: 16px 12px 1fr auto; gap: 7px; align-items: center; padding: 3px 0; color: var(--ink-2); cursor: pointer; }
+.panel label .sw { width: 12px; height: 12px; border-radius: 2px; }
+.panel label .cnt { font: 400 10px var(--f-mono); color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.panel .row { display: flex; gap: 6px; align-items: center; margin-top: 8px; color: var(--ink-2); }
+.panel select { font: inherit; color: var(--ink); background: var(--ground); border: 1px solid var(--rule); border-radius: 4px; padding: 3px 4px; flex: 1; min-width: 0; }
+.panel .ramp { height: 8px; border-radius: 2px; margin-top: 6px; }
+.panel .rampl { display: flex; justify-content: space-between; font: 400 10px var(--f-mono); color: var(--ink-3); }
+.panel .splitkey { display: flex; flex-wrap: wrap; gap: 2px 10px; margin-top: 6px; color: var(--ink-3); }
+.panel .splitkey i { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 4px; }
+.panel.collapsed .body { display: none; }
+.status { position: absolute; left: max(12px, env(safe-area-inset-left, 0px)); bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  font: 400 10.5px/1.4 var(--f-mono); color: var(--ink-2); background: color-mix(in oklab, var(--ground) 80%, transparent);
+  border: 1px solid var(--rule); border-radius: 5px; padding: 5px 8px; font-variant-numeric: tabular-nums; max-width: calc(100% - 24px); }
+.tip { position: absolute; pointer-events: none; background: var(--panel); border: 1px solid var(--rule); border-radius: 6px;
+  padding: 7px 9px; font: 400 11.5px/1.45 var(--f-body); color: var(--ink-2); max-width: 240px; z-index: 5; }
+.tip b { color: var(--ink); font-weight: 600; display: block; margin-bottom: 2px; }
+.tip span { font-family: var(--f-mono); color: var(--ink); }
+.charttip { position: fixed; pointer-events: none; background: var(--panel); border: 1px solid var(--rule); border-radius: 6px;
+  padding: 6px 8px; font: 400 11.5px/1.4 var(--f-body); color: var(--ink-2); z-index: 20; }
+.charttip span { font-family: var(--f-mono); color: var(--ink); }
+
+@media (max-width: 820px) {
+  html, body { height: auto; }
+  .app { display: block; height: auto; }
+  .mapwrap { position: sticky; top: env(safe-area-inset-top, 0px); height: 52vh; z-index: 3; border-bottom: 1px solid var(--rule); }
+  .story { overflow: visible; border-right: 0; padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+  .panel { width: 200px; }
+  .panel:not(.open-mobile) .body { display: none; }
+  h1 { font-size: 1.9rem; }
+  body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--ground); }
+}
+@media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
+</style>
+
+<style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)} body{margin:0} img{max-width:100%} [hidden]{display:none!important} .panel .grp{font:500 var(--step--1)/1.3 var(--f-mono);color:var(--ink-3);margin:8px 0 4px}</style>
+</head>
+<body>
+<div class="app">
+  <main class="story" id="story">
+    <header class="hero">
+      <div class="eyebrow">Radar · Las Vegas Strip · Umbra + Capella open data · 2023–2025</div>
+      <h1>Can radar satellites map buildings?</h1>
+      <p class="lede">Partly. A 2026 model that beats the 2020 winner on airborne radar, shown 46 satellite radar looks of the Las Vegas Strip, finds big buildings and misses most houses. After 32 minutes of learning from open map data, it reaches about half the accuracy of optical imagery.</p>
+      <p>Scroll to follow the story. The map on the right streams the radar images and every footprint layer. Use the panel to switch layers. This is the radar companion to <a href="https://huggingface.co/spaces/Rootkit29/spacenet-speedrun" target="_blank" rel="noopener">SpaceNet 2 Speedrun</a>.</p>
+    </header>
+
+    <section class="chapter" data-ch="speckle">
+      <div class="kicker"><b>01</b> What radar sees</div>
+      <h2>Not a photo</h2>
+      <p>A radar satellite sends its own microwave pulses and times the echoes, so it works through cloud, smoke and darkness. The picture it makes is unlike a photo. Walls facing the satellite light up where they meet the ground. Tall things lean toward the satellite. Every surface glitters with random speckle.</p>
+      <p>This is one look by an Umbra satellite, from the west-southwest at 40°, July 2025, at 0.5 m. Buildings show, under a layer of grain.</p>
+      <div class="mapnote">On the map: one Umbra look, west of the Strip. Zoom in for 0.5 m.</div>
+    </section>
+
+    <section class="chapter" data-ch="mean">
+      <div class="kicker"><b>02</b> 45 looks, one picture</div>
+      <h2>Averaging washes out the speckle</h2>
+      <p>Umbra photographed this spot 45 times in 2025, from at least six directions, and published every look as open data. Averaged, the speckle disappears and the buildings appear.</p>
+      <p>Averaging only works if the looks line up. Umbra's images assume the ground is flat, but the valley rises 145 m across the scene, which moves buildings by up to 40 m. A terrain model, plus one small shift per look fitted on a strip of ground we never score, brings them together.</p>
+      <div class="mapnote">On the map: the mean of 45 Umbra looks, same place.</div>
+    </section>
+
+    <section class="chapter" data-ch="sn6">
+      <div class="kicker"><b>03</b> Learning radar</div>
+      <h2>On airborne radar, the 2026 recipe wins</h2>
+      <p>The only labelled radar building dataset at this resolution is SpaceNet 6 (Rotterdam, 2020): an aircraft flown for Capella, four polarisations, 0.5 m. Our SpaceNet 2 recipe, trained on it, scores <strong>0.466</strong> with one model on one look. The 2020 winner scored about 0.42 with eight models. Averaging the ~13 overlapping flight strips over each spot brings it to 0.526.</p>
+      <div class="chart" id="chartF"></div>
+      <details class="table"><summary>Show as table</summary><div class="tablewrap" id="tableF"></div></details>
+      <p>Two things stand out. Optical imagery of the same ground still does better (0.689). And nothing learned from photos carries over: SAM 3 scores 0.06 on radar. Satellites record one polarisation, not four, so we retrain with a single channel (0.425) before going to orbit.</p>
+    </section>
+
+    <section class="chapter" data-ch="zeroshot">
+      <div class="kicker"><b>04</b> From orbit, straight away</div>
+      <h2>Rotterdam from a plane is not Las Vegas from space</h2>
+      <p>Each look is turned so the satellite is at the top, the way the model saw the aircraft's radar. Then the SpaceNet 6 model runs on all 46 looks, and their predictions are averaged.</p>
+      <p>Scored against Overture Maps on held-out 500 m cells, it reaches <strong>0.19</strong>. It finds some warehouses and large commercial buildings (0.30), and almost no houses (0.04). One look alone scores 0.12.</p>
+      <div class="mapnote">On the map: <span class="sw" style="background:var(--zs)"></span>straight-from-SpaceNet-6 footprints, <span class="sw" style="background:var(--ov)"></span>Overture for reference.</div>
+    </section>
+
+    <section class="chapter" data-ch="adapted">
+      <div class="kicker"><b>05</b> Teaching it Las Vegas</div>
+      <h2>Thirty-two minutes of open labels double it</h2>
+      <p>Overture Maps already outlines most buildings here. We fine-tuned the model on Overture outlines from half the cells and scored only the other half. Fused F1 rises to <strong>0.31</strong>, with precision 0.60 and recall 0.21. Large buildings reach 0.45, houses 0.12.</p>
+      <div class="chart" id="chartG"></div>
+      <details class="table"><summary>Show as table</summary><div class="tablewrap" id="tableG"></div></details>
+      <p>More looks help up to about 16, then flatten: looks from different directions lean buildings different ways. The best single look is Capella's (0.28). It is terrain-corrected and already averaged nine times on board.</p>
+      <div class="mapnote">On the map: <span class="sw" style="background:var(--sar)"></span>radar footprints after fine-tuning, <span class="sw" style="background:var(--ov)"></span>Overture. This view may include cells used for fine-tuning, so it looks better than the score.</div>
+    </section>
+
+    <section class="chapter" data-ch="towers">
+      <div class="kicker"><b>06</b> Where it fails</div>
+      <h2>The resorts lean too far</h2>
+      <p>The casino towers on the Strip are 100–200 m tall. In radar they lean toward the satellite by hundreds of metres, in a different direction for every look, and averaging smears them. Recall for buildings over 30 m is zero. Finding tall buildings from radar needs explicit geometry, not just a better segmentation model.</p>
+      <div class="mapnote">On the map: the Strip resorts. Most <span class="sw" style="background:var(--ov)"></span>Overture outlines have no <span class="sw" style="background:var(--sar)"></span>radar footprint.</div>
+    </section>
+
+    <section class="chapter" data-ch="optical">
+      <div class="kicker"><b>07</b> Against optical</div>
+      <h2>Half of optical, on the same ground</h2>
+      <p>Where Capella's look overlaps the WorldView-3 optical strip, the two can be compared directly. Our optical footprints score <strong>0.64</strong> against Overture. One adapted Capella look scores 0.29. The images span 2015 to 2026, so some disagreement is real change.</p>
+      <ul class="facts">
+        <li><span class="v">0.29</span><span>one adapted Capella radar look</span></li>
+        <li><span class="v">0.64</span><span>optical footprints from WorldView-3 (2015), the SpaceNet 2 model</span></li>
+      </ul>
+      <div class="mapnote">On the map: the optical image with <span class="sw" style="background:var(--accent)"></span>optical footprints and <span class="sw" style="background:var(--sar)"></span>radar footprints.</div>
+    </section>
+
+    <section class="chapter" data-ch="howto">
+      <div class="kicker"><b>08</b> Data, code and cost</div>
+      <h2>Everything is open</h2>
+      <p>Radar: <a href="https://registry.opendata.aws/umbra-open-data/" target="_blank" rel="noopener">Umbra Open Data</a> and <a href="https://registry.opendata.aws/capella_opendata/" target="_blank" rel="noopener">Capella Space Open Data</a>. The 3,324 radar footprints are config <code>sar</code> of <a href="https://huggingface.co/datasets/Rootkit29/vegas-wv3-building-footprints" target="_blank" rel="noopener">Rootkit29/vegas-wv3-building-footprints</a>. Code and the full write-up are sections 8c and 8d of <a href="https://github.com/dlindenbaum/Spacenet-Speedrun" target="_blank" rel="noopener">github.com/dlindenbaum/Spacenet-Speedrun</a>.</p>
+      <div class="stats">
+        <div class="stat"><div class="n">≈ $19</div><div class="l">SpaceNet 6: radar models, ablations and multi-look fusion</div></div>
+        <div class="stat"><div class="n">≈ $15</div><div class="l">46 looks from orbit: inference, registration, fine-tuning, scoring</div></div>
+      </div>
+      <p>All compute ran on Hugging Face Jobs. The work was done by Claude (Claude Code).</p>
+    </section>
+
+    <section class="chapter" data-ch="explore">
+      <div class="kicker"><b>09</b> Explore</div>
+      <h2>Your turn</h2>
+      <p>Switch between one look, 45 looks, Capella and the optical image, and toggle the footprint layers. Hover any building for its details.</p>
+      <div class="cta">
+        <button type="button" data-fly="west">West of the Strip</button>
+        <button type="button" data-fly="strip">The resorts</button>
+        <button type="button" data-fly="overlap">Radar meets optical</button>
+        <button type="button" data-fly="area">Whole radar area</button>
+      </div>
+    </section>
+    <footer class="foot">Radar: Umbra Open Data and Capella Space Open Data (CC BY 4.0); SpaceNet 6 (Capella Space, CC BY-SA 4.0). Optical: SpaceNet (Maxar, CosmiQ Works), CC BY-SA 4.0. Overture Maps buildings, release 2026-11-18. Terrain: Copernicus GLO-30. Everything on this page is served next to it and streamed by viewport.</footer>
+  </main>
+
+  <div class="mapwrap">
+    <div id="map" role="img" aria-label="Map of the Las Vegas Strip in radar with building footprint layers"></div>
+    <div class="panel" id="panel">
+      <h3>Layers <button type="button" id="panelToggle" aria-expanded="true">Hide</button></h3>
+      <div class="body">
+        <div class="grp">Image</div>
+        <label><input type="radio" name="img" value="mean" id="I-mean" checked><span class="sw" style="background:linear-gradient(135deg,#e0e0e0,#3a3a3a)"></span>Umbra, 45 looks<span class="cnt">2025</span></label>
+        <label><input type="radio" name="img" value="single" id="I-single"><span class="sw" style="background:linear-gradient(135deg,#9a9a9a,#1a1a1a)"></span>Umbra, one look<span class="cnt">2025</span></label>
+        <label><input type="radio" name="img" value="capella" id="I-capella"><span class="sw" style="background:linear-gradient(135deg,#cfcfcf,#2a2a2a)"></span>Capella, one look<span class="cnt">2023</span></label>
+        <label><input type="radio" name="img" value="wv3" id="I-wv3"><span class="sw" style="background:linear-gradient(135deg,#7a6450,#3b4a3e)"></span>Optical WorldView-3<span class="cnt">2015</span></label>
+        <label><input type="radio" name="img" value="none" id="I-none"><span class="sw"></span>No image</label>
+        <div class="grp">Footprints</div>
+        <label><input type="checkbox" id="L-overture"><span class="sw" style="border:1.5px solid var(--ov)"></span>Overture<span class="cnt" id="C-overture"></span></label>
+        <label><input type="checkbox" id="L-adapted"><span class="sw" style="background:var(--sar)"></span>Radar, fine-tuned<span class="cnt" id="C-adapted"></span></label>
+        <label><input type="checkbox" id="L-zeroshot"><span class="sw" style="background:var(--zs)"></span>Radar, from SpaceNet 6<span class="cnt" id="C-zeroshot"></span></label>
+        <label><input type="checkbox" id="L-optical"><span class="sw" style="background:var(--accent)"></span>Optical footprints<span class="cnt" id="C-optical"></span></label>
+      </div>
+    </div>
+    <div class="tip" id="tip" hidden></div>
+    <div class="status" id="status">Loading…</div>
+  </div>
+</div>
+<div class="charttip" id="charttip" hidden></div>
+
+<script src="https://unpkg.com/deck.gl@9.1.12/dist.min.js"></script>
+<script>
+(async function () {
+  const { Deck, BitmapLayer, SolidPolygonLayer, PathLayer, COORDINATE_SYSTEM, FlyToInterpolator, WebMercatorViewport } = deck;
+  const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const $ = (id) => document.getElementById(id);
+  const statusEl = $("status");
+  let man;
+  try { man = await (await fetch("manifest.json")).json(); }
+  catch (e) { statusEl.textContent = "Map data didn't load. Reload the page to try again."; return; }
+  const UNIT = man.unit_deg;
+  const [W, S, E, N] = man.bounds;
+  const hex = (h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+  const COL = { overture: hex("#ff7ab6"), overture_ms: hex("#c9a4ff"), adapted: hex("#ff8f3a"), zeroshot: hex("#b388ff"), optical: hex("#3fd0ad") };
+  for (const k of Object.keys(man.layers)) { const el = $("C-" + k); if (el) el.textContent = man.layers[k].n.toLocaleString(); }
+
+  const state = {
+    image: "mean",
+    layers: { overture: false, adapted: false, zeroshot: false, optical: false },
+    viewState: { longitude: (W + E) / 2, latitude: (S + N) / 2, zoom: 12.6, pitch: 0, bearing: 0 },
+  };
+  const P = man.places;
+  const VIEWS = {
+    area: { longitude: (W + E) / 2, latitude: (S + N) / 2, zoom: 12.6 },
+    west: { longitude: P.west.center[0], latitude: P.west.center[1], zoom: P.west.zoom },
+    strip: { longitude: P.strip.center[0], latitude: P.strip.center[1], zoom: P.strip.zoom },
+    overlap: { longitude: P.overlap.center[0], latitude: P.overlap.center[1], zoom: P.overlap.zoom },
+  };
+  const CHAPTERS = {
+    speckle:  { view: "west",    image: "single",  layers: {} },
+    mean:     { view: "west",    image: "mean",    layers: {} },
+    sn6:      { view: "area",    image: "mean",    layers: {} },
+    zeroshot: { view: "west",    image: "mean",    layers: { overture: true, zeroshot: true } },
+    adapted:  { view: "west",    image: "mean",    layers: { overture: true, adapted: true } },
+    towers:   { view: "strip",   image: "mean",    layers: { overture: true, adapted: true } },
+    optical:  { view: "overlap", image: "wv3",     layers: { optical: true, adapted: true } },
+    howto:    { view: "area",    image: "mean",    layers: { adapted: true } },
+    explore:  { view: null },
+  };
+
+  // ---------------------------------------------------------------- streaming: vector chunks
+  const cache = new Map(); // file -> {status, data}
+  let bytesLoaded = 0, chunksLoaded = 0, tilesRequested = 0;
+  function decode(buf, chunk, attrs) {
+    const h = new Uint32Array(buf, 0, 2), n = h[0], nv = h[1];
+    const starts = new Uint32Array(buf, 8, n + 1);
+    const xy = new Uint16Array(buf, 8 + 4 * (n + 1), 2 * nv);
+    const pos = new Float32Array(2 * nv);
+    for (let i = 0; i < 2 * nv; i++) pos[i] = xy[i] * UNIT;
+    let o = 8 + 4 * (n + 1) + 4 * nv;
+    const a = {};
+    for (const k of attrs) { a[k] = new Uint8Array(buf, o, n); o += n; }
+    return { n, nv, starts, startIndices: starts.subarray(0, n), pos, attrs: a, origin: chunk.origin, colors: {} };
+  }
+  let inFlight = false; // during a fly-to, draw what is cached but fetch nothing new
+  function need(layer, chunk) {
+    const key = chunk.f;
+    if (cache.has(key)) return cache.get(key).data;
+    if (inFlight) return null;
+    cache.set(key, { status: "loading", data: null });
+    fetch(chunk.f).then(async (r) => {
+      let buf;
+      if (chunk.f.endsWith(".txt")) {
+        // base64(gzip(binary)) where the host serves only web types; the browser un-gzips natively
+        const b64 = await r.text();
+        const bin = Uint8Array.from(atob(b64.trim()), (ch) => ch.charCodeAt(0));
+        buf = await new Response(new Blob([bin]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
+        bytesLoaded += b64.length;
+      } else {
+        buf = await r.arrayBuffer();  // raw binary chunk
+        bytesLoaded += buf.byteLength;
+      }
+      chunksLoaded++;
+      cache.set(key, { status: "ok", data: decode(buf, chunk, man.layers[layer].attrs) });
+      render();
+    }).catch(() => cache.delete(key));
+    return null;
+  }
+  const visible = (b, vb) => b[0] < vb[2] && b[2] > vb[0] && b[1] < vb[3] && b[3] > vb[1];
+
+  function featureColor(layer, d, i) {
+    if (layer === "overture") return d.attrs.src[i] === 0 ? COL.overture : COL.overture_ms;
+    return COL[layer];
+  }
+  function vertexColors(layer, d, alpha) {
+    const key = layer + alpha;
+    if (d.colors[key]) return d.colors[key];
+    const out = new Uint8Array(4 * d.nv);
+    for (let i = 0; i < d.n; i++) {
+      const c = featureColor(layer, d, i);
+      for (let v = d.starts[i]; v < d.starts[i + 1]; v++) { out[4 * v] = c[0]; out[4 * v + 1] = c[1]; out[4 * v + 2] = c[2]; out[4 * v + 3] = alpha; }
+    }
+    return (d.colors[key] = out);
+  }
+  const STYLE = {
+    overture: { fill: 0, line: 255, width: 1.4, minZoom: 12.5 },
+    optical:  { fill: 90, line: 235, width: 1.1, minZoom: 12.5 },
+    zeroshot: { fill: 110, line: 235, width: 1.1, minZoom: 12.5 },
+    adapted:  { fill: 110, line: 235, width: 1.1, minZoom: 12.5 },
+  };
+  function vectorLayers(vb, zoom) {
+    const out = [];
+    for (const name of ["optical", "zeroshot", "adapted", "overture"]) {
+      if (!state.layers[name] || !man.layers[name]) continue;
+      const st = STYLE[name];
+      if (zoom < st.minZoom) continue;
+      man.layers[name].chunks.forEach((ch, ci) => {
+        if (!visible(ch.b, vb)) return;
+        const d = need(name, ch);
+        if (!d) return;
+        const common = { coordinateSystem: COORDINATE_SYSTEM.LNGLAT_OFFSETS, coordinateOrigin: [d.origin[0], d.origin[1], 0] };
+        if (st.fill > 0) out.push(new SolidPolygonLayer({
+          id: `${name}-${ci}-fill`, ...common, pickable: true, _normalize: false, positionFormat: "XY",
+          data: { length: d.n, startIndices: d.startIndices, attributes: {
+            getPolygon: { value: d.pos, size: 2 }, getFillColor: { value: vertexColors(name, d, st.fill), size: 4, normalized: true } } },
+        }));
+        out.push(new PathLayer({
+          id: `${name}-${ci}-line`, ...common, pickable: st.fill === 0, _pathType: "open", positionFormat: "XY",
+          widthUnits: "pixels", getWidth: zoom > 16 ? st.width + 0.6 : st.width, widthMinPixels: 1,
+          data: { length: d.n, startIndices: d.startIndices, attributes: {
+            getPath: { value: d.pos, size: 2 }, getColor: { value: vertexColors(name, d, st.line), size: 4, normalized: true } } },
+          updateTriggers: { getWidth: zoom > 16 },
+        }));
+      });
+    }
+    return out;
+  }
+  function imageryLayers(vb, zoom) {
+    const set = man.images[state.image];
+    if (!set) return [];
+    const out = set.ov.map((t, i) => new BitmapLayer({ id: `${state.image}-ov-${i}`, image: t.f, bounds: t.b }));
+    if (zoom >= 13.3) set.tiles.forEach((t) => { if (visible(t.b, vb)) out.push(new BitmapLayer({ id: `${state.image}-t-${t.f}`, image: t.f, bounds: t.b })); });
+    if (zoom >= 15.3) Object.values(set.full).forEach((t) => { if (visible(t.b, vb)) out.push(new BitmapLayer({ id: `${state.image}-f-${t.f}`, image: t.f, bounds: t.b })); });
+    tilesRequested = out.length;
+    return out;
+  }
+
+  const mapEl = $("map");
+  function viewBounds() {
+    const vp = new WebMercatorViewport({ ...state.viewState, width: mapEl.clientWidth || 800, height: mapEl.clientHeight || 600 });
+    const [[w, s], [e, n]] = [vp.unproject([0, vp.height]), vp.unproject([vp.width, 0])];
+    return [w, s, e, n];
+  }
+  const tipEl = $("tip");
+  function onHover(info) {
+    if (!info || !info.layer || info.index < 0) { tipEl.hidden = true; return; }
+    const [name, ci] = info.layer.id.split("-");
+    if (!man.layers[name]) { tipEl.hidden = true; return; }
+    const d = cache.get(man.layers[name].chunks[+ci].f)?.data;
+    if (!d) { tipEl.hidden = true; return; }
+    const i = info.index;
+    const area = (v) => (v >= 255 ? "≥ 2,550" : (v * 10).toLocaleString()) + " m²";
+    let html = "";
+    if (name === "adapted" || name === "zeroshot") html = `<b>Radar footprint${name === "adapted" ? ", fine-tuned" : ", from SpaceNet 6"}</b>Confidence <span>${(d.attrs.conf[i] / 255).toFixed(2)}</span><br>Looks fused <span>${d.attrs.looks[i]}</span><br>Area <span>${area(d.attrs.area[i])}</span>`;
+    else if (name === "optical") html = `<b>Optical footprint</b>WorldView-3, 2015<br>Confidence <span>${(d.attrs.conf[i] / 255).toFixed(2)}</span><br>Area <span>${area(d.attrs.area[i])}</span>`;
+    else if (name === "overture") html = `<b>Overture building</b>${d.attrs.src[i] === 0 ? "OpenStreetMap" : "Microsoft ML Buildings"}`;
+    tipEl.innerHTML = html; tipEl.hidden = false;
+    const x = Math.min(info.x + 14, mapEl.clientWidth - 250), y = Math.min(info.y + 14, mapEl.clientHeight - 90);
+    tipEl.style.left = x + "px"; tipEl.style.top = y + "px";
+  }
+  const deckgl = new Deck({
+    parent: mapEl, controller: true, viewState: state.viewState, layers: [],
+    onViewStateChange: ({ viewState }) => { state.viewState = viewState; deckgl.setProps({ viewState }); scheduleRender(); },
+    onHover, getCursor: ({ isHovering, isDragging }) => (isDragging ? "grabbing" : isHovering ? "pointer" : "grab"),
+  });
+  let raf = 0;
+  function scheduleRender() { if (!raf) raf = requestAnimationFrame(() => { raf = 0; render(); }); }
+  function render() {
+    const vb = viewBounds(), z = state.viewState.zoom;
+    deckgl.setProps({ layers: [...imageryLayers(vb, z), ...vectorLayers(vb, z)] });
+    const gsd = state.image === "wv3" ? (z >= 12.8 ? "1.2 m" : "4.8 m") : (z >= 15.3 ? "0.5 m insets + 1 m" : z >= 13.3 ? "1 m" : "4 m");
+    const hint = z < 12.5 && Object.values(state.layers).some(Boolean) ? " · zoom in to load footprints" : "";
+    statusEl.textContent = `zoom ${z.toFixed(1)} · image ${gsd} · ${chunksLoaded} vector chunks, ${(bytesLoaded / 1e6).toFixed(1)} MB streamed${hint}`;
+  }
+  window.addEventListener("resize", scheduleRender);
+
+  function flyTo(v) {
+    if (!v) return;
+    const target = { ...state.viewState, ...v, pitch: 0, bearing: 0 };
+    if (!reduceMotion) {
+      inFlight = true;
+      const done = () => { if (inFlight) { inFlight = false; scheduleRender(); } };
+      Object.assign(target, { transitionDuration: 1800, transitionInterpolator: new FlyToInterpolator({ speed: 1.6 }),
+        onTransitionEnd: done, onTransitionInterrupt: done });
+      setTimeout(done, 2600);
+    }
+    state.viewState = target; deckgl.setProps({ viewState: target }); scheduleRender();
+  }
+
+  // ---------------------------------------------------------------- panel
+  for (const k of Object.keys(state.layers)) $("L-" + k).addEventListener("change", (e) => { state.layers[k] = e.target.checked; render(); });
+  document.querySelectorAll('input[name="img"]').forEach((r) => r.addEventListener("change", () => { state.image = r.value; render(); }));
+  function syncPanel() {
+    for (const k of Object.keys(state.layers)) $("L-" + k).checked = state.layers[k];
+    const r = $("I-" + state.image); if (r) r.checked = true;
+  }
+  const panel = $("panel"), pt = $("panelToggle");
+  const mobile = () => matchMedia("(max-width: 820px)").matches;
+  function setPanel(open) {
+    if (mobile()) panel.classList.toggle("open-mobile", open); else panel.classList.toggle("collapsed", !open);
+    pt.textContent = open ? "Hide" : "Show"; pt.setAttribute("aria-expanded", String(open));
+  }
+  setPanel(!mobile());
+  pt.addEventListener("click", () => setPanel(pt.getAttribute("aria-expanded") !== "true"));
+  document.querySelectorAll("[data-fly]").forEach((b) => b.addEventListener("click", () => flyTo(VIEWS[b.dataset.fly])));
+
+  // ---------------------------------------------------------------- chapters drive the map
+  const chapters = [...document.querySelectorAll(".chapter")];
+  let active = null;
+  function activate(el) {
+    if (active === el) return;
+    active?.classList.remove("active"); active = el; el.classList.add("active");
+    const c = CHAPTERS[el.dataset.ch];
+    if (!c || !c.view) return;
+    state.image = c.image;
+    Object.assign(state.layers, { overture: false, adapted: false, zeroshot: false, optical: false }, c.layers);
+    syncPanel(); flyTo(VIEWS[c.view]); render();
+  }
+  const io = new IntersectionObserver((entries) => {
+    const vis = entries.filter((e) => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+    if (vis.length) activate(vis[0].target);
+  }, { root: mobile() ? null : $("story"), rootMargin: mobile() ? "-55% 0px -30% 0px" : "-30% 0px -55% 0px" });
+  chapters.forEach((c) => io.observe(c));
+  syncPanel(); render();
+})();
+
+// ---------------------------------------------------------------- charts (inline SVG)
+(function () {
+  const css = getComputedStyle(document.documentElement);
+  const C = { s1: css.getPropertyValue("--s1").trim(), s2: css.getPropertyValue("--s2").trim(), s3: css.getPropertyValue("--s3").trim(), rule: css.getPropertyValue("--rule").trim(), s4: css.getPropertyValue("--ink-3").trim() };
+  const tip = document.getElementById("charttip");
+  function bindTips(svg) {
+    svg.addEventListener("mousemove", (e) => {
+      const t = e.target.closest("[data-tip]");
+      if (!t) { tip.hidden = true; return; }
+      tip.innerHTML = t.dataset.tip; tip.hidden = false;
+      tip.style.left = Math.min(e.clientX + 12, innerWidth - 220) + "px"; tip.style.top = e.clientY + 12 + "px";
+    });
+    svg.addEventListener("mouseleave", () => (tip.hidden = true));
+  }
+  const fmt = (v) => v.toFixed(3);
+  const NS = "http://www.w3.org/2000/svg";
+  function el(tag, attrs, parent) { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); parent && parent.appendChild(e); return e; }
+  function axis(svg, x0, x1, y0, y1, max, ticks) {
+    const g = el("g", { class: "grid" }, svg);
+    ticks.forEach((t) => {
+      const x = x0 + (t / max) * (x1 - x0);
+      el("line", { x1: x, x2: x, y1: y0, y2: y1 }, g);
+      el("text", { x, y: y1 + 13, "text-anchor": "middle" }, g).textContent = t.toFixed(1);
+    });
+  }
+  function legend(host, items) {
+    const d = document.createElement("div"); d.className = "legend";
+    d.innerHTML = items.map(([c, n]) => `<span><i style="background:${c}"></i>${n}</span>`).join("");
+    host.appendChild(d);
+  }
+  function table(host, head, rows) {
+    host.innerHTML = `<table><thead><tr>${head.map((h) => `<th>${h}</th>`).join("")}</tr></thead><tbody>${rows.map((r) => `<tr>${r.map((c, i) => `<td class="${i ? "num" : ""}">${c}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
+  }
+
+  // G: F1 vs number of radar looks fused (Vegas, test cells)
+  (function () {
+    const host = document.getElementById("chartG");
+    if (!host) return;
+    const K = [1, 2, 4, 8, 16, 32, 45];
+    const Z = [0.116, 0.144, 0.155, 0.184, 0.199, 0.193, 0.186], A = [0.204, 0.255, 0.247, 0.296, 0.297, 0.300, 0.304];
+    const SARC = css.getPropertyValue("--sar").trim(), ZSC = css.getPropertyValue("--zs").trim();
+    legend(host, [[SARC, "fine-tuned with Overture labels"], [ZSC, "SpaceNet 6 model as is"], [C.s4, "optical footprints, same city"]]);
+    const w = 420, h = 210, x0 = 44, x1 = w - 16, y0 = 10, y1 = h - 30, lo = 0, hi = 0.7;
+    const X = (k) => x0 + Math.log2(k) / Math.log2(45) * (x1 - x0), Y = (v) => y1 - (v - lo) / (hi - lo) * (y1 - y0);
+    const svg = el("svg", { viewBox: `0 0 ${w} ${h}`, role: "img", "aria-label": "F1 against number of radar looks fused" }, host);
+    const g = el("g", { class: "grid" }, svg);
+    [0, 0.2, 0.4, 0.6].forEach((t) => { el("line", { x1: x0, x2: x1, y1: Y(t), y2: Y(t) }, g); el("text", { x: x0 - 6, y: Y(t) + 4, "text-anchor": "end" }, g).textContent = t.toFixed(1); });
+    K.forEach((k) => { el("text", { x: X(k), y: y1 + 14, "text-anchor": "middle" }, g).textContent = k; });
+    el("text", { x: (x0 + x1) / 2, y: y1 + 27, "text-anchor": "middle" }, g).textContent = "radar looks fused";
+    el("line", { x1: x0, x2: x1, y1: Y(0.635), y2: Y(0.635), stroke: C.s4, "stroke-dasharray": "4 3", "stroke-width": 1.5 }, svg);
+    el("text", { x: x1, y: Y(0.635) - 5, "text-anchor": "end", class: "v" }, svg).textContent = "optical 0.64";
+    [[Z, ZSC, "SpaceNet 6 model as is"], [A, SARC, "fine-tuned"]].forEach(([vals, col, name]) => {
+      el("polyline", { points: K.map((k, i) => `${X(k)},${Y(vals[i])}`).join(" "), fill: "none", stroke: col, "stroke-width": 2 }, svg);
+      K.forEach((k, i) => el("circle", { cx: X(k), cy: Y(vals[i]), r: 4, fill: col, stroke: "var(--ground)", "stroke-width": 2, "data-tip": `${k} look${k > 1 ? "s" : ""} · ${name}<br>F1 <span>${fmt(vals[i])}</span>` }, svg));
+    });
+    bindTips(svg);
+    const note = document.createElement("div"); note.className = "note"; note.textContent = "F1 at IoU ≥ 0.5 against Overture, buildings ≥ 20 m², on held-out 500 m test cells (17 km², 1,341 buildings). One look: median over the Umbra collects. Fused: random subsets, mean of 3 draws. The optical line is our WorldView-3 footprints on nearby ground inside the strip.";
+    host.appendChild(note);
+    table(document.getElementById("tableG"), ["Looks fused", "SpaceNet 6 model as is", "Fine-tuned"], K.map((k, i) => [k, fmt(Z[i]), fmt(A[i])]));
+  })();
+
+  // F: SpaceNet 6 SAR, horizontal bars
+  const F = [
+    ["Optical model, same tiles", 0.689, "s4"], ["2020 winner (official test)", 0.42, "s2"], ["2020 baseline (official test)", 0.21, "s2"],
+    ["SAR, 2 models + multi-look fusion", 0.526, "s1"], ["SAR, 1 model, one look", 0.466, "s1"], ["SAR, single polarisation, fused", 0.483, "s1"],
+    ["SAR, single polarisation, one look", 0.425, "s1"], ["SAM 3 \"building\" on SAR", 0.061, "s3"], ["Optical model applied to SAR", 0.001, "s3"],
+  ];
+  (function () {
+    const host = document.getElementById("chartF");
+    if (!host) return;
+    legend(host, [[C.s1, "2026, trained on SAR"], [C.s2, "2020 challenge"], [C.s3, "zero-shot"], [C.s4, "optical reference"]]);
+    const w = 420, lw = 170, rh = 22, h = F.length * rh + 24, max = 0.8, x0 = lw, x1 = w - 40;
+    const svg = el("svg", { viewBox: `0 0 ${w} ${h}`, role: "img", "aria-label": "SpaceNet 6 F1 from SAR by approach" }, host);
+    axis(svg, x0, x1, 0, F.length * rh, max, [0, 0.2, 0.4, 0.6, 0.8]);
+    F.forEach(([n, v, s], i) => {
+      const y = i * rh + 5, bw = Math.max(1, (v / max) * (x1 - x0));
+      el("text", { x: lw - 8, y: y + 10, "text-anchor": "end" }, svg).textContent = n;
+      el("rect", { x: x0, y, width: bw, height: 12, rx: 2, fill: C[s], "data-tip": `${n}<br>F1 <span>${fmt(v)}</span>` }, svg);
+      el("text", { x: x0 + bw + 5, y: y + 10, class: "v" }, svg).textContent = n.startsWith("2020 winner") ? "≈ 0.42" : fmt(v);
+    });
+    bindTips(svg);
+    const note = document.createElement("div"); note.className = "note"; note.textContent = "F1 at IoU ≥ 0.5, buildings under 20 m² ignored (the challenge rule). Ours: 300 held-out Rotterdam tiles from 61 strips, never trained on. The 2020 scores are on the official test set, whose labels were never released.";
+    host.appendChild(note);
+    table(document.getElementById("tableF"), ["Approach", "F1"], F.map(([n, v]) => [n, n.startsWith("2020 winner") ? "≈ 0.42" : fmt(v)]));
+  })();
+
+})();
+</script>
+</body>
+</html>

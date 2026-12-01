@@ -588,7 +588,9 @@ def main():
     gdf.insert(0, "id", [f"vegas-sar-{i:06d}" for i in range(len(gdf))])
     gdf["source"] = f"SAR: Capella {cols[cap]['date']} (HH) + {len(umb)} Umbra collects {min(cols[n]['date'] for n in umb)}.." \
                     f"{max(cols[n]['date'] for n in umb)} (VV)"
-    gdf["model"] = "SN6-trained single-pol SAR ConvNeXt-B U-Net (sn6sar_anypol_20k), multi-look fused"
+    mp = json.loads((Path(args.probs) / f"{cap}.json").read_text()).get("model", "")
+    gdf["model"] = ("SN6 single-pol SAR ConvNeXt-B U-Net adapted with Overture labels (sarvegas_ft)" if "sarvegas_ft" in mp
+                    else "SN6-trained single-pol SAR ConvNeXt-B U-Net (sn6sar_anypol_20k), zero-shot") + ", multi-look fused"
     gdf.to_parquet(out / "vegas_sar_buildings.parquet", compression="zstd", write_covering_bbox=True,
                    schema_version="1.1.0", row_group_size=10000)
     res["product"] = dict(buildings=len(gdf), km2=round(float((wt > 0).sum()) * RES * RES / 1e6, 1),

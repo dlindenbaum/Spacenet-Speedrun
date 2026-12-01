@@ -252,8 +252,18 @@ code { font-family: var(--f-mono); font-size: .9em; color: var(--ink); }
 
     <section class="chapter" data-ch="space">
       <div class="kicker"><b>12</b> Radar from space</div>
-      <h2>{{SPACE_TITLE}}</h2>
-      {{SPACE_BODY}}
+      <h2>From orbit: 46 radar looks at the Las Vegas Strip</h2>
+      <p>Umbra and Capella publish open radar collects from their satellites. Over Las Vegas, Umbra keeps re-imaging the stadium beside the Strip: 45 looks during 2025, from at least six directions. Capella adds one terrain-corrected look from 2023. On the map, the 45 Umbra looks are averaged, which washes out the speckle, next to the 2015 optical strip.</p>
+      <p>Three corrections come first. Each collect is rotated so the satellite sits at the top, the frame the SpaceNet 6 model learned. Each is orthorectified with a terrain model, because the valley rises 145 m across the scene and uncorrected buildings land up to 40 m off. And each is aligned on a strip of ground that is never scored. Everything is then scored against Overture on held-out 500 m cells.</p>
+      <p>Straight from SpaceNet 6, the model scores 0.12 on one look and 0.19 with every look fused. It finds some warehouses, almost no houses (0.04), and never a resort tower. Thirty-two minutes of fine-tuning on Overture outlines from <em>other</em> cells doubles it: <strong>0.31</strong> fused, 0.45 for large buildings. The best single look is Capella's at 0.28: terrain-corrected and already multilooked.</p>
+      <div class="chart" id="chartG"></div>
+      <details class="table"><summary>Show as table</summary><div class="tablewrap" id="tableG"></div></details>
+      <ul class="facts">
+        <li><span class="v">0.29 vs 0.64</span><span>one adapted Capella look against our optical footprints, on the same ground inside the WorldView-3 strip.</span></li>
+        <li><span class="v">0</span><span>recall for buildings over 30 m. Their layover reaches hundreds of metres, in a different direction for every look.</span></li>
+        <li><span class="v">3,324</span><span>radar footprints over 42 km², published next to the optical ones. Precision 0.60, recall 0.21: a demonstration, not yet a map.</span></li>
+      </ul>
+      <div class="mapnote">On the map: <span class="sw" style="background:var(--sar)"></span>radar footprints over the averaged Umbra image west of the Strip, where it works best, with <span class="sw" style="background:var(--ov)"></span>Overture for reference. The explore buttons at the end fly to the resorts, where it fails. The map shows footprints everywhere, including cells used for fine-tuning; the scores above are from held-out cells only.</div>
     </section>
 
     <section class="chapter" data-ch="cost">
@@ -264,6 +274,7 @@ code { font-family: var(--f-mono); font-size: .9em; color: var(--ink); }
         <div class="stat"><div class="n">$2.20</div><div class="l">to train the 0.755 model, 53 min on one A100</div></div>
         <div class="stat"><div class="n">≈ $147</div><div class="l">all Hugging Face compute: 96 jobs, mostly SN4 and the XD_XD rerun</div></div>
         <div class="stat"><div class="n">≈ $101</div><div class="l">Claude, the agent that did the work (API list price)</div></div>
+        <div class="stat"><div class="n">≈ $34</div><div class="l">more Hugging Face compute for the two radar chapters: SpaceNet 6 and 46 collects from orbit</div></div>
       </div>
       <p>The work ran over about three days, almost all of it waiting on GPU jobs. The full session transcript, scrubbed of personal details, is in the repository's <code>trace/</code> folder. The per-job cost accounting is in <code>results/costs.json</code>.</p>
       <p>Code and write-up: <a href="https://github.com/dlindenbaum/Spacenet-Speedrun" target="_blank" rel="noopener">github.com/dlindenbaum/Spacenet-Speedrun</a>. Footprints as GeoParquet: <a href="https://huggingface.co/datasets/Rootkit29/vegas-wv3-building-footprints" target="_blank" rel="noopener">huggingface.co/datasets/Rootkit29/vegas-wv3-building-footprints</a>. This story is public at <a href="https://huggingface.co/spaces/Rootkit29/spacenet-speedrun" target="_blank" rel="noopener">huggingface.co/spaces/Rootkit29/spacenet-speedrun</a>.</p>
@@ -277,9 +288,11 @@ code { font-family: var(--f-mono); font-size: .9em; color: var(--ink); }
         <button type="button" data-fly="val_tile">Validation chip, 0.3 m</button>
         <button type="button" data-fly="outside_nw">Outside SpaceNet, 0.3 m</button>
         <button type="button" data-fly="strip">Whole strip</button>
+        <button type="button" data-fly="sar_west">Radar, west of the Strip</button>
+        <button type="button" data-fly="sar_core">Radar, Strip resorts</button>
       </div>
     </section>
-    <footer class="foot">Imagery and labels: SpaceNet (Maxar, CosmiQ Works), CC BY-SA 4.0. Overture Maps buildings, release 2026-11-18. All imagery and vectors on this page are served next to it and streamed by viewport; nothing loads from third-party hosts.</footer>
+    <footer class="foot">Imagery and labels: SpaceNet (Maxar, CosmiQ Works), CC BY-SA 4.0. Overture Maps buildings, release 2026-11-18. Radar: SpaceNet 6 (Capella Space, CC BY-SA 4.0); Umbra Open Data and Capella Space Open Data (CC BY 4.0); terrain from Copernicus GLO-30. All imagery and vectors on this page are served next to it and streamed by viewport; nothing loads from third-party hosts.</footer>
   </main>
 
   <div class="mapwrap">
@@ -345,6 +358,7 @@ code { font-family: var(--f-mono); font-size: .9em; color: var(--ink); }
     sar_area: { longitude: -115.172, latitude: 36.104, zoom: 12.6 },
     sar_core: { longitude: man.sar.full.sar_strip_core.center[0], latitude: man.sar.full.sar_strip_core.center[1], zoom: 15.9 },
     sar_overlap: { longitude: man.sar.full.sar_overlap.center[0], latitude: man.sar.full.sar_overlap.center[1], zoom: 15.6 },
+    sar_west: { longitude: man.sar.full.sar_west.center[0], latitude: man.sar.full.sar_west.center[1], zoom: 15.9 },
   };
   const CHAPTERS = {
     grid:       { view: "grid",       layers: { chips: true, gt: false, overture: false, model: false } },
@@ -358,7 +372,7 @@ code { font-family: var(--f-mono); font-size: .9em; color: var(--ink); }
     overture:   { view: "val_tile",   layers: { chips: false, gt: true, overture: true, model: false } },
     strip:      { view: "outside_nw", layers: { chips: true, gt: false, overture: false, model: true }, color: "split" },
     sn6sar:     { view: "sar_area",   layers: { sarimg: true, chips: false, gt: false, overture: false, model: false, sar: false } },
-    space:      { view: "sar_core",   layers: { sarimg: true, chips: false, gt: false, overture: true, model: false, sar: true }, color: "single" },
+    space:      { view: "sar_west",   layers: { sarimg: true, chips: false, gt: false, overture: true, model: false, sar: true }, color: "single" },
     cost:       { view: "strip",      layers: { chips: false, gt: false, overture: false, model: true }, color: "split" },
     explore:    { view: null,         layers: {} },
   };
@@ -717,6 +731,32 @@ code { font-family: var(--f-mono); font-size: .9em; color: var(--ink); }
   })();
 
   // E: SN4 by look-angle band, dot plot (cannab, ours on test, ours on the tuning locations, baseline)
+  // G: F1 vs number of radar looks fused (Vegas, test cells)
+  (function () {
+    const host = document.getElementById("chartG");
+    if (!host) return;
+    const K = [1, 2, 4, 8, 16, 32, 45];
+    const Z = [0.116, 0.144, 0.155, 0.184, 0.199, 0.193, 0.186], A = [0.204, 0.255, 0.247, 0.296, 0.297, 0.300, 0.304];
+    legend(host, [[C.s1, "adapted with Overture labels"], [C.s2, "SpaceNet 6 model, zero-shot"], [C.s4, "optical footprints, same city"]]);
+    const w = 420, h = 210, x0 = 44, x1 = w - 16, y0 = 10, y1 = h - 30, lo = 0, hi = 0.7;
+    const X = (k) => x0 + Math.log2(k) / Math.log2(45) * (x1 - x0), Y = (v) => y1 - (v - lo) / (hi - lo) * (y1 - y0);
+    const svg = el("svg", { viewBox: `0 0 ${w} ${h}`, role: "img", "aria-label": "F1 against number of radar looks fused" }, host);
+    const g = el("g", { class: "grid" }, svg);
+    [0, 0.2, 0.4, 0.6].forEach((t) => { el("line", { x1: x0, x2: x1, y1: Y(t), y2: Y(t) }, g); el("text", { x: x0 - 6, y: Y(t) + 4, "text-anchor": "end" }, g).textContent = t.toFixed(1); });
+    K.forEach((k) => { el("text", { x: X(k), y: y1 + 14, "text-anchor": "middle" }, g).textContent = k; });
+    el("text", { x: (x0 + x1) / 2, y: y1 + 27, "text-anchor": "middle" }, g).textContent = "radar looks fused";
+    el("line", { x1: x0, x2: x1, y1: Y(0.635), y2: Y(0.635), stroke: C.s4, "stroke-dasharray": "4 3", "stroke-width": 1.5 }, svg);
+    el("text", { x: x1, y: Y(0.635) - 5, "text-anchor": "end", class: "v" }, svg).textContent = "optical 0.64";
+    [[Z, C.s2, "zero-shot"], [A, C.s1, "adapted"]].forEach(([vals, col, name]) => {
+      el("polyline", { points: K.map((k, i) => `${X(k)},${Y(vals[i])}`).join(" "), fill: "none", stroke: col, "stroke-width": 2 }, svg);
+      K.forEach((k, i) => el("circle", { cx: X(k), cy: Y(vals[i]), r: 4, fill: col, stroke: "var(--ground)", "stroke-width": 2, "data-tip": `${k} look${k > 1 ? "s" : ""} · ${name}<br>F1 <span>${fmt(vals[i])}</span>` }, svg));
+    });
+    bindTips(svg);
+    const note = document.createElement("div"); note.className = "note"; note.textContent = "F1 at IoU ≥ 0.5 against Overture, buildings ≥ 20 m², on held-out 500 m test cells (17 km², 1,341 buildings). One look: median over the Umbra collects. Fused: random subsets, mean of 3 draws. The optical line is our WorldView-3 footprints on nearby ground inside the strip.";
+    host.appendChild(note);
+    table(document.getElementById("tableG"), ["Looks fused", "Zero-shot F1", "Adapted F1"], K.map((k, i) => [k, fmt(Z[i]), fmt(A[i])]));
+  })();
+
   // F: SpaceNet 6 SAR, horizontal bars
   const F = [
     ["Optical model, same tiles", 0.689, "s4"], ["2020 winner (official test)", 0.42, "s2"], ["2020 baseline (official test)", 0.21, "s2"],

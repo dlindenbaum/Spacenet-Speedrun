@@ -837,6 +837,12 @@ Umbra sell? Both release open data under CC BY 4.0.
 Region O is the 7.7 km² of the WorldView-3 strip inside the Capella footprint; it is used for no choice. Overture
 there is 2026, Umbra 2025, Capella 2023, WorldView-3 2015, so some disagreement is real change.
 
+![Radar footprints over the averaged Umbra image](results/sar_vegas/vegas_sar_preview.png)
+
+*Adapted radar footprints (orange) over the mean of 45 Umbra looks west of the Strip, with Overture (pink). Apartment
+blocks and many commercial buildings are found; the four large warehouses in the middle are missed. This ground may
+include cells used for fine-tuning; the scores are from held-out cells only.*
+
 Recall by building size, all looks fused, adapted:
 
 | Footprint | 20–100 m² | 100–300 m² | 300–1,000 m² | 1,000–5,000 m² | > 5,000 m² |
@@ -994,12 +1000,16 @@ as a public Hugging Face dataset:
 * **Scrolling chapters** move a deck.gl (WebGL) map of the Vegas strip and switch its layers.
 * **Streamed layers:**
   * the WorldView-3 imagery, as a 4.8 m overview, 185 tiles at 1.2 m, and 0.3 m insets;
-  * the model's 157k footprints, SpaceNet's 110k labels, 148k Overture buildings and the 5k chip grid.
+  * the model's 157k footprints, SpaceNet's 110k labels, 148k Overture buildings and the 5k chip grid;
+  * radar (sections 8c–8d): the registered mean of 45 Umbra looks as a 4 m overview, 58 tiles at 1 m and three 0.5 m
+    insets; 3,324 radar footprints; Overture extended over the radar area (167k in total).
 * **Streaming is by viewport.** Every layer is served as a static file next to the page, and a layer loads only for
   the area in view. Vector layers are cut into 4 × 4 spatial chunks of quantised, gzipped binary.
 * **Explore mode:** toggle layers, colour footprints by confidence or SpaceNet coverage, and hover any building.
 * **Rebuild:** `python scripts/build_story_assets.py data/story_assets` regenerates all assets from the public
   SpaceNet strip and this repo's outputs, about 61 MB in 240 files.
+  `python scripts/build_sar_story_assets.py <assets> <fused dir> data/overture/vegas_sar_area.parquet` then adds the
+  radar layers from `jobs/sar_vegas_fuse.py`'s outputs (+5 MB).
 
 ### 12. Cross-check: GEO-Bench-2
 

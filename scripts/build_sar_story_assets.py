@@ -30,7 +30,8 @@ from shapely import wkt
 UNIT = 1e-6
 GRID = 4
 SIMPLIFY = 2e-6
-INSETS = {"sar_strip_core": (-115.1745, 36.1090), "sar_overlap": (-115.1720, 36.1270)}  # lon, lat centres
+INSETS = {"sar_strip_core": (-115.1745, 36.1090), "sar_overlap": (-115.1720, 36.1270),
+          "sar_west": (-115.1925, 36.1105)}  # lon, lat centres: Strip resorts, WV3 overlap, warehouses west of I-15
 
 
 def to_ll(src_path, bounds_ll, width, height, resampling=Resampling.average):

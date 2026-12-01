@@ -12,11 +12,13 @@ Khartoum (650 × 650 px tiles). This repo re-runs it with 2026 tools as a measur
 4. **Ablations**: post-processing search, 8-band multispectral vs RGB input.
 5. **Generalisation**: the same models on the other SpaceNet building datasets (SN4, SN6, SN7, SN8), a model trained on
    all of them, and a model trained without SN2 tested on the SN2 cities.
+6. **SAR**: SpaceNet 6's radar half (Capella's airborne X-band SAR over Rotterdam), the same recipe against the 2020
+   winners, ablations of their SAR-specific tricks, and multi-look fusion of overlapping strips.
 
 All compute ran on Hugging Face (Inference Providers for the VLMs, HF Jobs for GPUs and CPUs). The work was done by Claude
 (Claude Code, Opus 5.5) over about three days of wall-clock time. **Story map:**
 [huggingface.co/spaces/Rootkit29/spacenet-speedrun](https://huggingface.co/spaces/Rootkit29/spacenet-speedrun). **Total cost ≈ $249: $147 Hugging Face + $101 Claude**
-([details](#cost-claude-and-hugging-face)). The full session trace is in [`trace/`](#session-trace). The headline
+([details](#cost-claude-and-hugging-face)), plus about $19 of Hugging Face compute for the SAR section (8c). The full session trace is in [`trace/`](#session-trace). The headline
 model itself costs $2.26 of GPU time.
 
 ## Key findings
@@ -65,6 +67,13 @@ model itself costs $2.26 of GPU time.
    OpenStreetMap) matches SpaceNet's Vegas labels at F1 0.80. Against it, our model holds its accuracy on 15 km² of
    unseen strip, with pixel agreement unchanged. In Paris, Shanghai and Khartoum, Overture outlines terraces,
    compounds or footprints rather than SpaceNet-style roofs, so it cannot measure accuracy there.
+9. **SAR (SpaceNet 6): the 2026 recipe beats the 2020 winner, but radar still trails optical by a wide margin.** One
+   model on one SAR look scores 0.466 under the challenge rule, against the winner's ≈ 0.42 on the official test set.
+   Fusing the ~13 overlapping strips over each location raises it to 0.526 (+0.05, the largest single gain).
+   * The same model on optical imagery of the same tiles scores 0.689.
+   * Nothing optical transfers: SAM 3 scores 0.06 on SAR and an optical model 0.001.
+   * Optical pretraining no longer helps. Aligning the look direction and allowing only the flip that preserves it
+     are each worth +0.03 ([section 8c](#8c-spacenet-6-from-sar-buildings-from-capellas-airborne-radar)).
 
 ![qualitative](results/qualitative.png)
 
@@ -397,8 +406,9 @@ footprint:
   * For reference, the SN4 paper's best baseline (TernausNet, trained on SN4) scored 0.62 / 0.43 / 0.22 on the three
     angle bands. Our generalist scores 0.74 / 0.50 / 0.27, but on our own location-held-out split, not the official test
     set.
-* **SN6 stays hard (0.44).** Recall is only 0.31 on Rotterdam's dense, small, shadowed buildings. The SN6 challenge
-  winner (~0.42) used SAR, so the scores are not comparable.
+* **SN6 stays hard (0.44).** Recall is only 0.31 on Rotterdam's dense, small, shadowed buildings. Half of them are
+  under 20 m², which the SN6 challenge ignored. Under its rule this model scores 0.670. The challenge itself was
+  SAR-only: see [section 8c](#8c-spacenet-6-from-sar-buildings-from-capellas-airborne-radar).
 * **Three SN4 collects stay near zero even for the generalist:** 29°, 32° and 53° (0.21 / 0.04 / 0.06). Most collects at
   similar angles score 0.5–0.7, so this looks like image/label misregistration in those collects. This has not been
   verified.
@@ -649,6 +659,114 @@ output for occluded buildings. Not tried: using the other 26 views of the same l
 * Smoke tests: $0.04.
 * Wasted: $5.00. The four members were first launched without a timeout, and HF Jobs stops jobs at 30 min by default.
 
+### 8c. SpaceNet 6 from SAR: buildings from Capella's airborne radar
+
+SpaceNet 6 (MSAW, Rotterdam, 2020) is a SAR challenge. Its imagery was collected for Capella Space by an airborne
+quad-polarisation X-band sensor at 0.5 m, with optical WorldView-2 for training only. **The task is footprints from SAR
+alone at test time.** Section 8 used only the optical half. This section runs the same recipe on the radar.
+
+**Data.**
+* **Same tiles, same labels, same split as section 8.** The SAR-Intensity tiles share the optical tiles' grid (identical
+  transform and no-data mask), so the labels and the leakage-free geographic split carry over unchanged
+  (`jobs/prep_sn6_sar.py`).
+  * Test: 300 tiles from 61 strips, 9,046 buildings of at least 20 m².
+  * Train: 1,172 tiles. Tune: 88 tiles from one 1 km cell, with the 235 training tiles within 50 m of it dropped.
+* **Input.** The four polarisations are already in dB. HV and VH are near-identical, so three channels are kept: HH,
+  (HV+VH)/2 and VV. Each gets one fixed 1–99 % stretch to 8 bits, then the same resampling to the 0.3 m frame as the
+  optical tiles.
+* **Metric: the challenge rule, plus ours.** Per-building F1 at IoU ≥ 0.5, pooled over the test tiles. The SN6 rule
+  ignores buildings under 20 m² (80 px at 0.5 m) on both sides. **That removes half of Rotterdam's labels** (backyard
+  sheds), so section 8's optical 0.436 becomes 0.670 under the challenge rule. Our usual rule is reported alongside.
+* **2020 reference.** The winner (zbigniewwojna) scored about 0.42 (the organisers' "low 40s"; the exact table is an
+  image) and the organisers' baseline 0.21, both on the official test set. Its labels were never released, so our test
+  tiles differ: comparable, not identical.
+
+**Model.** The SN2 recipe (ConvNeXt-B U-Net, body/border/contact, watershed, 20k steps, about 55 min on one A100) in
+`jobs/train_sn6_sar.py`, with two SAR-specific choices taken from the 2020 write-ups:
+* **Orientation alignment.** Strips were imaged looking north or south (`SAR_orientations.txt`). Tiles from the
+  minority direction are rotated 180° before the network and the output is rotated back, so layover always points the
+  same way. The overlays confirm this: double-bounce lines sit on north walls in one orientation and south walls in
+  the other.
+* **Left-right flips only.** The look direction is along the image y axis, so an x mirror keeps it, while vertical
+  flips and 90° rotations change it. This is the same lesson as SN4's lean direction (section 8b). The same flips are
+  the test-time augmentation.
+
+| SN6 test, 300 tiles | F1, SN6 rule (≥ 20 m²) | P / R | F1, our rule |
+|---|---|---|---|
+| *Optical, same recipe and split (`sn6opt_20k`)* | *0.689* | *0.75 / 0.64* | *0.459* |
+| *Optical generalist from section 8* | *0.670* | *0.75 / 0.61* | *0.438* |
+| **SAR, 2-model ensemble + multi-look fusion** | **0.526** | 0.64 / 0.44 | 0.335 |
+| SAR, multi-look fusion (1 model) | 0.515 | 0.63 / 0.44 | 0.328 |
+| **SAR, single model, single look (`sn6sar_imnet_20k`)** | **0.466** | 0.58 / 0.39 | 0.296 |
+| SAR, same, initialised from the optical generalist | 0.455 | 0.57 / 0.38 | 0.288 |
+| SAR, no orientation alignment | 0.437 | 0.55 / 0.36 | 0.276 |
+| SAR, all flips and rotations (as for optical) | 0.439 | 0.57 / 0.36 | 0.276 |
+| SAM 3 "building", zero-shot, optical (2×2 crops) | 0.455 | 0.54 / 0.39 | 0.299 |
+| SAM 3 "building", zero-shot, SAR (2×2 crops, best threshold) | 0.061 | 0.09 / 0.05 | 0.038 |
+| Optical generalist applied to SAR, zero-shot | 0.001 | 0.15 / 0.00 | 0.001 |
+| *2020 winner, official test set* | *≈ 0.42* | | |
+| *2020 organisers' baseline, official test set* | *0.21* | | |
+
+Paired bootstrap 95 % intervals for the differences (SN6 rule, resampling whole 1 km test cells, 9 cells;
+`results/sn6_sar/paired_bootstrap.json`):
+
+| Comparison | Δ F1 | 95 % CI (cells) | 95 % CI (tiles) |
+|---|---|---|---|
+| No orientation alignment vs aligned | −0.029 | −0.043 … −0.022 | −0.037 … −0.020 |
+| All flips/rotations vs left-right only | −0.027 | −0.042 … −0.011 | −0.037 … −0.017 |
+| Optical-pretrained init vs ImageNet | −0.011 | −0.028 … +0.004 | −0.020 … −0.003 |
+| Multi-look fusion vs single look | **+0.049** | +0.020 … +0.063 | +0.035 … +0.063 |
+| 2-model ensemble + fusion vs 1 model + fusion | +0.011 | −0.002 … +0.029 | +0.004 … +0.017 |
+
+These intervals cover the choice of test ground only. Each row is one training run, and the two 20k ImageNet-init
+models differ by about 0.01 at the same settings.
+
+* **The 2026 recipe beats the 2020 winner by a wide margin.** One model on one look scores 0.466 against ≈ 0.42 for an
+  eight-model ensemble, and 0.526 with fusion. The caveat is the same as for SN4: these are different test tiles. Here
+  the margin (+0.05 to +0.10) is larger than the location effect we measured on SN4 (±0.03).
+* **SAR is still well behind optical on the same ground: 0.53 vs 0.69.** SAR misses more than half the buildings, and
+  recall is the gap, as on SN4 at extreme angles. Under our usual rule, which keeps the backyard sheds, SAR finds
+  only 22 % of the buildings.
+* **The 2020 SAR lessons hold.**
+  * Aligning the look direction is worth +0.03.
+  * So is restricting augmentation to the flip that preserves it.
+  * Without alignment, the minority orientation drops most (0.405 → 0.366).
+* **Optical pretraining no longer helps.** Initialising from our optical generalist instead of ImageNet gives −0.011
+  (CI includes 0). In 2020 it took the baseline from 0.135 to 0.21, but that baseline used a much weaker
+  encoder (VGG-11). A strong ImageNet-22k ConvNeXt learns SAR directly from 1,172 tiles.
+* **Multi-look fusion is the largest single gain (+0.05).** Each SN6 test tile is covered by about 13 other test
+  tiles from other strips over the same ground, with independent speckle. The strips register to each other to within
+  0.2–0.35 m, measured by phase correlation of the predictions.
+  * Each tile's probability map is averaged with its overlapping neighbours, aligned by their UTM bounds, inside its
+    own valid footprint. This uses SAR images only, no labels, and the thresholds are re-picked on fused tune maps.
+  * Both precision (0.58 → 0.63) and recall (0.39 → 0.44) rise.
+  * A first version that also filled each tile's no-data area from its neighbours lost precision: the labels only
+    cover each tile's own footprint.
+  * The third-place 2020 entry used strip adjacency in a related way.
+  * **For Capella and Umbra this is the practical takeaway:** repeat collects of the same site (Umbra's timelapse
+    sites, Capella's revisits) should be fused at the prediction level.
+* **Zero-shot does not transfer to SAR.**
+  * The optical model scores 0.001 on SAR.
+  * SAM 3, which matches the 2017 winner's runner-up on optical SN2, scores 0.06 on SAR. On optical SN6 it scores
+    0.455, about two-thirds of a trained model.
+  * Nothing about building appearance in optical imagery carries over to bright double-bounce lines, layover and
+    shadow. **A SAR building model needs SAR labels.** That is what makes BRIGHT (Capella/Umbra SAR with labels) and
+    SN6 valuable.
+* **Orientation-1 strips score lower for optical too** (0.64 vs 0.74 optical, 0.41 vs 0.53 SAR). Most of that gap is
+  the ground those strips cover, not the look direction.
+* **The tune cell is hard for SAR** (F1 0.11–0.17 on 88 tiles, against 0.47 on test; optical scores 0.64 there). The
+  watershed thresholds it picks are still near-optimal on test. Seven settings checked afterwards on the test maps
+  (diagnostic only) all land within 0.011 of the tuned one.
+
+* **Not finished: a 40k-step run.** Training loss was still falling at 20k steps. A 40k-step run was cancelled by the
+  platform at step 19,200, without a cancel command from us, so whether longer training helps is open.
+
+Results: `results/sn6_sar/*.json`. **Cost of this section: about $18.6 of Hugging Face compute.**
+* 9 A100 training or evaluation jobs: $16.4.
+* SAM 3: $0.74.
+* SAR prep on CPU: $0.05.
+* The cancelled 40k run: about 52 min, ≈ $2.15. It reports no running time, so this is estimated from its logs.
+
 ### 9. Open building datasets (Overture Maps) and the full image strips
 
 Overture Maps' building layer (release 2026-11-18) merges OpenStreetMap, Microsoft ML Buildings, Google Open Buildings
@@ -858,6 +976,10 @@ jobs/transfer_eval.py      HF Jobs (GPU): cross-dataset scoring per angle band /
 jobs/train_sn4.py          HF Jobs (GPU): SN4 model with look-angle input, scale, per-band tuning, ensembles (8b)
 jobs/prep_sn4_full.py      HF Jobs (CPU): all 27 SN4 collects at native 0.5 m, location-held-out (for 8b)
 jobs/prep_ms.py            HF Jobs (CPU): 8-band PS-MS → uint8 shards aligned with the RGB shards
+jobs/prep_sn6_sar.py       HF Jobs (CPU): SN6 SAR-Intensity (HH, HV/VH, VV) for our SN6 split, fixed dB stretch (8c)
+jobs/train_sn6_sar.py      HF Jobs (GPU): SN6 from SAR (or optical) with orientation alignment, look-direction-safe
+                             flips, --fuse multi-look fusion, --ensemble (8c)
+jobs/sam3_sn6.py           HF Jobs (GPU): zero-shot SAM 3 on SN6 SAR and optical (8c)
 jobs/xdxd/                 XD_XD 2017 reproduction: Keras-1 → PyTorch shim, data staging, 2017 OSM rebuild, run script
 trace/                     the Claude Code session that built this repo (readable TRACE.md + full transcript)
 results/                   JSON results per section (vlm_*, sam/, sam3/, supervised/, transfer/, xdxd/), raw VLM outputs
@@ -890,6 +1012,11 @@ hf jobs uv run --flavor a100-large --timeout 2h -d $M jobs/transfer_eval.py --ta
   --models /out/generalist_geo_convnextb_20k/model.pt=$ENC --datasets sn4,sn6,sn7,sn8
 # XD_XD 2017 reproduction, one city per job (Vegas/Shanghai need > 46 GB RAM)
 hf jobs run --flavor a10g-large --timeout 6h -d $M python:3.11-bookworm bash /sn2/xdxd/run_xdxd.sh AOI_3_Paris
+# SN6 from SAR (8c): prep once, train, then fused evaluation of an ensemble
+hf jobs uv run --flavor cpu-performance --timeout 90m -d $M jobs/prep_sn6_sar.py --workers 32
+hf jobs uv run --flavor a100-large --timeout 3h -d $M jobs/train_sn6_sar.py --run sn6sar_imnet_20k --encoder $ENC
+hf jobs uv run --flavor a100-large --timeout 1h -d $M jobs/train_sn6_sar.py --run sn6sar_ens2_fused --eval_only \
+  --fuse 1 --encoder $ENC --init_from /out/sn6sar_imnet_20k/model.pt --ensemble /out/sn6sar_optinit_20k/model.pt
 # local, no GPU
 python scripts/pp_search.py --probs val_probs_u8.npz --out results/supervised/pp_search_convnextb.json
 python scripts/band_ablation.py <dir with val_predictions csvs> results/supervised/band_ablation.json
@@ -990,6 +1117,10 @@ Some mistakes are visible in the trace and were fixed:
 * **The XD_XD rerun covers only Paris and Khartoum.** Finishing Vegas and Shanghai needs a high-RAM GPU for about 6 h per
   city, and checkpoints saved per stage first.
 * **Most supervised numbers are single training runs.** Differences under about 0.005 are within noise.
+* **SN6 SAR test tiles are not the official test set** either, and the 2020 scores are only published as an image
+  ("low 40s"). The SAR models are single runs. Open SAR questions: longer training (the 40k run was cancelled), all
+  four polarisations instead of three channels, training on fused inputs, and transfer to spaceborne Capella/Umbra
+  scenes (BRIGHT, OpenEarthMap-SAR).
 * **Ideas not tried:**
   * Multi-scale test-time augmentation.
   * Seed ensembles.

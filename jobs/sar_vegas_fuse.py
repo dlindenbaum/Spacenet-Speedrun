@@ -14,12 +14,13 @@ height; the remaining constant offset is fitted by cross-correlating its buildin
 TUNE region only (2 m search to +-80 m, then 0.5 m refinement). The terrain-corrected Capella GEO is then fitted to
 the fused Umbra map (no labels). Without registration single-look F1 drops from ~0.31 to ~0.05-0.09 (smoke test).
 
-Regions (lon/lat boxes, all intersected with the data footprints):
-  tune  Umbra-only ground south of the evaluation box: watershed thresholds and nothing else
-  R     the Strip core covered by every collect: single looks, n-look fusion curve
-  O     the WorldView-3 strip inside the Capella footprint: SAR vs our optical footprints on the same ground
-Scoring: per-building F1 at IoU >= 0.5 against Overture 2026-11-18, one-to-one matching over the whole region,
-buildings under 20 m^2 ignored on both sides (the SN6 rule), counted by centroid.
+Evaluation. The registration band is never scored. The rest of the ground seen by >= 90 % of the Umbra collects is cut
+into 500 m cells, assigned to tune / test by a hash; watershed thresholds are picked on tune cells, every number is
+reported on test cells. Matching is one-to-one at IoU >= 0.5 against Overture 2026-11-18 over the whole area, buildings
+under 20 m^2 ignored on both sides (the SN6 rule); outcomes are attributed to cells by centroid. Cells are labelled
+residential (>= 10 Overture buildings, median footprint < 300 m^2) or large-building (resorts, casinos, garages,
+warehouses) from the reference, and recall is reported by footprint area and Overture height.
+Region O, the WorldView-3 strip inside the Capella footprint, compares Capella with our optical footprints.
 """
 import argparse
 import json
@@ -36,10 +37,10 @@ import numpy as np
 cv2.setNumThreads(2)
 GX0, GY1, RES = 659000.0, 4003500.0, 0.5
 CRS = "EPSG:32611"
-REGIONS = {"tune": (-115.199, 36.0765, -115.143, 36.0850), "R": (-115.199, 36.0870, -115.143, 36.1205),
+REGIONS = {"tune": (-115.199, 36.0765, -115.143, 36.0850),  # registration band (never scored)
            "O": (-115.205, 36.1211, -115.1526, 36.1450)}
-PP_GRID = [dict(t_mask=tm, t_seed=ts, min_seed=ms) for tm in (0.3, 0.4, 0.5) for ts in (0.5, 0.6, 0.7)
-           for ms in (8, 16, 32)]  # min_seed in 0.5 m px (SN6 used 30-120 px at 0.2 m = 5-19 px at 0.5 m)
+PP_GRID = [dict(t_mask=tm, t_seed=ts, min_seed=32) for tm in (0.3, 0.4, 0.5) for ts in (0.5, 0.6, 0.7, 0.8)]
+CELL = 1000  # 500 m evaluation cells; md5(cell) assigns tune / test
 
 
 def log(*a):
@@ -150,6 +151,32 @@ def score(gt, pred, mask, offset):
     tp, fp, fn = match_tile(g, p)
     return dict(f1=round(2 * tp / max(2 * tp + fp + fn, 1), 4), precision=round(tp / max(tp + fp, 1), 4),
                 recall=round(tp / max(tp + fn, 1), 4), tp=tp, fp=fp, fn=fn)
+
+
+def match_detail(gt, pred, thr=0.5):
+    """Greedy one-to-one matching at IoU >= thr (highest IoU first, as metric.match_tile). Returns hit flags."""
+    from shapely.strtree import STRtree
+    gh, ph = np.zeros(len(gt), bool), np.zeros(len(pred), bool)
+    if not gt or not pred:
+        return gh, ph
+    tree, pairs = STRtree(gt), []
+    for i, p in enumerate(pred):
+        for j in tree.query(p):
+            inter = p.intersection(gt[j]).area
+            if inter > 0:
+                iou = inter / (p.area + gt[j].area - inter)
+                if iou >= thr:
+                    pairs.append((iou, i, j))
+    pairs.sort(reverse=True)
+    for _, i, j in pairs:
+        if not ph[i] and not gh[j]:
+            ph[i] = gh[j] = True
+    return gh, ph
+
+
+def f1c(tp, fp, fn):
+    return dict(f1=round(2 * tp / max(2 * tp + fp + fn, 1), 4), precision=round(tp / max(tp + fp, 1), 4),
+                recall=round(tp / max(tp + fn, 1), 4), tp=int(tp), fp=int(fp), fn=int(fn))
 
 
 # ---------------------------------------------------------------- registration
@@ -361,19 +388,19 @@ def main():
     (out / "registration.json").write_text(json.dumps(reg, indent=1))
     log("registered", len(maps), f"{time.time() - t_start:.0f}s")
 
-    cover_all = np.ones((H, W), bool)
-    cover_any = np.zeros((H, W), bool)
+    cnt = np.zeros((H, W), np.uint8)
     for n in umb:
         po, io, off = maps[n]
-        c = np.zeros((H, W), bool)
-        c[place(io, off)] = io > 0
-        cover_all &= c
-        cover_any |= c
+        cnt[place(io, off)] += (io > 0)
+    cover_any = cnt > 0
     cap_cover = np.zeros((H, W), bool)
     cap_cover[place(maps[cap][1], maps[cap][2])] = maps[cap][1] > 0
-    masks = {"tune": region_mask("tune", cover_all), "R": region_mask("R", cover_all & cap_cover),
-             "O": region_mask("O", cap_cover)}
-    log("region areas km2", {k: round(v.sum() * RES * RES / 1e6, 2) for k, v in masks.items()})
+    reg_band = region_mask("tune", np.ones((H, W), bool))
+    # evaluation area: ground seen by >= 90 % of the Umbra collects, outside the registration band
+    evalm = (cnt >= math.ceil(0.9 * len(umb))) & ~reg_band
+    masks = {"E": evalm, "O": region_mask("O", cap_cover)}
+    log("areas km2", {k: round(float(v.sum()) * RES * RES / 1e6, 2) for k, v in masks.items()},
+        "registration band", round(float((reg_band & cover_any).sum()) * RES * RES / 1e6, 2))
 
     def fuse(sel, y0=0, x0=0, y1=None, x1=None):
         """Mean probability (0..1) of the selected collects over full-grid rows y0:y1, cols x0:x1 (no-data excluded)."""
@@ -401,13 +428,71 @@ def main():
         y0, x0, y1, x1 = boxes[region]
         key = (tuple(sorted(sel)), region)
         if key not in cache:
-            if len(cache) > 8:
+            if len(cache) > 4:
                 cache.clear()
             cache[key] = fuse(sel, y0, x0, y1, x1)[0]
         polys = polygonize(cache[key], (G0[0] + y0, G0[1] + x0), kw, pool, mask=masks[region][y0:y1, x0:x1])
         return [p for p, _ in polys], (G0[0] + y0, G0[1] + x0), masks[region][y0:y1, x0:x1]
 
-    # ---- tune watershed thresholds on the tune region (single looks: 6 Umbra collects; fused: all Umbra)
+    # ---- per-object bookkeeping on the evaluation area: cell, split, stratum, Capella coverage
+    def locate(polys):
+        cy = np.array([p.centroid.y for p in polys])
+        cx = np.array([p.centroid.x for p in polys])
+        r = np.clip(((GY1 - cy) / RES).astype(int) - G0[0], 0, H - 1)
+        c = np.clip(((cx - GX0) / RES).astype(int) - G0[1], 0, W - 1)
+        return r, c
+
+    gtk = [(g, h) for g, h in zip(gt_all, gt_h) if g.area >= 20]
+    gr, gc = locate([g for g, _ in gtk])
+    ine = evalm[gr, gc]
+    gt_e = [gtk[i][0] for i in np.where(ine)[0]]
+    gt_h_e = np.array([gtk[i][1] if gtk[i][1] is not None else np.nan for i in np.where(ine)[0]], np.float32)
+    gt_area = np.array([g.area for g in gt_e])
+    gcell = (gr[ine] // CELL) * 1000 + gc[ine] // CELL
+    cells = np.unique(gcell)
+    split_of = lambda cid: int(__import__("hashlib").md5(f"{cid}sarvegas".encode()).hexdigest(), 16) % 2  # 0 tune 1 test
+    med = {c: float(np.median(gt_area[gcell == c])) for c in cells}
+    num = {c: int((gcell == c).sum()) for c in cells}
+    stratum_of = lambda cid: "residential" if num.get(cid, 0) >= 10 and med[cid] < 300 else (
+        "large-building" if num.get(cid, 0) > 0 else "no buildings")
+    g_split = np.array([split_of(c) for c in gcell])
+    g_str = np.array([stratum_of(c) for c in gcell])
+    g_cap = cap_cover[gr[ine], gc[ine]]
+    _ys, _xs = np.where(evalm[::50, ::50])
+    all_cells = set(((_ys * 50) // CELL * 1000 + (_xs * 50) // CELL).tolist())
+    log("evaluation: Overture buildings", len(gt_e), "cells", len(all_cells), "with buildings", len(cells),
+        {s: int((g_str == s).sum()) for s in ("residential", "large-building")})
+
+    def evaluate(pred):
+        """Global matching on the evaluation area, outcomes attributed to cells by centroid."""
+        pred = [p for p in pred if p.area >= 20]
+        gh, ph = match_detail(gt_e, pred)
+        if pred:
+            pr_, pc_ = locate(pred)
+            pcell = (pr_ // CELL) * 1000 + pc_ // CELL
+            p_split = np.array([split_of(c) for c in pcell])
+            p_str = np.array([stratum_of(c) for c in pcell])
+            p_cap = cap_cover[pr_, pc_]
+        else:
+            p_split = p_str = p_cap = np.zeros(0)
+        out = {}
+        for name, gsel, psel in [("tune", g_split == 0, p_split == 0), ("test", g_split == 1, p_split == 1)] + [
+                (f"test:{s}", (g_split == 1) & (g_str == s), (p_split == 1) & (p_str == s))
+                for s in ("residential", "large-building", "no buildings")] + [
+                ("test:capella_footprint", (g_split == 1) & g_cap, (p_split == 1) & (p_cap > 0))]:
+            out[name] = f1c(gh[gsel].sum(), (~ph[psel]).sum() if len(ph) else 0, (~gh[gsel]).sum())
+        t = g_split == 1
+        bins = [(20, 100), (100, 300), (300, 1000), (1000, 5000), (5000, 1e9)]
+        out["test_recall_by_area_m2"] = {f"{a}-{b if b < 1e9 else 'inf'}": [round(float(gh[t & (gt_area >= a) & (gt_area < b)].mean()), 3)
+                                         if (t & (gt_area >= a) & (gt_area < b)).any() else None,
+                                         int((t & (gt_area >= a) & (gt_area < b)).sum())] for a, b in bins}
+        hb = [(0, 6), (6, 12), (12, 30), (30, 100), (100, 1e9)]
+        out["test_recall_by_height_m"] = {f"{a}-{b if b < 1e9 else 'inf'}": [round(float(gh[t & (gt_h_e >= a) & (gt_h_e < b)].mean()), 3)
+                                          if (t & (gt_h_e >= a) & (gt_h_e < b)).any() else None,
+                                          int((t & (gt_h_e >= a) & (gt_h_e < b)).sum())] for a, b in hb}
+        return out
+
+    # ---- watershed thresholds on the tune cells (single: 6 Umbra collects pooled; fused: all Umbra)
     rng = np.random.default_rng(0)
     tune_single = list(rng.choice(umb, 6, replace=False))
     best = {}
@@ -416,46 +501,46 @@ def main():
         for kw in PP_GRID:
             tot = np.zeros(3)
             for sel in sels:
-                pr, off, m = run(sel, "tune", kw)
-                r = score(gt_all, pr, m, off)
+                r = evaluate(run(sel, "E", kw)[0])["tune"]
                 tot += [r["tp"], r["fp"], r["fn"]]
             scores.append(2 * tot[0] / max(2 * tot[0] + tot[1] + tot[2], 1))
             log("tune", kind, kw, round(scores[-1], 4))
         best[kind] = PP_GRID[int(np.argmax(scores))]
         log("best pp", kind, best[kind], round(max(scores), 4))
 
-    res = {"regions_km2": {k: round(v.sum() * RES * RES / 1e6, 2) for k, v in masks.items()}, "postproc": best,
-           "tune_single_collects": tune_single, "single_R": {}, "fusion_curve_R": {}, "O": {}}
-    # ---- single looks on R
+    res = {"areas_km2": {k: round(float(v.sum()) * RES * RES / 1e6, 2) for k, v in masks.items()},
+           "evaluation": dict(cells=len(all_cells), cell_m=CELL * RES, overture_buildings=len(gt_e),
+                              test_buildings=int((g_split == 1).sum()),
+                              test_by_stratum={s: int(((g_split == 1) & (g_str == s)).sum())
+                                               for s in ("residential", "large-building")}),
+           "postproc": best, "tune_single_collects": tune_single, "single": {}, "fusion_curve": {}, "O": {}}
+    # ---- single looks (test cells)
     for n in names:
-        pr, off, m = run([n], "R", best["single"])
-        res["single_R"][n] = dict(score(gt_all, pr, m, off), sensor=cols[n]["sensor"], incidence=cols[n]["incidence"],
-                                  sat_az=cols[n]["sat_az"], date=cols[n]["date"])
-        log("single R", n[-28:], res["single_R"][n]["f1"])
-    # ---- n-look fusion curve on R (Umbra only; plus all Umbra + Capella)
+        e = evaluate(run([n], "E", best["single"])[0])
+        res["single"][n] = dict(e, sensor=cols[n]["sensor"], incidence=cols[n]["incidence"], sat_az=cols[n]["sat_az"],
+                                date=cols[n]["date"])
+        log("single", n[-28:], e["test"]["f1"], "residential", e["test:residential"]["f1"])
+    # ---- n-look fusion curve (Umbra only), then all Umbra + Capella
     for k in (2, 4, 8, 16, 32, len(umb)):
         rs = []
         for d in range(1 if k == len(umb) else args.draws):
             sel = list(rng.choice(umb, k, replace=False))
-            pr, off, m = run(sel, "R", best["fused"] if k >= 8 else best["single"])
-            rs.append(score(gt_all, pr, m, off))
-        res["fusion_curve_R"][k] = dict(f1_mean=round(float(np.mean([r["f1"] for r in rs])), 4), draws=rs)
-        log("fusion R", k, res["fusion_curve_R"][k]["f1_mean"])
-    pr, off, m = run(umb + [cap], "R", best["fused"])
-    res["fusion_curve_R"]["all+capella"] = score(gt_all, pr, m, off)
-    log("fusion R all+capella", res["fusion_curve_R"]["all+capella"])
+            rs.append(evaluate(run(sel, "E", best["fused"] if k >= 8 else best["single"])[0]))
+        res["fusion_curve"][k] = dict(
+            test_f1_mean=round(float(np.mean([r["test"]["f1"] for r in rs])), 4),
+            residential_f1_mean=round(float(np.mean([r["test:residential"]["f1"] for r in rs])), 4),
+            large_f1_mean=round(float(np.mean([r["test:large-building"]["f1"] for r in rs])), 4), draws=rs)
+        log("fusion", k, {kk: v for kk, v in res["fusion_curve"][k].items() if kk != "draws"})
+    res["fusion_curve"]["all+capella"] = evaluate(run(umb + [cap], "E", best["fused"])[0])
+    log("fusion all+capella", res["fusion_curve"]["all+capella"]["test"])
 
-    # ---- region O: Capella single look vs optical footprints vs Umbra fused (where covered)
+    # ---- region O (WorldView-3 strip inside Capella; not used for any choice): Capella vs optical footprints
     pr, off, m = run([cap], "O", best["single"])
     res["O"]["capella_single"] = score(gt_all, pr, m, off)
     if os.path.exists(args.optical):
         import geopandas as gpd
         opt = gpd.read_parquet(args.optical, bbox=(-115.21, 36.12, -115.15, 36.15)).to_crs(CRS).geometry.values
         res["O"]["optical_wv3_2015"] = score(gt_all, list(opt), m, off)
-    if masks["O"].any():
-        pr, off, m = run(umb, "O", best["fused"])
-        res["O"]["umbra_fused_where_covered"] = dict(score(gt_all, pr, m, off),
-                                                     note="only the part of O some Umbra collects cover")
     log("O", res["O"])
     (out / "results.json").write_text(json.dumps(res, indent=1))
 

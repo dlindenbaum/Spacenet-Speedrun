@@ -23,6 +23,11 @@ SAR-specific choices (from the SN6 paper and the top-5 write-ups):
 Scoring: per-building F1 at IoU >= 0.5 pooled over the test tiles, under two rules:
   sn6      the challenge rule: buildings under 20 m^2 (80 px at 0.5 m) ignored on both sides
   harness  our usual rule (polygons under 20 px at 0.3 m, ~1.8 m^2, ignored), as in README section 8
+--fuse 1     multi-look fusion: SN6 images the same ground from many overlapping strips (each test tile overlaps
+              ~13 other test tiles). Each tile's probability map is averaged with those of the other tiles of the same
+              split covering the same ground (aligned by UTM bounds, no-data excluded), inside the tile's own valid
+              footprint. Strips register to each other within ~0.2-0.35 m. Only SAR images are used, no labels;
+              with Capella/Umbra this is fusing repeat collects. Thresholds are re-picked on the fused tune maps.
 Watershed thresholds are picked on a geographic tune split carved from train (one 1 km cell: 88 tiles; the 235 train tiles within
 50 m of it are dropped, leaving 1,172), maximising the sn6-rule F1. The test tiles are never used for any choice.
 """
@@ -166,6 +171,8 @@ def main():
     ap.add_argument("--align", type=int, default=1, help="rotate orientation-1 strips by 180 degrees")
     ap.add_argument("--aug", default="lr", choices=["none", "lr", "all"])
     ap.add_argument("--tune_pct", type=int, default=5)
+    ap.add_argument("--fuse", type=int, default=0, help="also score multi-look fusion (see module docstring)")
+    ap.add_argument("--ensemble", default="", help="extra checkpoints (same encoder/align/aug) averaged at inference")
     ap.add_argument("--workers", type=int, default=10)
     ap.add_argument("--max_hours", type=float, default=3.0)
     ap.add_argument("--limit", type=int, default=0, help="smoke test: cap tiles per split")
@@ -277,49 +284,93 @@ def main():
     model.eval()
     views = {"none": ["id"], "lr": ["id", "lr"], "all": ["id", "lr", "ud", "tr"]}[args.aug]
 
+    models = [model]
+    for ck in filter(None, args.ensemble.split(",")):
+        m = T.build_model(args.encoder).cuda().to(memory_format=torch.channels_last)
+        m.load_state_dict(torch.load(ck, map_location="cuda"))
+        models.append(m.eval())
+        log("ensemble member", ck)
+
     def infer(id_list, tag):
         probs = {}
         for k, i in enumerate(id_list):
-            probs[i] = predict([model], load_img(i), flip(i), views)
+            probs[i] = predict(models, load_img(i), flip(i), views)
             if (k + 1) % 50 == 0:
                 log("infer", tag, k + 1, "/", len(id_list), f"{time.time() - t_start:.0f}s")
         return probs
 
+    S = T.SCALE
+    big = int(round(TILE * S))
+
+    def fuse(probs):
+        """Multi-look fusion: each tile's map becomes the mean of every tile of the same split that covers its pixels
+        (other strips over the same ground, aligned by their UTM bounds; their no-data is excluded), restricted to
+        the tile's own valid footprint (the labels only cover it). Uses SAR images only, no labels."""
+        valid = {i: cv2.resize((load_img(i).max(2) > 0).astype(np.uint8), (big, big),
+                               interpolation=cv2.INTER_NEAREST).astype(np.float32) for i in probs}
+        out = {}
+        for i in probs:
+            bi = box(*meta[i]["bounds"])
+            acc = np.zeros((3, big, big), np.float32)
+            w = np.zeros((big, big), np.float32)
+            for j in probs:
+                if not bi.intersects(box(*meta[j]["bounds"])):
+                    continue
+                dx = (meta[j]["bounds"][0] - meta[i]["bounds"][0]) / 0.3 * S
+                dy = (meta[i]["bounds"][3] - meta[j]["bounds"][3]) / 0.3 * S
+                M = np.float32([[1, 0, dx], [0, 1, dy]])
+                vj = cv2.warpAffine(valid[j], M, (big, big), flags=cv2.INTER_NEAREST)
+                for c in range(3):
+                    acc[c] += cv2.warpAffine(probs[j][c].astype(np.float32), M, (big, big)) * vj
+                w += vj
+            out[i] = (acc / np.maximum(w, 1e-6) * valid[i]).astype(np.float16)
+        return out
+
     grid = [dict(t_mask=tm, t_seed=ts, min_seed=ms) for tm in (0.3, 0.4, 0.5) for ts in (0.5, 0.6, 0.7, 0.8)
             for ms in (30, 60, 120)]
-    if args.pp:
-        best = (json.loads(args.pp), None)
-    else:
-        tp_ = infer(tune_ids, "tune")
+
+    def pick_pp(tprobs):
         with ProcessPoolExecutor(min(32, os.cpu_count())) as ex:
-            per = list(ex.map(pp_worker, [(tp_[i], grid, labels[i]) for i in tune_ids], chunksize=2))
+            per = list(ex.map(pp_worker, [(tprobs[i], grid, labels[i]) for i in tune_ids], chunksize=2))
         tot = np.array(per).sum(0)  # (n_grid, 3)
         sc = [f1d(c)["f1"] for c in tot]
-        for kw, s in sorted(zip(grid, sc), key=lambda t: -t[1])[:5]:
-            log("tune", kw, s)
+        for kw, s_ in sorted(zip(grid, sc), key=lambda t: -t[1])[:3]:
+            log("tune", kw, s_)
         b = int(np.argmax(sc))
-        best = (grid[b], f1d(tot[b]))
-        del tp_
-    log("pp", best)
+        return grid[b], f1d(tot[b])
 
+    def score_test(probs, pp):
+        with ThreadPoolExecutor(16) as ex:
+            preds = dict(zip(test_ids, ex.map(lambda i: T.postprocess(probs[i].astype(np.float32), **pp), test_ids)))
+        r = {}
+        for rule in ("sn6", "harness"):
+            groups = defaultdict(lambda: np.zeros(3, np.int64))
+            for i in test_ids:
+                c = np.array(counts(gt[i], preds[i], rule))
+                groups["all"] += c
+                groups[f"orient:{meta[i]['orient']}"] += c
+            r[rule] = {g: f1d(c) for g, c in sorted(groups.items())}
+        return r, preds
+
+    tune_probs = None if args.pp else infer(tune_ids, "tune")
     probs = infer(test_ids, "test")
-    with ThreadPoolExecutor(16) as ex:
-        preds = dict(zip(test_ids, ex.map(lambda i: T.postprocess(probs[i].astype(np.float32), **best[0]), test_ids)))
     res = {"run": args.run, "modality": args.modality, "align": align, "aug": args.aug, "scale": args.scale,
-           "encoder": args.encoder, "init_from": args.init_from, "steps": 0 if args.eval_only else args.steps,
-           "n_train": len(train_ids), "n_tune": len(tune_ids), "n_test": len(test_ids), "postproc": best[0],
-           "tune_sn6_f1": best[1]}
-    for rule in ("sn6", "harness"):
-        groups = defaultdict(lambda: np.zeros(3, np.int64))
-        for i in test_ids:
-            c = np.array(counts(gt[i], preds[i], rule))
-            groups["all"] += c
-            groups[f"orient:{meta[i]['orient']}"] += c
-        res[rule] = {g: f1d(c) for g, c in sorted(groups.items())}
+           "encoder": args.encoder, "init_from": args.init_from, "ensemble": args.ensemble,
+           "steps": 0 if args.eval_only else args.steps, "n_train": len(train_ids), "n_tune": len(tune_ids),
+           "n_test": len(test_ids), "variants": {}}
+    for var in (["single", "fused"] if args.fuse else ["single"]):
+        tp_, te_ = (tune_probs, probs) if var == "single" else (tune_probs and fuse(tune_probs), fuse(probs))
+        pp, tsc = (json.loads(args.pp), None) if args.pp else pick_pp(tp_)
+        r, preds = score_test(te_, pp)
+        res["variants"][var] = dict(postproc=pp, tune_sn6_f1=tsc, **r)
+        log("TEST", var, pp, json.dumps({k: r[k]["all"] for k in ("sn6", "harness")}))
+        (out_dir / f"test_preds_{var}.json").write_text(json.dumps({i: [p.wkt for p in preds[i]] for i in test_ids}))
+        del te_
+    main_var = "fused" if args.fuse else "single"
+    res.update({k: res["variants"][main_var][k] for k in ("sn6", "harness", "postproc")})
+    res["main_variant"] = main_var
     res["wall_minutes"] = round((time.time() - t_start) / 60, 1)
-    log("TEST", json.dumps({r: res[r]["all"] for r in ("sn6", "harness")}))
     (out_dir / "results.json").write_text(json.dumps(res, indent=1))
-    (out_dir / "test_preds.json").write_text(json.dumps({i: [p.wkt for p in preds[i]] for i in test_ids}))
     np.savez_compressed(out_dir / "test_probs_u8.npz", **{
         i: (cv2.resize(np.clip(v.astype(np.float32), 0, 1).transpose(1, 2, 0), (TILE, TILE),
                        interpolation=cv2.INTER_AREA) * 255).round().astype(np.uint8) for i, v in probs.items()})

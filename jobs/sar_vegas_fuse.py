@@ -267,6 +267,9 @@ def main():
     ap.add_argument("--out", default="/out/sar_vegas/fused")
     ap.add_argument("--workers", type=int, default=30)
     ap.add_argument("--draws", type=int, default=3)
+    ap.add_argument("--tune_on", default="nontest", choices=["nontest", "tune"],
+                    help="cells used to pick thresholds: all non-test cells, or only the 'tune' cells held out of the "
+                         "Overture-label fine-tuning (jobs/train_sar_vegas.py)")
     args = ap.parse_args()
     sys.path.insert(0, str(Path(args.data) / "code"))
     t_start = time.time()
@@ -455,7 +458,12 @@ def main():
     num = {c: int((gcell == c).sum()) for c in cells}
     stratum_of = lambda cid: "residential" if num.get(cid, 0) >= 10 and med[cid] < 300 else (
         "large-building" if num.get(cid, 0) > 0 else "no buildings")
-    g_split = np.array([split_of(c) for c in gcell])
+    import hashlib as _hl
+    tune_ok = (lambda cid: True) if args.tune_on == "nontest" else (
+        lambda cid: int(_hl.md5(f"{cid}sarvegas-tune".encode()).hexdigest(), 16) % 4 == 0)
+    # 0 = tune, 1 = test, 2 = neither (training cells of the fine-tuned model)
+    split3 = lambda cid: 1 if split_of(cid) == 1 else (0 if tune_ok(cid) else 2)
+    g_split = np.array([split3(c) for c in gcell])
     g_str = np.array([stratum_of(c) for c in gcell])
     g_cap = cap_cover[gr[ine], gc[ine]]
     _ys, _xs = np.where(evalm[::50, ::50])
@@ -470,7 +478,7 @@ def main():
         if pred:
             pr_, pc_ = locate(pred)
             pcell = (pr_ // CELL) * 1000 + pc_ // CELL
-            p_split = np.array([split_of(c) for c in pcell])
+            p_split = np.array([split3(c) for c in pcell])
             p_str = np.array([stratum_of(c) for c in pcell])
             p_cap = cap_cover[pr_, pc_]
         else:

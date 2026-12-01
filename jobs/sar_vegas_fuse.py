@@ -7,11 +7,12 @@
 # ///
 """HF Job (CPU): register, fuse and score the per-collect SAR building maps of jobs/sar_vegas_infer.py (Las Vegas).
 
-Registration (no labels). Umbra GEC is ellipsoid-corrected: a ground point at height h appears displaced toward the
-satellite by (h - h_ref) cot(incidence). Each Umbra map is orthorectified with the Copernicus GLO-30 DEM smoothed to
-terrain (gaussian, 250 m), using h_ref = the crop's mean height, and the remaining constant offset is found by
-cross-correlating its building probability with the terrain-corrected Capella GEO map (Capella uses AW3D30).
-Capella's own offset against Overture is only reported, never applied.
+Registration. Umbra GEC is ellipsoid-corrected: a ground point at height h appears displaced toward the satellite by
+(h - h_ref) cot(incidence), and the Las Vegas valley rises ~70 m across these scenes. Each Umbra map is
+orthorectified with the Copernicus GLO-30 DEM smoothed to terrain (gaussian, 250 m) using h_ref = the crop's mean
+height; the remaining constant offset is fitted by cross-correlating its building probability with Overture on the
+TUNE region only (2 m search to +-80 m, then 0.5 m refinement). The terrain-corrected Capella GEO is then fitted to
+the fused Umbra map (no labels). Without registration single-look F1 drops from ~0.31 to ~0.05-0.09 (smoke test).
 
 Regions (lon/lat boxes, all intersected with the data footprints):
   tune  Umbra-only ground south of the evaluation box: watershed thresholds and nothing else
@@ -182,8 +183,8 @@ def ortho(arr, offset, c, dem10, h_ref=None, shift=(0.0, 0.0), interp=cv2.INTER_
     az, cot = math.radians(c["sat_az"]), 1 / math.tan(math.radians(c["incidence"]))
     d = (hz - h_ref) * cot / RES if c["sensor"] == "umbra" else np.zeros_like(hz)
     gx, gy = np.meshgrid(np.arange(w, dtype=np.float32), np.arange(h, dtype=np.float32))
-    mx = gx + d * math.sin(az) + shift[1]
-    my = gy - d * math.cos(az) + shift[0]
+    mx = (gx + d * math.sin(az) + float(shift[1])).astype(np.float32)
+    my = (gy - d * math.cos(az) + float(shift[0])).astype(np.float32)
     out = np.stack([cv2.remap(x, mx, my, interp, borderValue=0) for x in a])
     return (out[0] if single else out), h_ref
 
@@ -271,7 +272,7 @@ def main():
         m[max(0, r0 - G0[0]):max(0, r1 - G0[0]), max(0, c0 - G0[1]):max(0, c1 - G0[1])] = True
         return m & cover
 
-    # ---- register: Capella is the reference (terrain-corrected); Umbra -> DEM ortho + residual shift vs Capella
+    # ---- register
     def load_full(n, shift=(0, 0)):
         prob, img, off = read_collect(Path(args.probs) / f"{n}.tif")
         c = cols[n]
@@ -284,49 +285,74 @@ def main():
         r, c = off[0] - G0[0], off[1] - G0[1]
         return (slice(r, r + arr.shape[-2]), slice(c, c + arr.shape[-1]))
 
-    cap_p, cap_i, cap_off, _ = load_full(cap)
-    ref_body = np.zeros((H, W), np.float32)
-    ref_valid = np.zeros((H, W), bool)
-    sl = place(cap_p, cap_off)
-    ref_body[sl] = cap_p[0]
-    ref_valid[sl] = cap_i > 0
-    # Capella vs Overture offset (diagnostic only)
-    ov_full = rasterize(gt_all, (H // 4, W // 4), G0, scale=4).astype(np.float32)
-    cb = cv2.resize(ref_body, (W // 4, H // 4), interpolation=cv2.INTER_AREA) * cv2.resize(
-        ref_valid.astype(np.float32), (W // 4, H // 4))
-    ovm = ov_full * (cv2.resize(ref_valid.astype(np.float32), (W // 4, H // 4)) > 0.5)
-    dy, dx, pk = xcorr_shift(cb, ovm, 20)
-    reg = {cap: dict(sensor="capella", shift_vs_overture_m=[dy * 2.0, dx * 2.0], peak=round(pk, 1),
-                     note="diagnostic only; terrain-corrected GEO used as the registration reference")}
-    log("Capella vs Overture offset (m, south/east)", dy * 2.0, dx * 2.0, "peak", round(pk, 1))
+    def reg_to(a, b, m, coarse=40, fine=6):
+        """(dy, dx) in 0.5 m px with a(y + dy, x + dx) ~ b(y, x) over mask m: 2 m search (+-4*coarse px), then
+        0.5 m refinement (+-fine px)."""
+        ys, xs = np.where(m[::8, ::8])
+        y0, y1 = max(0, ys.min() * 8 - 200), min(H, ys.max() * 8 + 208)
+        x0, x1 = max(0, xs.min() * 8 - 200), min(W, xs.max() * 8 + 208)
+        mm = m[y0:y1, x0:x1].astype(np.float32)
+        A, B = a[y0:y1, x0:x1] * mm, b[y0:y1, x0:x1] * mm
+        hh, ww = A.shape
+        dy, dx, pk = xcorr_shift(cv2.resize(A, (ww // 4, hh // 4), interpolation=cv2.INTER_AREA),
+                                 cv2.resize(B, (ww // 4, hh // 4), interpolation=cv2.INTER_AREA), coarse)
+        A2 = cv2.warpAffine(A, np.float32([[1, 0, -dx * 4], [0, 1, -dy * 4]]), (ww, hh))
+        ry, rx, pk2 = xcorr_shift(A2, B, fine)
+        return dy * 4 + ry, dx * 4 + rx, round(pk, 1), round(pk2, 1)
 
-    reg_shift = {}
+    ov_body = rasterize(gt_all, (H, W), G0).astype(np.float32)
+    tune_box = region_mask("tune", np.ones((H, W), bool))
+    reg, reg_shift = {}, {}
+    # Umbra: DEM orthorectification, then the constant residual against Overture on the TUNE region only
     for n in umb:
         prob, img, off = read_collect(Path(args.probs) / f"{n}.tif")
         po, h_ref = ortho(prob[:1], off, cols[n], dem10)
-        s = place(po, off)
+        io, _ = ortho(img, off, cols[n], dem10, h_ref=h_ref, interp=cv2.INTER_NEAREST)
         a = np.zeros((H, W), np.float32)
-        a[s] = po[0]
         cover = np.zeros((H, W), bool)
-        cover[s] = img > 0
-        ov = (ref_valid & cover)
-        a4 = cv2.resize(a * ov, (W // 4, H // 4), interpolation=cv2.INTER_AREA)
-        b4 = cv2.resize(ref_body * ov, (W // 4, H // 4), interpolation=cv2.INTER_AREA)
-        dy, dx, pk = xcorr_shift(a4, b4, 40)  # +-80 m
-        reg_shift[n] = (dy * 4.0, dx * 4.0)  # px at 0.5 m
+        s = place(io, off)
+        a[s] = po[0]
+        cover[s] = io > 0
+        dy, dx, pk, pk2 = reg_to(a, ov_body, tune_box & cover)
+        reg_shift[n] = (dy, dx)
         az = math.radians(cols[n]["sat_az"])
-        along = (dx * 2.0) * math.sin(az) - (dy * 2.0) * math.cos(az)  # metres toward the satellite
-        reg[n] = dict(sensor="umbra", h_ref=round(h_ref, 1), residual_shift_m=[dy * 2.0, dx * 2.0], peak=round(pk, 1),
-                      along_look_m=round(along, 1), sat_az=cols[n]["sat_az"], incidence=cols[n]["incidence"])
+        along = (dx * RES) * math.sin(az) - (dy * RES) * math.cos(az)  # metres toward the satellite
+        reg[n] = dict(sensor="umbra", h_ref=round(h_ref, 1), residual_shift_m=[dy * RES, dx * RES], peak=pk,
+                      peak_fine=pk2, along_look_m=round(along, 1), sat_az=cols[n]["sat_az"],
+                      incidence=cols[n]["incidence"], fit_on="Overture, tune region only")
         log("reg", n[-28:], reg[n])
-        del prob, img, po, a
-    (out / "registration.json").write_text(json.dumps(reg, indent=1))
-
-    # ---- load all registered maps into memory (uint8) on the full grid
+        del prob, img, po, io, a, cover
     maps = {}
-    for n in names:
-        po, io, off, _ = load_full(n, shift=reg_shift.get(n, (0, 0)))
+    for n in umb:
+        po, io, off, _ = load_full(n, shift=reg_shift[n])
         maps[n] = (po.astype(np.uint8), io, off)
+    log("registered Umbra", len(umb), f"{time.time() - t_start:.0f}s")
+    # Capella: terrain-corrected GEO; its residual is fitted against the fused Umbra map (no labels)
+    acc = np.zeros((H, W), np.float32)
+    wt = np.zeros((H, W), np.float32)
+    for n in umb:
+        po, io, off = maps[n]
+        s = place(io, off)
+        acc[s] += po[0] * (io > 0)
+        wt[s] += io > 0
+    ub = acc / np.maximum(wt, 1)
+    cp, ci, coff, _ = load_full(cap)
+    a = np.zeros((H, W), np.float32)
+    cc = np.zeros((H, W), bool)
+    s = place(ci, coff)
+    a[s] = cp[0]
+    cc[s] = ci > 0
+    dy, dx, pk, pk2 = reg_to(a, ub, cc & (wt > 0))
+    ody, odx, opk, _ = reg_to(a, ov_body, cc & ~tune_box, coarse=10)  # diagnostic only, never applied
+    reg[cap] = dict(sensor="capella", residual_shift_m=[dy * RES, dx * RES], peak=pk, peak_fine=pk2,
+                    fit_on="fused Umbra building probability (no labels)",
+                    diagnostic_raw_offset_vs_overture_m=[ody * RES, odx * RES])
+    log("reg capella", reg[cap])
+    reg_shift[cap] = (dy, dx)
+    po, io, off, _ = load_full(cap, shift=(dy, dx))
+    maps[cap] = (po.astype(np.uint8), io, off)
+    del acc, wt, ub, a, cc, ov_body
+    (out / "registration.json").write_text(json.dumps(reg, indent=1))
     log("registered", len(maps), f"{time.time() - t_start:.0f}s")
 
     cover_all = np.ones((H, W), bool)

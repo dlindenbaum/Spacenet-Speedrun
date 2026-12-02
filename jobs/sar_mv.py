@@ -790,9 +790,124 @@ def cmd_eval(args):
         one(tag, keep)
 
 
+def dedupe(polys, thr=0.5):
+    """Drop footprints that overlap a larger one by more than `thr` of their own area (tile-seam duplicates)."""
+    from shapely.strtree import STRtree
+    order = sorted(range(len(polys)), key=lambda i: -polys[i][0].area)
+    geoms = [polys[i][0] for i in order]
+    tree, keep = STRtree(geoms), np.ones(len(geoms), bool)
+    for a, g in enumerate(geoms):
+        if not keep[a]:
+            continue
+        for b in tree.query(g):
+            if b > a and keep[b] and g.intersection(geoms[b]).area > thr * geoms[b].area:
+                keep[b] = False
+    return [polys[order[a]] for a in range(len(geoms)) if keep[a]]
+
+
+def cmd_product(args):
+    """Single-pass products: the model on ONE collect over its whole footprint -> footprints with heights (GeoParquet).
+    Thresholds are the ones tuned for that collect in `eval --subsets only=<collect>` (tune cells). Optionally also the
+    SpaceNet 6 model as is on the same collect (--zeroshot_probs, registered with --zeroshot_reg)."""
+    global T
+    import torch
+    import torch.nn.functional as F_
+    import geopandas as gpd
+    from concurrent.futures import ProcessPoolExecutor
+    sys.path.insert(0, "/sn2/code")
+    import sar_vegas_fuse as FU
+    t0 = time.time()
+    cfg = json.loads((Path(args.out) / args.run / "config.json").read_text())
+    model, T = build(cfg["encoder"], "", cfg["heights_used"], "cuda")
+    load_mv(model, Path(args.out) / args.run / "model.pt")
+    model.eval()
+    T.SCALE = 1.0
+    pool = ProcessPoolExecutor(10)
+    od = Path(args.out) / "sar_vegas" / "single_pass_products"
+    od.mkdir(parents=True, exist_ok=True)
+    cols, _ = load_meta(args)
+    summary = {}
+    for name in args.names.split(","):
+        stack = Stack(args.looks, [name])
+        m = stack.meta[name]
+        img = stack.img[name]
+        h, w = img.shape
+        S, CORE = args.win, args.win - 2 * args.margin
+        prob = np.zeros((3, h, w), np.uint8)
+        hmap = np.zeros((h, w), np.uint8)
+        for ty in range(0, h, CORE):
+            for tx in range(0, w, CORE):
+                if not (img[ty:ty + CORE:8, tx:tx + CORE:8] > 0).any():
+                    continue
+                cy, cx = m["r0"] + ty + CORE // 2, m["c0"] + tx + CORE // 2
+                with torch.no_grad(), torch.autocast("cuda", dtype=torch.bfloat16):
+                    x, v, az, cot = make_input(stack, [name], cy, cx, S, 0, False, "cuda")
+                    seg, hp, _ = model(x[None], v[None], az[None], cot[None])
+                p = F_.interpolate(torch.sigmoid(seg.float()), scale_factor=1 / UP, mode="area")[0].cpu().numpy()
+                hh = F_.interpolate(hp.float(), scale_factor=1 / UP, mode="area")[0, 0].cpu().numpy()
+                m0 = args.margin
+                hc, wc = min(CORE, h - ty), min(CORE, w - tx)
+                prob[:, ty:ty + hc, tx:tx + wc] = (np.clip(p[:, m0:m0 + hc, m0:m0 + wc], 0, 1) * 255).astype(np.uint8)
+                hmap[ty:ty + hc, tx:tx + wc] = np.clip(hh[m0:m0 + hc, m0:m0 + wc], 0, 255).astype(np.uint8)
+        valid = cv2.erode((img > 0).astype(np.uint8), np.ones((41, 41), np.uint8)) > 0
+        rp = Path(args.out) / args.run / f"single_{name}" / "results.json"
+        pp = json.loads(rp.read_text())["postproc"] if rp.exists() else dict(t_mask=0.3, t_seed=0.8, min_seed=32)
+        # wide tiles: merged blobs over the resorts are up to ~300 m across and would be cut at a 50 m margin
+        polys = dedupe(FU.polygonize(prob.astype(np.float32) / 255, (m["r0"], m["c0"]), pp, pool, mask=valid,
+                                     core=2000, margin=600))
+        np.savez_compressed(od / f"{name}__{args.run}_maps.npz", prob=prob, height=hmap, r0=m["r0"], c0=m["c0"])
+
+        def height_of(poly):
+            xy = np.asarray(poly.exterior.coords)[:, :2]
+            px = np.stack([(xy[:, 0] - GX0) / RES - m["c0"], (GY1 - xy[:, 1]) / RES - m["r0"]], 1)
+            x0_, y0_ = max(0, int(px[:, 0].min())), max(0, int(px[:, 1].min()))
+            x1_, y1_ = min(w, int(px[:, 0].max()) + 2), min(h, int(px[:, 1].max()) + 2)
+            sub = np.zeros((y1_ - y0_, x1_ - x0_), np.uint8)
+            cv2.fillPoly(sub, [(px - [x0_, y0_]).round().astype(np.int32)], 1)
+            vals = hmap[y0_:y1_, x0_:x1_][sub > 0]
+            return float(np.median(vals)) if vals.size else 0.0
+
+        c = cols[name]
+        gdf = gpd.GeoDataFrame({"height_m": np.array([height_of(p_) for p_, _ in polys], np.float32),
+                                "confidence": np.array([cf for _, cf in polys], np.float32)},
+                               geometry=[p_ for p_, _ in polys], crs=CRS)
+        gdf["area_m2"] = gdf.area.astype(np.float32).round(1)
+        gdf = gdf[gdf.area_m2 >= 20].to_crs(4326)
+        gdf = gdf.iloc[np.argsort(gdf.hilbert_distance().values, kind="stable")].reset_index(drop=True)
+        gdf.insert(0, "id", [f"{name}-{i:06d}" for i in range(len(gdf))])
+        gdf["collect"], gdf["sensor"], gdf["date"] = name, c["sensor"], c["date"]
+        gdf["polarisation"], gdf["incidence_deg"], gdf["sat_azimuth_deg"] = c["pol"], round(c["incidence"], 1), round(c["sat_az"], 1)
+        gdf["model"] = f"single-pass SAR model ({args.run}): one collect, ground frame, satellite-up, incidence input, height head"
+        f = od / f"{name}__{args.run}.parquet"
+        gdf.to_parquet(f, compression="zstd", write_covering_bbox=True, schema_version="1.1.0", row_group_size=10000)
+        summary[name] = dict(buildings=len(gdf), km2=round(float(valid.sum()) * RES * RES / 1e6, 1), postproc=pp,
+                             median_height_m=float(np.median(gdf.height_m)) if len(gdf) else None)
+        log("product", name, summary[name], f"{time.time() - t0:.0f}s")
+        # the SpaceNet 6 model as is on the same collect (zero-shot, its own registration)
+        if args.zeroshot_probs and (Path(args.zeroshot_probs) / f"{name}.tif").exists():
+            reg = json.loads(Path(args.zeroshot_reg).read_text())[name]
+            dem10 = FU.dem_grid((26000, 26000), args.dem)
+            pz, iz, offz = FU.read_collect(Path(args.zeroshot_probs) / f"{name}.tif")
+            shz = (reg["residual_shift_m"][0] / RES, reg["residual_shift_m"][1] / RES)
+            po, href = FU.ortho(pz, offz, c, dem10, h_ref=reg.get("h_ref"), shift=shz)
+            io, _ = FU.ortho(iz, offz, c, dem10, h_ref=href, shift=shz, interp=cv2.INTER_NEAREST)
+            vz = cv2.erode((io > 0).astype(np.uint8), np.ones((41, 41), np.uint8)) > 0
+            zp = dedupe(FU.polygonize(po.astype(np.float32) / 255, offz, dict(t_mask=0.3, t_seed=0.8, min_seed=32), pool,
+                                      mask=vz, core=2000, margin=600))
+            gz = gpd.GeoDataFrame({"confidence": np.array([cf for _, cf in zp], np.float32)}, geometry=[p_ for p_, _ in zp], crs=CRS)
+            gz["area_m2"] = gz.area.astype(np.float32).round(1)
+            gz = gz[gz.area_m2 >= 20].to_crs(4326).reset_index(drop=True)
+            gz["collect"], gz["model"] = name, "SpaceNet 6 single-pol SAR model as is (zero-shot)"
+            gz.to_parquet(od / f"{name}__sn6_as_is.parquet", compression="zstd", write_covering_bbox=True, schema_version="1.1.0")
+            summary[name]["sn6_as_is_buildings"] = len(gz)
+            log("zero-shot product", name, len(gz))
+    (od / f"summary__{args.run}.json").write_text(json.dumps(summary, indent=1))
+    log("done", f"{(time.time() - t0) / 60:.1f} min")
+
+
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("mode", choices=["export", "export2", "train", "eval"])
+    ap.add_argument("mode", choices=["export", "export2", "train", "eval", "product"])
     ap.add_argument("--probs", default="/out/sar_vegas/probs_ft")
     ap.add_argument("--collects", default="/out/sar_vegas/collects.json")
     ap.add_argument("--registration", default="/out/sar_vegas/fused_ft/registration.json")
@@ -825,8 +940,10 @@ def main():
     ap.add_argument("--gamma_lr_mult", type=float, default=1.0, help="learning-rate multiplier for the sweep sharpness")
     ap.add_argument("--p_sn6", type=float, default=0.0, help="share of batches from SpaceNet 6 (LiDAR heights)")
     ap.add_argument("--sn6_sar", default="/out/sn6_sar")
+    ap.add_argument("--zeroshot_probs", default="", help="product: per-collect maps of the SN6 model as is (probs dir)")
+    ap.add_argument("--zeroshot_reg", default="/out/sar_vegas/fused_v2/registration.json")
     args = ap.parse_args()
-    {"export": cmd_export, "export2": cmd_export2, "train": cmd_train, "eval": cmd_eval}[args.mode](args)
+    {"export": cmd_export, "export2": cmd_export2, "train": cmd_train, "eval": cmd_eval, "product": cmd_product}[args.mode](args)
 
 
 if __name__ == "__main__":

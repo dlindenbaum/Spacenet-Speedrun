@@ -3,15 +3,18 @@
 Imagery (WebP, lon/lat, transparent where there is no data), one set per layer, each with a 4 m overview, 1 m tiles
 (1024 px) and 0.5 m insets at the story places:
   img/mean/      registered mean of the Umbra VV collects (jobs/sar_vegas_fuse.py: umbra_mean_vv.tif)
-  img/single/    one registered Umbra look, to show speckle
-  img/capella/   the Capella HH look
+  img/single/    the registered Umbra pass the single-pass footprints come from (2025-10-24, east-looking, 38 deg)
+  img/capella/   the Capella HH pass (2023-11-19)
   img/wv3/       the WorldView-3 strip tiles (from the main story's assets) that overlap the radar area
-Vectors (binary chunks, the main story's format): overture, adapted (radar model adapted with Overture labels),
-zeroshot (SpaceNet 6 radar model as is), optical (the WorldView-3 footprints).
+Vectors (binary chunks, the main story's format), all from ONE satellite pass each (jobs/sar_mv.py product):
+  sp_umbra    single-pass model on the Umbra pass (attrs conf, height, area)
+  sp_capella  single-pass model on the Capella pass (attrs conf, height, area)
+  zeroshot    SpaceNet 6 radar model as is, on the same Umbra pass (attrs conf, area)
+plus overture and optical (the WorldView-3 footprints).
 
-  python scripts/build_sar_space.py --fused <fused_ft dir> --zeroshot <parquet> --single <registered tif> \
-      --overture data/overture/vegas_sar_area.parquet --optical <parquet> --wv3 <main story assets> --out <dir> \
-      [--upload Rootkit29/spacenet-sar-speedrun]
+  python scripts/build_sar_space.py --fused <fused_ft dir> --products <single_pass_products dir> \
+      --single <registered tif> --overture data/overture/vegas_sar_area.parquet --optical <parquet> \
+      --wv3 <main story assets> --out <dir> [--upload Rootkit29/spacenet-sar-speedrun]
 """
 import argparse
 import json
@@ -32,6 +35,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from build_sar_story_assets import rgba, save, to_ll, write_chunks  # noqa: E402
 
 DECK = "https://unpkg.com/deck.gl@9.1.12/dist.min.js"
+UMBRA = "umbra_2025-10-24-18-41-30_UMBRA-10"
+CAPELLA = "capella_C09_SP_GEO_HH_20231119132416"
 PLACES = {"west": (-115.1925, 36.1105, 15.9), "strip": (-115.1745, 36.1090, 15.6), "overlap": (-115.1720, 36.1270, 15.6)}
 CARD = """---
 title: SpaceNet SAR Speedrun
@@ -42,19 +47,21 @@ sdk: static
 app_file: index.html
 pinned: false
 license: cc-by-sa-4.0
-short_description: "Can radar satellites map buildings? Las Vegas, 46 looks"
+short_description: "Can one radar satellite pass map buildings? Las Vegas"
 ---
 
-# Can radar satellites map buildings?
+# Can one radar satellite pass map buildings?
 
 A scroll-driven story, set on a WebGL map (deck.gl) of the Las Vegas Strip seen by radar satellites. It is the radar
 companion to [SpaceNet 2 Speedrun](https://huggingface.co/spaces/Rootkit29/spacenet-speedrun).
 
-* **Radar:** 45 Umbra spotlight collects (VV, 2025) and one Capella collect (HH, 2023), all open data, registered
-  onto one 0.5 m grid. The layers are one look, the mean of 45 looks, and Capella (`img/`).
-* **Footprints:** from a model trained on SpaceNet 6 airborne radar, as is and after fine-tuning on Overture
-  outlines. They are shown with Overture Maps buildings and the WorldView-3 optical footprints (`vec/`). Each layer
-  streams by viewport.
+* **Radar:** Umbra spotlight collects (VV, 2025) and one Capella collect (HH, 2023), all open data, registered
+  onto one 0.5 m grid. The image layers are one Umbra pass, one Capella pass, and (for illustration only) the mean
+  of 45 Umbra passes (`img/`).
+* **Footprints, one satellite pass each:** a single-pass model (fine-tuned on Overture outlines, with the pass's
+  incidence angle as input and a height head) run on the Umbra pass and on the Capella pass, with a height per
+  footprint; and the SpaceNet 6 airborne-radar model as is on the same Umbra pass. They are shown with Overture Maps
+  buildings and the WorldView-3 optical footprints (`vec/`). Each layer streams by viewport.
 * **Data:** the radar footprints are config `sar` of
   [Rootkit29/vegas-wv3-building-footprints](https://huggingface.co/datasets/Rootkit29/vegas-wv3-building-footprints).
 * **Code and full write-up** (sections 8c and 8d):
@@ -100,7 +107,7 @@ def image_set(out, key, tif, bll, places):
 
 def main():
     ap = argparse.ArgumentParser()
-    for k in ("fused", "zeroshot", "single", "overture", "optical", "wv3", "out"):
+    for k in ("fused", "products", "single", "overture", "optical", "wv3", "out"):
         ap.add_argument(f"--{k}", required=True)
     ap.add_argument("--upload", default="")
     a = ap.parse_args()
@@ -138,11 +145,14 @@ def main():
     t = pq.read_table(a.overture, columns=["src", "wkt"]).to_pydict()
     vec_layer("overture", np.array([wkt.loads(w) for w in t["wkt"]], dtype=object),
               {"src": np.array([0 if s == "OpenStreetMap" else 1 for s in t["src"]], np.uint8)})
-    for name, path in (("adapted", fused / "vegas_sar_buildings.parquet"), ("zeroshot", Path(a.zeroshot))):
-        g = gpd.read_parquet(path)
-        vec_layer(name, g, {"conf": np.clip(g.confidence.values * 255, 0, 255).astype(np.uint8),
-                            "looks": np.clip(g.n_looks.values, 0, 255).astype(np.uint8),
-                            "area": np.clip(np.round(g.area_m2.values / 10), 0, 255).astype(np.uint8)})
+    prod = Path(a.products)
+    for name, f in (("sp_umbra", f"{UMBRA}__sar_sp"), ("sp_capella", f"{CAPELLA}__sar_sp"), ("zeroshot", f"{UMBRA}__sn6_as_is")):
+        g = gpd.read_parquet(prod / f"{f}.parquet")
+        at = {"conf": np.clip(g.confidence.values * 255, 0, 255).astype(np.uint8)}
+        if "height_m" in g:
+            at["height"] = np.clip(np.round(g.height_m.values), 0, 255).astype(np.uint8)
+        at["area"] = np.clip(np.round(g.area_m2.values / 10), 0, 255).astype(np.uint8)
+        vec_layer(name, g, at)
     g = gpd.read_parquet(a.optical)
     vec_layer("optical", g, {"conf": np.clip(g.confidence.values * 255, 0, 255).astype(np.uint8),
                              "area": np.clip(np.round(g.area_m2.values / 10), 0, 255).astype(np.uint8)})
@@ -162,7 +172,7 @@ def main():
         api = HfApi()
         api.create_repo(a.upload, repo_type="space", space_sdk="static", private=False, exist_ok=True)
         print(api.upload_folder(repo_id=a.upload, repo_type="space", folder_path=str(out),
-                                commit_message="Build radar story map"))
+                                commit_message="Radar story: single-pass footprints with heights"))
 
 
 if __name__ == "__main__":

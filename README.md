@@ -918,7 +918,7 @@ its own, on the held-out test cells it covers, with thresholds tuned on the tune
 * **The median single pass finds about a third of what optical finds:** recall 0.21 (precision 0.36) against 0.58 for
   the optical footprints.
 * **Viewing geometry matters as much as the model.**
-  * East-looking Umbra collects reach 0.26–0.33.
+  * Umbra collects viewed from the east (satellite at 77–101°) reach 0.26–0.33.
   * West-north-west (~297°) reaches 0.22; the November 2025 collects at 128° and 237° reach only 0.10–0.18.
   * In three of the four direction pairs, the steeper collect (44–45°) beats the shallower one (31–34°): less layover.
 * **Heights from one pass:** 1.4–2.3 m mean error on matched buildings, against 2.0–2.7 m for always guessing the
@@ -998,7 +998,7 @@ All runs: 6–7k steps, 31–79 min on one A100.
 | … plus height sweep, fixed sharpness | 0.362 (0.54 / 0.27) | 0.233 | 0.460 | 1.6 / 0.7 m (2.5 m), 0.66 |
 | … plus everything (combined run) | 0.315 (0.50 / 0.23) | 0.124 | 0.448 | 2.2 / 1.1 m (2.7 m), 0.65 |
 
-| Same models, collect subsets | All 45 + Capella | East-looking only (24 collects) | West-looking only (18 collects) |
+| Same models, collect subsets | All 45 + Capella | Viewed from the east only (24 collects) | Viewed from the west only (18 collects) |
 |---|---|---|---|
 | Control | 0.398 (houses 0.325) | 0.351 (0.247) | 0.342 (0.274) |
 | Sweep, fixed sharpness | 0.362 (0.233) | 0.306 (0.143) | 0.296 (0.179) |
@@ -1051,17 +1051,34 @@ new is doing it on learned features for many collects.
 
 **Worth adopting next, from the same literature:**
 * report same-side pairs at different incidence (parallax h·(cot θ₁ − cot θ₂) without opposite-side occlusion; the
-  east-looking Umbra collects span 32–45°);
+  Umbra collects viewed from the east span 32–45°);
 * a coarse-to-fine sweep, as in SatMVS, to reach 100–200 m towers;
 * a footprint-conditioned height head for tall buildings (Sun et al.);
 * height pretraining on SN6's LiDAR building heights;
 * self-supervised pretraining on the ~11k unlabelled Capella / Umbra items;
 * a bare-earth DTM (FABDEM, non-commercial licence) instead of the smoothed Copernicus surface model.
 
-* **Product:** `vegas_sar_buildings.parquet`, 3,324 footprints over 42 km², with confidence and the number of
-  collects fused (median 13). It is published next to the optical footprints in
+* **Product: footprints with heights from one pass** (`jobs/sar_mv.py product`, scored by
+  `scripts/sar_single_pass_overlap.py`, results in `results/sar_vegas/single_pass_products.json`). The single-pass
+  model runs over a whole collect, with the post-processing tuned for that collect. Each footprint gets the median
+  of the height map inside it. Two passes are published next to the optical footprints in
   [Rootkit29/vegas-wv3-building-footprints](https://huggingface.co/datasets/Rootkit29/vegas-wv3-building-footprints)
-  (config `sar`). Precision is 0.60 and recall 0.21, so it is a demonstration, not a map.
+  (config `sar`, `data/sar/`). They replace the earlier product fused over all collects.
+
+  | Pass | Footprints (25 km²) | F1 vs Overture, held-out cells (P / R) | Height error, matched (constant guess) |
+  |---|---|---|---|
+  | Capella 2023-11-19, HH, 29°, satellite at 336° | 3,302 | **0.360** (0.42 / 0.31) | 1.86 m (2.26 m), n = 613 |
+  | Umbra-10 2025-10-24, VV, 38°, satellite at 100° | 1,829 | **0.345** (0.46 / 0.27) | 1.80 m (2.22 m), n = 441 |
+  | Same Umbra pass, SpaceNet 6 model as is | 1,765 | 0.246 (0.34 / 0.19) | – |
+
+  * **Against optical on the same ground:** where Capella's pass overlaps the WorldView-3 strip, on held-out cells
+    only (624 Overture buildings), Capella scores 0.338 and the WorldView-3 footprints 0.686. One radar pass gives
+    about half of what one optical image gives. (The earlier figure, 0.29 vs 0.64, used the adapted single-look
+    model and all of region O.)
+  * The product's F1 is within 0.012 of the per-collect evaluation (0.372 and 0.334). The product polygonizes with
+    1 km tiles and a 300 m margin (the evaluation used 500 m / 50 m). Merged blobs over the resorts are wider than
+    50 m and were cut at tile seams.
+  * It is still a demonstration, not a map: towers are never found and recall is about 0.3.
 
 **Cost: $15.11 of Hugging Face compute.**
 * SN6 single-polarisation model: $4.45.
@@ -1198,11 +1215,14 @@ as a public Hugging Face dataset:
   SpaceNet strip and this repo's outputs, about 61 MB in 240 files.
 * **Radar has its own story map:** **<https://huggingface.co/spaces/Rootkit29/spacenet-sar-speedrun>**
   ([`sar_story/index.html`](sar_story/index.html), sections 8c–8d).
-  * It covers one Umbra look, the 45-look mean and the Capella look, with the WorldView-3 tiles where they overlap.
-  * Footprint layers: radar fine-tuned (3,324) and as-is from SpaceNet 6 (2,751), Overture (27k) and the optical
-    footprints (8.9k).
+  * It covers one Umbra pass (2025-10-24) and the Capella pass, with the WorldView-3 tiles where they overlap. The
+    45-pass mean is kept as an illustration only.
+  * Footprint layers, each from one pass: the single-pass model on the Umbra pass (1,829) and on the Capella pass
+    (3,302), each with heights, and the SpaceNet 6 model as is on the same Umbra pass (1,765). Also Overture (27k)
+    and the optical footprints (8.9k).
   * Eleven chapters, from "what radar sees" through why houses fail and related work to the comparison with optical.
-  * `scripts/build_sar_space.py` builds and uploads it from `jobs/sar_vegas_fuse.py`'s outputs (27 MB).
+  * `scripts/build_sar_space.py` builds and uploads it from the single-pass products (`jobs/sar_mv.py product`) and
+    `jobs/sar_vegas_fuse.py`'s imagery (28 MB).
 
 ### 12. Cross-check: GEO-Bench-2
 
@@ -1295,6 +1315,7 @@ jobs/sar_vegas_infer.py    HF Jobs (GPU): Capella/Umbra collect -> ground grid, 
 jobs/sar_vegas_fuse.py     HF Jobs (CPU): DEM orthorectification, registration, fusion, test-cell scoring, GeoParquet (8d)
 jobs/train_sar_vegas.py    HF Jobs (GPU): adapt the SAR model with Overture labels on train cells only (8d)
 jobs/sar_mv.py             HF Jobs: geometry-aware multi-look model (per-look rotation, layover plane sweep, height head)
+scripts/sar_single_pass_overlap.py  scores the single-pass products and the optical footprints on held-out cells
 scripts/build_sar_space.py the radar story Space (sar_story/index.html + imagery pyramids and footprint chunks)
 scripts/build_sar_story_assets.py  helpers for it (WebP pyramids, binary vector chunks)
 sar_story/index.html       the radar story map page
@@ -1345,6 +1366,16 @@ hf jobs uv run --flavor a100-large --timeout 2h -d $M jobs/sar_vegas_infer.py --
   --out /out/sar_vegas/probs_ft --names <comma list>
 hf jobs uv run --flavor cpu-performance --timeout 3h -d $M -v hf://datasets/Rootkit29/vegas-wv3-building-footprints:/opt \
   jobs/sar_vegas_fuse.py --probs /out/sar_vegas/probs_ft --out /out/sar_vegas/fused_ft --tune_on tune
+# single pass (8d): register each collect onto the ground grid, train the K=1 model, score one collect at a time,
+# then footprints with heights over a whole pass (plus the SpaceNet 6 model as is on the same pass)
+hf jobs uv run --flavor a100-large --timeout 2h -d $M jobs/sar_mv.py export
+hf jobs uv run --flavor a100-large --timeout 3h -d $M jobs/sar_mv.py train --run sar_sp --k_min 1 --k_max 1 --heights 0 --steps 8000
+hf jobs uv run --flavor a100-large --timeout 3h -d $M jobs/sar_mv.py eval --run sar_sp --tag single --subsets only=<collect>
+hf jobs uv run --flavor a100-large --timeout 1h -d $M jobs/sar_mv.py product --run sar_sp \
+  --names capella_C09_SP_GEO_HH_20231119132416,umbra_2025-10-24-18-41-30_UMBRA-10 --zeroshot_probs /out/sar_vegas/probs
+python scripts/sar_single_pass_overlap.py --products <single_pass_products> --capella_img <capella_hh.tif> \
+  --umbra_img <registered umbra tif> --optical <parquet> --overture data/overture/vegas_sar_area.parquet \
+  --out results/sar_vegas/single_pass_products.json
 # local, no GPU
 python scripts/pp_search.py --probs val_probs_u8.npz --out results/supervised/pp_search_convnextb.json
 python scripts/band_ablation.py <dir with val_predictions csvs> results/supervised/band_ablation.json

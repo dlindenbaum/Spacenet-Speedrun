@@ -25,7 +25,8 @@
   --s3: #00a888;          /* chart series 3: zero-shot */
   --gt: #f2c230;          /* SpaceNet labels on the map */
   --ov: #ff7ab6;          /* Overture on the map */
-  --sar: #ff8f3a;         /* radar footprints, adapted */
+  --sar: #ff8f3a;         /* radar footprints, single-pass model on one Umbra pass */
+  --sar2: #ffd84a;        /* radar footprints, single-pass model on the Capella pass */
   --zs: #6fb6ff;          /* radar footprints, zero-shot */
   --f-display: "IBM Plex Sans Condensed", "Arial Narrow", "Roboto Condensed", system-ui, sans-serif;
   --f-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
@@ -135,15 +136,15 @@ code { font-family: var(--f-mono); font-size: .9em; color: var(--ink); }
       <div class="eyebrow">Radar · Las Vegas Strip · Umbra + Capella open data · 2023–2025</div>
       <h1>Can radar satellites map buildings?</h1>
       <p class="lede">Partly. From one satellite pass, a 2026 model finds about a third of the buildings optical imagery finds over the Las Vegas Strip: F1 0.27 for a typical Umbra collect, 0.37 for Capella's, and few houses. The same recipe beats the 2020 winner on airborne radar.</p>
-      <p>Scroll to follow the story. The map on the right streams the radar images and every footprint layer. Use the panel to switch layers. This is the radar companion to <a href="https://huggingface.co/spaces/Rootkit29/spacenet-speedrun" target="_blank" rel="noopener">SpaceNet 2 Speedrun</a>.</p>
+      <p>Scroll to follow the story. The map on the right streams the radar images and the footprint layers. Every radar footprint on it comes from a single satellite pass, with a height for each building. Use the panel to switch layers. This is the radar companion to <a href="https://huggingface.co/spaces/Rootkit29/spacenet-speedrun" target="_blank" rel="noopener">SpaceNet 2 Speedrun</a>.</p>
     </header>
 
     <section class="chapter" data-ch="speckle">
       <div class="kicker"><b>01</b> What radar sees</div>
       <h2>Not a photo</h2>
       <p>A radar satellite sends its own microwave pulses and times the echoes, so it works through cloud, smoke and darkness. The picture it makes is unlike a photo. Walls facing the satellite light up where they meet the ground. Tall things lean toward the satellite. Every surface glitters with random speckle.</p>
-      <p>This is one collect, a single pass by an Umbra satellite, viewing from the west-southwest at 40° in July 2025, at 0.5 m. Buildings show, under a layer of grain.</p>
-      <div class="mapnote">On the map: one Umbra collect, west of the Strip. Zoom in for 0.5 m.</div>
+      <p>This is one collect, a single pass by an Umbra satellite on 24 October 2025, viewing from the east at 38°, at 0.5 m. Buildings show, under a layer of grain. This pass and one Capella pass are the two the map's radar footprints come from.</p>
+      <div class="mapnote">On the map: the Umbra pass, west of the Strip. Zoom in for 0.5 m.</div>
     </section>
 
     <section class="chapter" data-ch="mean">
@@ -151,7 +152,7 @@ code { font-family: var(--f-mono); font-size: .9em; color: var(--ink); }
       <h2>What 45 passes show</h2>
       <p>Umbra imaged this spot 45 times in 2025, from at least six directions, and published every collect as open data. Averaged, the speckle disappears and the buildings appear. We use the average only to show what the radar sees: the goal is one pass, and the models below are scored one collect at a time.</p>
       <p>Averaging only works if the collects line up. Umbra's images assume the ground is flat, but the valley rises 145 m across the scene, which moves buildings by up to 40 m. A terrain model, plus one small shift per collect fitted on a strip of ground we never score, brings them together.</p>
-      <div class="mapnote">On the map: the mean of 45 Umbra looks, same place.</div>
+      <div class="mapnote">On the map: the mean of 45 Umbra passes, same place. This is for illustration only; no footprint on the map uses it.</div>
     </section>
 
     <section class="chapter" data-ch="sn6">
@@ -166,8 +167,8 @@ code { font-family: var(--f-mono); font-size: .9em; color: var(--ink); }
     <section class="chapter" data-ch="zeroshot">
       <div class="kicker"><b>04</b> From orbit, straight away</div>
       <h2>Rotterdam from a plane is not Las Vegas from space</h2>
-      <p>Each collect is turned so the satellite is at the top, the way the model saw the aircraft's radar, and the SpaceNet 6 model runs on it. Scored against Overture Maps on held-out 500 m cells, one Umbra collect reaches <strong>0.12</strong> (median). It finds some warehouses and large commercial buildings, and almost no houses.</p>
-      <div class="mapnote">On the map: <span class="sw" style="background:var(--zs)"></span>footprints from the SpaceNet 6 model as is (combined over all collects for display), <span class="sw" style="background:var(--ov)"></span>Overture for reference.</div>
+      <p>Each collect is turned so the satellite is at the top, the way the model saw the aircraft's radar, and the SpaceNet 6 model runs on it. Scored against Overture Maps on held-out 500 m cells, one Umbra collect reaches <strong>0.12</strong> (median). It finds some warehouses and large commercial buildings, and almost no houses. On the pass shown here, one of the better ones, it reaches 0.25.</p>
+      <div class="mapnote">On the map: <span class="sw" style="background:var(--zs)"></span>footprints from the SpaceNet 6 model as is, on the Umbra pass, with <span class="sw" style="background:var(--ov)"></span>Overture for reference.</div>
     </section>
 
     <section class="chapter" data-ch="adapted">
@@ -176,25 +177,25 @@ code { font-family: var(--f-mono); font-size: .9em; color: var(--ink); }
       <p>Overture Maps already outlines most buildings here. We fine-tuned on Overture outlines from half the cells and scored only the other half, one collect at a time. A typical Umbra collect rises to 0.23. A model rebuilt for the single pass reaches <strong>0.27</strong> (median of 13 collects, houses 0.16). It sees the collect in map coordinates, turned satellite-up, with its incidence angle as input and a height head. The best single pass is Capella's: <strong>0.37</strong>, houses 0.35. Capella's image is terrain-corrected and already averaged nine times within the collect.</p>
       <div class="chart" id="chartG"></div>
       <details class="table"><summary>Show as table</summary><div class="tablewrap" id="tableG"></div></details>
-      <p>Viewing geometry matters as much as the model. East-looking Umbra collects reach 0.26–0.33. The November collects viewing from 128° and 237° reach only 0.10–0.18. In three of four direction pairs the steeper collect beats the shallower one, because there is less layover. Heights from one pass come out within 1.4–2.3 m on average, against 2.0–2.7 m for a constant guess.</p>
-      <div class="mapnote">On the map: <span class="sw" style="background:var(--sar)"></span>fine-tuned radar footprints (combined over all collects for display), <span class="sw" style="background:var(--ov)"></span>Overture. This view may include cells used for fine-tuning, so it looks better than the score.</div>
+      <p>Viewing geometry matters as much as the model. Umbra collects viewed from the east reach 0.26–0.33. The November collects viewing from 128° and 237° reach only 0.10–0.18. In three of four direction pairs the steeper collect beats the shallower one, because there is less layover. Heights from one pass come out within 1.4–2.3 m on average, against 2.0–2.7 m for a constant guess.</p>
+      <div class="mapnote">On the map: <span class="sw" style="background:var(--sar)"></span>footprints from the single-pass model on the Umbra pass (F1 0.34 on held-out cells; hover for height), with <span class="sw" style="background:var(--ov)"></span>Overture. The view includes cells used for fine-tuning, so it looks better than the score.</div>
     </section>
 
     <section class="chapter" data-ch="towers">
       <div class="kicker"><b>06</b> Where it fails</div>
       <h2>The resorts lean too far</h2>
-      <p>The casino towers on the Strip are 100–200 m tall. In radar they lean toward the satellite by hundreds of metres, in a different direction for every collect, and averaging smears them. Recall for buildings over 30 m is zero. Finding tall buildings from radar needs explicit geometry, not just a better segmentation model.</p>
+      <p>The casino towers on the Strip are 100–200 m tall. In one pass they lean toward the satellite by a hundred metres or more and land on top of the buildings in front of them. Recall for buildings over 30 m is zero. Finding tall buildings from radar needs explicit geometry, not just a better segmentation model.</p>
       <div class="mapnote">On the map: the Strip resorts. Most <span class="sw" style="background:var(--ov)"></span>Overture outlines have no <span class="sw" style="background:var(--sar)"></span>radar footprint.</div>
     </section>
 
     <section class="chapter" data-ch="houses">
       <div class="kicker"><b>07</b> Why houses fail</div>
-      <h2>Not the lean: the looks cancel out</h2>
+      <h2>Not the lean: averaging erases them</h2>
       <p>Is it layover? For houses, no. A single-storey house here is about 3.6 m tall, so its roof leans only 4–5 m toward the satellite. The houses the model does find sit on their footprints: offsets of 0–2 m along the look direction.</p>
       <p>The problem is elsewhere. In one collect, each house is a clear bright roof, but only 20–30 % of houses get any prediction. Averaged over 45 collects from six directions, each house's bright edges land on different sides and cancel: in the mean image the houses almost vanish. The fused predictions are centred on houses but run together along each row, covering 2.2 houses per outline. So 76 % of houses have the model's attention within 15 m, yet only 2 % come out as a house-shaped footprint.</p>
       <figure style="margin:14px 0"><img src="img/houses_closeup.jpg" alt="52 houses east of the Strip in four panels: one Capella collect and one Umbra collect with houses clearly visible, the mean of 45 Umbra collects where they nearly vanish, and the fused building probability running together along each row; Overture outlines in pink." style="width:100%;border-radius:6px;display:block" loading="lazy"><figcaption class="note">Clockwise from top left: one Capella collect, one Umbra collect, the building probability combined over collects, the mean of 45 collects. 200 m across; Overture outlines in pink.</figcaption></figure>
-      <p>The fix should use the geometry instead of averaging it away: keep each collect separate and tell the model where its satellite was.</p>
-      <div class="mapnote">On the map: one Umbra collect over the same houses, with <span class="sw" style="background:var(--ov)"></span>Overture and <span class="sw" style="background:var(--sar)"></span>radar footprints.</div>
+      <p>The fix should use the geometry instead of averaging it away: keep each collect separate and tell the model where its satellite was. That is why every footprint on this map comes from one pass. Capella's pass finds 35 % of houses on held-out cells.</p>
+      <div class="mapnote">On the map: Capella's pass over the same houses, with <span class="sw" style="background:var(--ov)"></span>Overture and <span class="sw" style="background:var(--sar2)"></span>its single-pass footprints.</div>
     </section>
 
     <section class="chapter" data-ch="geometry">
@@ -205,6 +206,7 @@ code { font-family: var(--f-mono); font-size: .9em; color: var(--ink); }
       <ul class="facts">
         <li><span class="v">0.37</span><span>one Capella pass, single-pass model (houses 0.35)</span></li>
         <li><span class="v">0.27</span><span>one Umbra pass, median of 12 collects (houses 0.16)</span></li>
+        <li><span class="v">1.8 m</span><span>height error, one Umbra pass, matched held-out buildings (2.2 m for a constant guess)</span></li>
         <li><span class="v">0.40</span><span>side result: many passes combined, features kept per collect</span></li>
       </ul>
       <p><strong>Is this new?</strong> The pieces are known; we found no one who combines them. A Munich group fuses two opposite passes in a network, cutting height error from 4.4 m to 3.5 m, and gives a transformer each view's look angle. Two views help there and a third adds nothing, like our plateau at 16. Optical satellite stereo tests height planes the same way; ours is the radar version. Older multi-aspect work fused per-pass edges by hand. Physics-based "radar NeRFs" fit a 3D model to many views. What seems new is the layover sweep inside a learned network, over dozens of passes, trained on open map data instead of LiDAR. That rests on about ten searches, in English only.</p>
@@ -215,24 +217,24 @@ code { font-family: var(--f-mono); font-size: .9em; color: var(--ink); }
         <li><span class="v">towers</span><span><a href="https://arxiv.org/pdf/2111.09460" target="_blank" rel="noopener">Sun et al. 2022</a>: height from layover length, given a footprint</span></li>
         <li><span class="v">3D</span><span><a href="https://arxiv.org/html/2307.05087v1" target="_blank" rel="noopener">SAR-NeRF</a>, <a href="https://ar5iv.labs.arxiv.org/html/2312.12961" target="_blank" rel="noopener">Radar Fields</a>, <a href="https://arxiv.org/pdf/2502.10492" target="_blank" rel="noopener">inverse rendering 2025</a>: physics-based fits to many views</span></li>
       </ul>
-      <div class="mapnote">On the map: one Umbra collect. The full related-work table is in the README (section 8d).</div>
+      <div class="mapnote">On the map: the Umbra pass and <span class="sw" style="background:var(--sar)"></span>its footprints. Hover one for the height this pass gives it. The full related-work table is in the README (section 8d).</div>
     </section>
 
     <section class="chapter" data-ch="optical">
       <div class="kicker"><b>09</b> Against optical</div>
       <h2>Half of optical, on the same ground</h2>
-      <p>Where Capella's look overlaps the WorldView-3 optical strip, the two can be compared directly. Our optical footprints score <strong>0.64</strong> against Overture. One Capella collect scores 0.29 with the adapted model. The images span 2015 to 2026, so some disagreement is real change.</p>
+      <p>Where Capella's pass overlaps the WorldView-3 optical strip, the two can be compared on the same held-out cells (624 Overture buildings). Our optical footprints score <strong>0.69</strong> against Overture. Capella's single pass scores <strong>0.34</strong>. The images span 2015 to 2026, so some disagreement is real change.</p>
       <ul class="facts">
-        <li><span class="v">0.29</span><span>one Capella radar collect (adapted model)</span></li>
-        <li><span class="v">0.64</span><span>optical footprints from WorldView-3 (2015), the SpaceNet 2 model</span></li>
+        <li><span class="v">0.34</span><span>one Capella pass, single-pass model</span></li>
+        <li><span class="v">0.69</span><span>optical footprints from WorldView-3 (2015), the SpaceNet 2 model</span></li>
       </ul>
-      <div class="mapnote">On the map: the optical image with <span class="sw" style="background:var(--accent)"></span>optical footprints and <span class="sw" style="background:var(--sar)"></span>radar footprints.</div>
+      <div class="mapnote">On the map: the optical image with <span class="sw" style="background:var(--accent)"></span>optical footprints and <span class="sw" style="background:var(--sar2)"></span>Capella's single-pass footprints.</div>
     </section>
 
     <section class="chapter" data-ch="howto">
       <div class="kicker"><b>10</b> Data, code and cost</div>
       <h2>Everything is open</h2>
-      <p>Radar: <a href="https://registry.opendata.aws/umbra-open-data/" target="_blank" rel="noopener">Umbra Open Data</a> and <a href="https://registry.opendata.aws/capella_opendata/" target="_blank" rel="noopener">Capella Space Open Data</a>. The 3,324 radar footprints are config <code>sar</code> of <a href="https://huggingface.co/datasets/Rootkit29/vegas-wv3-building-footprints" target="_blank" rel="noopener">Rootkit29/vegas-wv3-building-footprints</a>. Code and the full write-up are sections 8c and 8d of <a href="https://github.com/dlindenbaum/Spacenet-Speedrun" target="_blank" rel="noopener">github.com/dlindenbaum/Spacenet-Speedrun</a>.</p>
+      <p>Radar: <a href="https://registry.opendata.aws/umbra-open-data/" target="_blank" rel="noopener">Umbra Open Data</a> and <a href="https://registry.opendata.aws/capella_opendata/" target="_blank" rel="noopener">Capella Space Open Data</a>. The 5,131 single-pass radar footprints (3,302 from the Capella pass, 1,829 from the Umbra pass, each with a height) are config <code>sar</code> of <a href="https://huggingface.co/datasets/Rootkit29/vegas-wv3-building-footprints" target="_blank" rel="noopener">Rootkit29/vegas-wv3-building-footprints</a>. Code and the full write-up are sections 8c and 8d of <a href="https://github.com/dlindenbaum/Spacenet-Speedrun" target="_blank" rel="noopener">github.com/dlindenbaum/Spacenet-Speedrun</a>.</p>
       <div class="stats">
         <div class="stat"><div class="n">≈ $19</div><div class="l">SpaceNet 6: radar models, ablations and multi-look fusion</div></div>
         <div class="stat"><div class="n">≈ $15</div><div class="l">46 collects from orbit: inference, registration, fine-tuning, scoring</div></div>
@@ -244,7 +246,7 @@ code { font-family: var(--f-mono); font-size: .9em; color: var(--ink); }
     <section class="chapter" data-ch="explore">
       <div class="kicker"><b>11</b> Explore</div>
       <h2>Your turn</h2>
-      <p>Switch between one Umbra collect, the mean of 45 collects, one Capella collect and the optical image, and toggle the footprint layers. Hover any building for its details.</p>
+      <p>Switch between the Umbra pass, the Capella pass, the optical image and the 45-pass mean, and toggle the footprint layers. Hover any building for its details, including radar heights.</p>
       <div class="cta">
         <button type="button" data-fly="west">West of the Strip</button>
         <button type="button" data-fly="strip">The resorts</button>
@@ -261,15 +263,16 @@ code { font-family: var(--f-mono); font-size: .9em; color: var(--ink); }
       <h3>Layers <button type="button" id="panelToggle" aria-expanded="true">Hide</button></h3>
       <div class="body">
         <div class="grp">Image</div>
-        <label><input type="radio" name="img" value="mean" id="I-mean" checked><span class="sw" style="background:linear-gradient(135deg,#e0e0e0,#3a3a3a)"></span>Umbra, mean of 45 collects<span class="cnt">2025</span></label>
-        <label><input type="radio" name="img" value="single" id="I-single"><span class="sw" style="background:linear-gradient(135deg,#9a9a9a,#1a1a1a)"></span>Umbra, one collect<span class="cnt">2025</span></label>
-        <label><input type="radio" name="img" value="capella" id="I-capella"><span class="sw" style="background:linear-gradient(135deg,#cfcfcf,#2a2a2a)"></span>Capella, one collect<span class="cnt">2023</span></label>
+        <label><input type="radio" name="img" value="single" id="I-single" checked><span class="sw" style="background:linear-gradient(135deg,#9a9a9a,#1a1a1a)"></span>Umbra, one pass<span class="cnt">Oct 2025</span></label>
+        <label><input type="radio" name="img" value="capella" id="I-capella"><span class="sw" style="background:linear-gradient(135deg,#cfcfcf,#2a2a2a)"></span>Capella, one pass<span class="cnt">Nov 2023</span></label>
         <label><input type="radio" name="img" value="wv3" id="I-wv3"><span class="sw" style="background:linear-gradient(135deg,#7a6450,#3b4a3e)"></span>Optical WorldView-3<span class="cnt">2015</span></label>
+        <label><input type="radio" name="img" value="mean" id="I-mean"><span class="sw" style="background:linear-gradient(135deg,#e0e0e0,#3a3a3a)"></span>Umbra, mean of 45 passes (illustration)<span class="cnt">2025</span></label>
         <label><input type="radio" name="img" value="none" id="I-none"><span class="sw"></span>No image</label>
         <div class="grp">Footprints</div>
         <label><input type="checkbox" id="L-overture"><span class="sw" style="border:1.5px solid var(--ov)"></span>Overture<span class="cnt" id="C-overture"></span></label>
-        <label><input type="checkbox" id="L-adapted"><span class="sw" style="background:var(--sar)"></span>Radar, fine-tuned (all collects)<span class="cnt" id="C-adapted"></span></label>
-        <label><input type="checkbox" id="L-zeroshot"><span class="sw" style="background:var(--zs)"></span>Radar, SpaceNet 6 as is (all collects)<span class="cnt" id="C-zeroshot"></span></label>
+        <label><input type="checkbox" id="L-sp_umbra"><span class="sw" style="background:var(--sar)"></span>Radar, one Umbra pass<span class="cnt" id="C-sp_umbra"></span></label>
+        <label><input type="checkbox" id="L-sp_capella"><span class="sw" style="background:var(--sar2)"></span>Radar, one Capella pass<span class="cnt" id="C-sp_capella"></span></label>
+        <label><input type="checkbox" id="L-zeroshot"><span class="sw" style="background:var(--zs)"></span>Radar, SpaceNet 6 as is (same Umbra pass)<span class="cnt" id="C-zeroshot"></span></label>
         <label><input type="checkbox" id="L-optical"><span class="sw" style="background:var(--accent)"></span>Optical footprints<span class="cnt" id="C-optical"></span></label>
       </div>
     </div>
@@ -292,12 +295,12 @@ code { font-family: var(--f-mono); font-size: .9em; color: var(--ink); }
   const UNIT = man.unit_deg;
   const [W, S, E, N] = man.bounds;
   const hex = (h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
-  const COL = { overture: hex("#ff7ab6"), overture_ms: hex("#c9a4ff"), adapted: hex("#ff8f3a"), zeroshot: hex("#6fb6ff"), optical: hex("#3fd0ad") };
+  const COL = { overture: hex("#ff7ab6"), overture_ms: hex("#c9a4ff"), sp_umbra: hex("#ff8f3a"), sp_capella: hex("#ffd84a"), zeroshot: hex("#6fb6ff"), optical: hex("#3fd0ad") };
   for (const k of Object.keys(man.layers)) { const el = $("C-" + k); if (el) el.textContent = man.layers[k].n.toLocaleString(); }
 
   const state = {
-    image: "mean",
-    layers: { overture: false, adapted: false, zeroshot: false, optical: false },
+    image: "single",
+    layers: { overture: false, sp_umbra: false, sp_capella: false, zeroshot: false, optical: false },
     viewState: { longitude: (W + E) / 2, latitude: (S + N) / 2, zoom: 12.6, pitch: 0, bearing: 0 },
   };
   const P = man.places;
@@ -311,14 +314,14 @@ code { font-family: var(--f-mono); font-size: .9em; color: var(--ink); }
   const CHAPTERS = {
     speckle:  { view: "west",    image: "single",  layers: {} },
     mean:     { view: "west",    image: "mean",    layers: {} },
-    sn6:      { view: "area",    image: "mean",    layers: {} },
-    zeroshot: { view: "west",    image: "mean",    layers: { overture: true, zeroshot: true } },
-    adapted:  { view: "west",    image: "mean",    layers: { overture: true, adapted: true } },
-    towers:   { view: "strip",   image: "mean",    layers: { overture: true, adapted: true } },
-    houses:   { view: "houses",  image: "single",  layers: { overture: true, adapted: true } },
-    geometry: { view: "west",    image: "single",  layers: {} },
-    optical:  { view: "overlap", image: "wv3",     layers: { optical: true, adapted: true } },
-    howto:    { view: "area",    image: "mean",    layers: { adapted: true } },
+    sn6:      { view: "area",    image: "single",  layers: {} },
+    zeroshot: { view: "west",    image: "single",  layers: { overture: true, zeroshot: true } },
+    adapted:  { view: "west",    image: "single",  layers: { overture: true, sp_umbra: true } },
+    towers:   { view: "strip",   image: "single",  layers: { overture: true, sp_umbra: true } },
+    houses:   { view: "houses",  image: "capella", layers: { overture: true, sp_capella: true } },
+    geometry: { view: "west",    image: "single",  layers: { sp_umbra: true } },
+    optical:  { view: "overlap", image: "wv3",     layers: { optical: true, sp_capella: true } },
+    howto:    { view: "area",    image: "capella", layers: { sp_capella: true, sp_umbra: true } },
     explore:  { view: null },
   };
 
@@ -380,11 +383,12 @@ code { font-family: var(--f-mono); font-size: .9em; color: var(--ink); }
     overture: { fill: 0, line: 255, width: 1.4, minZoom: 12.5 },
     optical:  { fill: 90, line: 235, width: 1.1, minZoom: 12.5 },
     zeroshot: { fill: 110, line: 235, width: 1.1, minZoom: 12.5 },
-    adapted:  { fill: 110, line: 235, width: 1.1, minZoom: 12.5 },
+    sp_capella: { fill: 100, line: 235, width: 1.1, minZoom: 12.5 },
+    sp_umbra: { fill: 110, line: 235, width: 1.1, minZoom: 12.5 },
   };
   function vectorLayers(vb, zoom) {
     const out = [];
-    for (const name of ["optical", "zeroshot", "adapted", "overture"]) {
+    for (const name of ["optical", "zeroshot", "sp_capella", "sp_umbra", "overture"]) {
       if (!state.layers[name] || !man.layers[name]) continue;
       const st = STYLE[name];
       if (zoom < st.minZoom) continue;
@@ -428,14 +432,15 @@ code { font-family: var(--f-mono); font-size: .9em; color: var(--ink); }
   const tipEl = $("tip");
   function onHover(info) {
     if (!info || !info.layer || info.index < 0) { tipEl.hidden = true; return; }
-    const [name, ci] = info.layer.id.split("-");
+    const [name, ci] = info.layer.id.split("-");  // layer ids are name-chunk-kind; names have no "-"
     if (!man.layers[name]) { tipEl.hidden = true; return; }
     const d = cache.get(man.layers[name].chunks[+ci].f)?.data;
     if (!d) { tipEl.hidden = true; return; }
     const i = info.index;
     const area = (v) => (v >= 255 ? "≥ 2,550" : (v * 10).toLocaleString()) + " m²";
     let html = "";
-    if (name === "adapted" || name === "zeroshot") html = `<b>Radar footprint${name === "adapted" ? ", fine-tuned" : ", from SpaceNet 6"}</b>Confidence <span>${(d.attrs.conf[i] / 255).toFixed(2)}</span><br>Collects combined <span>${d.attrs.looks[i]}</span><br>Area <span>${area(d.attrs.area[i])}</span>`;
+    if (name === "sp_umbra" || name === "sp_capella") html = `<b>Radar footprint, one ${name === "sp_umbra" ? "Umbra pass (Oct 2025)" : "Capella pass (Nov 2023)"}</b>Height <span>${d.attrs.height[i]} m</span><br>Confidence <span>${(d.attrs.conf[i] / 255).toFixed(2)}</span><br>Area <span>${area(d.attrs.area[i])}</span>`;
+    else if (name === "zeroshot") html = `<b>Radar footprint, SpaceNet 6 model as is</b>Same Umbra pass (Oct 2025)<br>Confidence <span>${(d.attrs.conf[i] / 255).toFixed(2)}</span><br>Area <span>${area(d.attrs.area[i])}</span>`;
     else if (name === "optical") html = `<b>Optical footprint</b>WorldView-3, 2015<br>Confidence <span>${(d.attrs.conf[i] / 255).toFixed(2)}</span><br>Area <span>${area(d.attrs.area[i])}</span>`;
     else if (name === "overture") html = `<b>Overture building</b>${d.attrs.src[i] === 0 ? "OpenStreetMap" : "Microsoft ML Buildings"}`;
     tipEl.innerHTML = html; tipEl.hidden = false;
@@ -497,7 +502,7 @@ code { font-family: var(--f-mono); font-size: .9em; color: var(--ink); }
     const c = CHAPTERS[el.dataset.ch];
     if (!c || !c.view) return;
     state.image = c.image;
-    Object.assign(state.layers, { overture: false, adapted: false, zeroshot: false, optical: false }, c.layers);
+    Object.assign(state.layers, { overture: false, sp_umbra: false, sp_capella: false, zeroshot: false, optical: false }, c.layers);
     syncPanel(); flyTo(VIEWS[c.view]); render();
   }
   const io = new IntersectionObserver((entries) => {

@@ -634,18 +634,28 @@ def cmd_eval(args):
     ys, xs = np.where(evalm)
     y0, x0, y1, x1 = ys.min(), xs.min(), ys.max() + 1, xs.max() + 1
     log("eval area", round(evalm.sum() * RES * RES / 1e6, 2), "km2, bbox", (y0, x0, y1, x1))
-    def one(tag, keep):
-        # sliding windows over the bbox
+    def one(tag, keep, only=None):
+        """only = one collect name: single-pass evaluation, scored on the ground that collect covers."""
         S, CORE = args.win, args.win - 2 * args.margin
+        evalm_l = evalm
+        if only:
+            m_ = stack.meta[only]
+            cvr = np.zeros((H, W), bool)
+            r0_, c0_ = m_["r0"] - G0[0], m_["c0"] - G0[1]
+            cvr[r0_:r0_ + m_["h"], c0_:c0_ + m_["w"]] = stack.img[only] > 0
+            evalm_l = evalm & cv2.erode(cvr.astype(np.uint8), np.ones((41, 41), np.uint8)).astype(bool)  # 10 m inside
         prob = np.zeros((3, y1 - y0, x1 - x0), np.uint8)
         hmap = np.zeros((y1 - y0, x1 - x0), np.uint8)  # metres, capped 255
         nwin = 0
         for wy in range(y0, y1, CORE):
             for wx in range(x0, x1, CORE):
                 cy, cx = wy + CORE // 2, wx + CORE // 2
-                if not evalm[wy:wy + CORE, wx:wx + CORE].any():
+                if not evalm_l[wy:wy + CORE, wx:wx + CORE].any():
                     continue
-                cov = [n_ for n_ in stack.covering(cy + G0[0], cx + G0[1], 0) if keep(n_)]
+                if only:
+                    cov = [only] if (stack.crop(only, cy + G0[0], cx + G0[1], S) > 0).any() else []
+                else:
+                    cov = [n_ for n_ in stack.covering(cy + G0[0], cx + G0[1], 0) if keep(n_)]
                 if args.k_eval:
                     cov = cov[:args.k_eval]
                 if not cov:
@@ -671,7 +681,7 @@ def cmd_eval(args):
 
         # ---- scoring (same as jobs/sar_vegas_fuse.py)
         gt_all, gt_h = FU.overture_polys(args.overture)
-        E = evalm[y0:y1, x0:x1]
+        E = evalm_l[y0:y1, x0:x1]
         off = (G0[0] + y0, G0[1] + x0)
 
         def locate(polys):
@@ -744,6 +754,7 @@ def cmd_eval(args):
                              baseline_mae_constant_median_m=round(float(np.abs(np.median(he[:, 1]) - he[:, 1]).mean()), 2) if len(he) else None,
                              corr=round(float(np.corrcoef(he[:, 0], he[:, 1])[0, 1]), 3) if len(he) > 2 else None)
         res.update(postproc=best, run=args.run, heights=heights, looks=sum(map(keep, stack.names)), subset=tag, k_eval=args.k_eval, windows=nwin,
+                   scored_km2=round(float(E.sum()) * RES * RES / 1e6, 2), single_collect=only,
                    minutes=round((time.time() - t0) / 60, 1))
         log("TEST", json.dumps({k: res[k] for k in ("test", "test:residential", "test:large-building", "height")}))
         (od / "results.json").write_text(json.dumps(res, indent=1))
@@ -761,6 +772,14 @@ def cmd_eval(args):
         log("done", f"{(time.time() - t0) / 60:.1f} min")
 
     for spec in args.subsets.split(";"):
+        if spec.startswith("only="):
+            nm = spec[5:]
+            if nm not in stack.meta:
+                log("unknown collect", nm)
+                continue
+            log("single collect", nm)
+            one(nm, lambda n_, nm=nm: n_ == nm, only=nm)
+            continue
         tag, *rng_ = spec.split(":")
         if rng_:
             lo, hi = float(rng_[0]), float(rng_[1])

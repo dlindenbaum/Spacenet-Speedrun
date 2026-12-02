@@ -899,6 +899,57 @@ The sample is 413 houses (< 300 m², median 207 m² and 3.6 m tall) in the held-
 look, the fused building probability, and the 45-look mean. Each house is a clear bright roof in a single look and
 almost gone in the mean; the probability is centred on houses but runs together along each row.*
 
+**Using the geometry instead of averaging it away** (`jobs/sar_mv.py`; results pending, both training runs in progress).
+Layover follows a known rule: a return from height h appears h·cot θ toward the satellite. So the next model keeps
+each look separate and tests height hypotheses, as multi-view stereo does:
+
+1. **Each look is its own layer.** It is rotated so its satellite is at the top (the frame the SN6 encoder was trained
+   in), with a fourth input plane cot θ (metres of layover per metre of height). A shared ConvNeXt-B encoder,
+   initialised from the adapted model, encodes it, and the features are rotated back to the ground frame.
+2. **Plane sweep over heights** (0, 3, 6, 10, 15, 25, 40 m). Each look's features are sampled h·cot θ toward its
+   satellite, and the looks are compared. The per-pixel spread across looks is the cost, and a softmax over heights
+   weights the per-height means. Where the looks agree, the scatterer's height is right: roof returns line up instead
+   of cancelling.
+3. **Decoding in the ground frame** gives footprints (body / border / contact, watershed) plus a height head
+   supervised with Overture heights. Footprint plus height is an LoD1 block model.
+4. **A control with the sweep off** (plain masked mean over looks) separates the geometry from multi-look learning.
+
+The geometry (rotations, layover shifts, azimuth updates under flips and 90° rotations) is unit-tested.
+Training uses the same train / tune / test cells as above, so the result compares directly with 0.31 (houses 0.12).
+
+**Related work: is this new?** The ingredients are known; we found no work that combines them. This is from about ten
+English-language searches, so related work may exist, for example in Chinese multi-aspect / microwave-vision 3D
+research (the SARMV3D dataset).
+
+| Work | What it does | How it relates |
+|---|---|---|
+| Recla & Schmitt, [ISPRS Annals 2024](https://isprs-annals.copernicus.org/articles/X-2-2024/193/2024/isprs-annals-X-2-2024-193-2024.pdf) | Two TerraSAR-X spotlight looks from opposite orbits, geocoded onto a bare-earth DTM, two encoder heads, concatenated, nDSM out. Height MAE 3.5 m vs 4.4 m single-look (Berlin); averaging single-look predictions does not help (4.5 m). States no prior end-to-end DL method for multi-aspect SAR height. | Same ground-frame idea; exactly two looks, geometry learned implicitly. |
+| SARFormer, Prexl, Recla & Schmitt, [arXiv 2504.08441](https://arxiv.org/pdf/2504.08441) | ViT over 1–3 views; per-view embedding of (cos az, sin az, 1/tan θ, mode). Footprint mIoU 0.67 → 0.74 from one to two views, no gain from a third; height MAE 5.2 → 4.4 m; up to 17 % lower RMSE; self-supervised pretraining helps. | Closest to "tell the model each layer's look angle". Geometry is a hint, not a constraint. Their plateau at three views matches ours at ~16. |
+| Sun et al., [DLR 2022](https://arxiv.org/pdf/2111.09460); Memar et al., [2025](https://arxiv.org/pdf/2507.08096) | Single-image height from layover length given a GIS footprint (bounding-box regression). | A route to tower heights here, since Overture gives footprints. |
+| SatMVS, [Gao et al. 2021](https://ar5iv.labs.arxiv.org/html/2109.11121); plane-sweep MVS [survey](https://arxiv.org/pdf/2106.15328) | Optical satellite multi-view stereo: warp views onto world-frame height planes, score agreement, coarse-to-fine. | Our sweep is the radar analogue: the warp is a shift of h·cot θ toward each satellite. |
+| StereoSAR4DSM ([DLR](https://elib.dlr.de/223431/4/Deep_Learning_for_Radargrammetric_DSM_Generation_A_StereoSAR_Dataset_and_Multi-Scale_Fusion_Network.pdf)); RoMa for airborne SAR ([2025](https://arxiv.org/html/2505.20876v2)) | Learned SAR stereo matching (radargrammetry) for DSMs. | Same goal, image pairs. |
+| Thiele, Soergel et al. ([thesis 2013](https://www.pf.bgu.tum.de/pub/2013/thiele_phd13_dis.pdf), [CMRT09](https://www.pf.bgu.tum.de/isprs/cmrt09/pub/CMRT09_Wegner_et_al.pdf)) | Classical multi-aspect (In)SAR: per-look bright lines and corners, fused in ground coordinates. | Same "fuse after, per look" intuition, without learning. |
+| [SAR-NeRF](https://arxiv.org/html/2307.05087v1), [Radar Fields](https://ar5iv.labs.arxiv.org/html/2312.12961), [inverse rendering 2025](https://arxiv.org/pdf/2502.10492) | Differentiable SAR rendering fitted to many views. | Physics-based alternative; not yet shown on large real urban stacks. |
+| TomoSAR + DL ([2026](https://arxiv.org/html/2601.00658v1)) | Height from coherent complex stacks with baselines. | Needs SLC stacks; Umbra's open SICD data might partly allow it. |
+
+**What looks new in ours:**
+* an explicit layover plane sweep inside the learned feature space;
+* any number of looks (tens, from six or more azimuths), fused in an order-independent way;
+* per-look rotation to the satellite-at-top frame, so the SN6-trained encoder can be reused;
+* open commercial spotlight data with open map labels (Overture) instead of LiDAR.
+
+The sweep mirrors classical multi-image radargrammetry, which also tests height hypotheses across images; what is
+new is doing it on learned features for many looks.
+
+**Worth adopting next, from the same literature:**
+* report same-side pairs at different incidence (parallax h·(cot θ₁ − cot θ₂) without opposite-side occlusion; the
+  east-looking Umbra looks span 32–45°);
+* a coarse-to-fine sweep, as in SatMVS, to reach 100–200 m towers;
+* a footprint-conditioned height head for tall buildings (Sun et al.);
+* height pretraining on SN6's LiDAR building heights;
+* self-supervised pretraining on the ~11k unlabelled Capella / Umbra items;
+* a bare-earth DTM (FABDEM, non-commercial licence) instead of the smoothed Copernicus surface model.
+
 * **Product:** `vegas_sar_buildings.parquet`, 3,324 footprints over 42 km², with confidence and the number of
   looks fused (median 13). It is published next to the optical footprints in
   [Rootkit29/vegas-wv3-building-footprints](https://huggingface.co/datasets/Rootkit29/vegas-wv3-building-footprints)
@@ -1042,7 +1093,7 @@ as a public Hugging Face dataset:
   * It covers one Umbra look, the 45-look mean and the Capella look, with the WorldView-3 tiles where they overlap.
   * Footprint layers: radar fine-tuned (3,324) and as-is from SpaceNet 6 (2,751), Overture (27k) and the optical
     footprints (8.9k).
-  * Ten chapters, from "what radar sees" through why houses fail to the comparison with optical.
+  * Eleven chapters, from "what radar sees" through why houses fail and related work to the comparison with optical.
   * `scripts/build_sar_space.py` builds and uploads it from `jobs/sar_vegas_fuse.py`'s outputs (27 MB).
 
 ### 12. Cross-check: GEO-Bench-2
@@ -1135,6 +1186,7 @@ jobs/sam3_sn6.py           HF Jobs (GPU): zero-shot SAM 3 on SN6 SAR and optical
 jobs/sar_vegas_infer.py    HF Jobs (GPU): Capella/Umbra collect -> ground grid, SN6 dB scale, satellite-up rotation, model (8d)
 jobs/sar_vegas_fuse.py     HF Jobs (CPU): DEM orthorectification, registration, fusion, test-cell scoring, GeoParquet (8d)
 jobs/train_sar_vegas.py    HF Jobs (GPU): adapt the SAR model with Overture labels on train cells only (8d)
+jobs/sar_mv.py             HF Jobs: geometry-aware multi-look model (per-look rotation, layover plane sweep, height head)
 scripts/build_sar_space.py the radar story Space (sar_story/index.html + imagery pyramids and footprint chunks)
 scripts/build_sar_story_assets.py  helpers for it (WebP pyramids, binary vector chunks)
 sar_story/index.html       the radar story map page

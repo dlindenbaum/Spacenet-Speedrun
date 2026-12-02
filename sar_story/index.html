@@ -198,8 +198,23 @@ code { font-family: var(--f-mono); font-size: .9em; color: var(--ink); }
       <div class="mapnote">On the map: one Umbra look over the same houses, with <span class="sw" style="background:var(--ov)"></span>Overture and <span class="sw" style="background:var(--sar)"></span>radar footprints.</div>
     </section>
 
+    <section class="chapter" data-ch="geometry">
+      <div class="kicker"><b>08</b> Using the geometry</div>
+      <h2>Test heights instead of averaging looks</h2>
+      <p>Layover follows a known rule: a return from height h appears h × cot(incidence) toward the satellite. So the next model keeps every look as its own layer, turned so its satellite is at the top, with a channel giving that look's layover scale. It then sweeps through candidate heights (0 to 40 m). At each height it shifts every look back toward its satellite by exactly that much and checks whether the looks agree. Where they agree, the height is right and a house's bright edges line up instead of cancelling. The output is a footprint plus a height: a simple 3D block model. It is training now, alongside a control that just averages.</p>
+      <p><strong>Is this new?</strong> The pieces are known; we found no one who combines them. A Munich group fuses two opposite looks in a network, cutting height error from 4.4 m to 3.5 m, and gives a transformer each view's look angle. Two views help there and a third adds nothing, like our plateau at 16. Optical satellite stereo tests height planes the same way; ours is the radar version. Older multi-aspect work fused per-look edges by hand. Physics-based "radar NeRFs" fit a 3D model to many views. What seems new is the layover sweep inside a learned network, over dozens of looks, trained on open map data instead of LiDAR. That rests on about ten searches, in English only.</p>
+      <ul class="facts">
+        <li><span class="v">2 views</span><span><a href="https://isprs-annals.copernicus.org/articles/X-2-2024/193/2024/isprs-annals-X-2-2024-193-2024.pdf" target="_blank" rel="noopener">Recla &amp; Schmitt 2024</a>: opposite TerraSAR-X looks, height error 3.5 m vs 4.4 m</span></li>
+        <li><span class="v">angles</span><span><a href="https://arxiv.org/pdf/2504.08441" target="_blank" rel="noopener">SARFormer 2025</a>: each view's azimuth and incidence given to a transformer; a third view adds nothing</span></li>
+        <li><span class="v">sweep</span><span><a href="https://ar5iv.labs.arxiv.org/html/2109.11121" target="_blank" rel="noopener">SatMVS 2021</a>: optical satellite stereo over height planes</span></li>
+        <li><span class="v">towers</span><span><a href="https://arxiv.org/pdf/2111.09460" target="_blank" rel="noopener">Sun et al. 2022</a>: height from layover length, given a footprint</span></li>
+        <li><span class="v">3D</span><span><a href="https://arxiv.org/html/2307.05087v1" target="_blank" rel="noopener">SAR-NeRF</a>, <a href="https://ar5iv.labs.arxiv.org/html/2312.12961" target="_blank" rel="noopener">Radar Fields</a>, <a href="https://arxiv.org/pdf/2502.10492" target="_blank" rel="noopener">inverse rendering 2025</a>: physics-based fits to many views</span></li>
+      </ul>
+      <div class="mapnote">On the map: one Umbra look. The full related-work table is in the README (section 8d).</div>
+    </section>
+
     <section class="chapter" data-ch="optical">
-      <div class="kicker"><b>08</b> Against optical</div>
+      <div class="kicker"><b>09</b> Against optical</div>
       <h2>Half of optical, on the same ground</h2>
       <p>Where Capella's look overlaps the WorldView-3 optical strip, the two can be compared directly. Our optical footprints score <strong>0.64</strong> against Overture. One adapted Capella look scores 0.29. The images span 2015 to 2026, so some disagreement is real change.</p>
       <ul class="facts">
@@ -210,7 +225,7 @@ code { font-family: var(--f-mono); font-size: .9em; color: var(--ink); }
     </section>
 
     <section class="chapter" data-ch="howto">
-      <div class="kicker"><b>09</b> Data, code and cost</div>
+      <div class="kicker"><b>10</b> Data, code and cost</div>
       <h2>Everything is open</h2>
       <p>Radar: <a href="https://registry.opendata.aws/umbra-open-data/" target="_blank" rel="noopener">Umbra Open Data</a> and <a href="https://registry.opendata.aws/capella_opendata/" target="_blank" rel="noopener">Capella Space Open Data</a>. The 3,324 radar footprints are config <code>sar</code> of <a href="https://huggingface.co/datasets/Rootkit29/vegas-wv3-building-footprints" target="_blank" rel="noopener">Rootkit29/vegas-wv3-building-footprints</a>. Code and the full write-up are sections 8c and 8d of <a href="https://github.com/dlindenbaum/Spacenet-Speedrun" target="_blank" rel="noopener">github.com/dlindenbaum/Spacenet-Speedrun</a>.</p>
       <div class="stats">
@@ -221,7 +236,7 @@ code { font-family: var(--f-mono); font-size: .9em; color: var(--ink); }
     </section>
 
     <section class="chapter" data-ch="explore">
-      <div class="kicker"><b>10</b> Explore</div>
+      <div class="kicker"><b>11</b> Explore</div>
       <h2>Your turn</h2>
       <p>Switch between one look, 45 looks, Capella and the optical image, and toggle the footprint layers. Hover any building for its details.</p>
       <div class="cta">
@@ -295,6 +310,7 @@ code { font-family: var(--f-mono); font-size: .9em; color: var(--ink); }
     adapted:  { view: "west",    image: "mean",    layers: { overture: true, adapted: true } },
     towers:   { view: "strip",   image: "mean",    layers: { overture: true, adapted: true } },
     houses:   { view: "houses",  image: "single",  layers: { overture: true, adapted: true } },
+    geometry: { view: "west",    image: "single",  layers: {} },
     optical:  { view: "overlap", image: "wv3",     layers: { optical: true, adapted: true } },
     howto:    { view: "area",    image: "mean",    layers: { adapted: true } },
     explore:  { view: null },

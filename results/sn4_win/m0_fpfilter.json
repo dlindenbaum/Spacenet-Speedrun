@@ -1,0 +1,98 @@
+{
+ "choice": {
+  "NADIR": {
+   "baseline_setting": 11,
+   "baseline_tune_f1": 0.7933,
+   "setting": 6,
+   "thr": 0.32,
+   "oof_tune_f1": 0.7961,
+   "pp": {
+    "t_mask": 0.3,
+    "t_seed": 0.7,
+    "min_seed": 60
+   }
+  },
+  "OFF": {
+   "baseline_setting": 11,
+   "baseline_tune_f1": 0.7027,
+   "setting": 8,
+   "thr": 0.3,
+   "oof_tune_f1": 0.706,
+   "pp": {
+    "t_mask": 0.3,
+    "t_seed": 0.8,
+    "min_seed": 60
+   }
+  },
+  "VOFF": {
+   "baseline_setting": 5,
+   "baseline_tune_f1": 0.5169,
+   "setting": 4,
+   "thr": 0.24,
+   "oof_tune_f1": 0.5255,
+   "pp": {
+    "t_mask": 0.25,
+    "t_seed": 0.9,
+    "min_seed": 60
+   }
+  }
+ },
+ "test": {
+  "gbm": {
+   "mean_of_bands_f1": 0.7128,
+   "NADIR": 0.8213,
+   "OFF": 0.7462,
+   "VOFF": 0.5709
+  },
+  "body_mean": {
+   "mean_of_bands_f1": 0.7093,
+   "NADIR": 0.819,
+   "OFF": 0.7438,
+   "VOFF": 0.5652
+  },
+  "no_filter": {
+   "mean_of_bands_f1": 0.7047,
+   "NADIR": 0.8143,
+   "OFF": 0.7396,
+   "VOFF": 0.5603
+  }
+ },
+ "feature_gain": {
+  "body_mean": 2317563.0,
+  "body_max": 813861.0,
+  "ring_body_mean": 422228.0,
+  "elong": 405541.0,
+  "contact_mean": 339107.0,
+  "tile_n": 336187.0,
+  "area": 201678.0,
+  "border_mean": 199256.0,
+  "mask_px": 169085.0,
+  "solidity": 143729.0,
+  "seed_px": 120691.0,
+  "angle": 102507.0,
+  "tile_body_mean": 68503.0,
+  "n_vert": 65066.0,
+  "edge": 47263.0,
+  "log_area": 44607.0,
+  "t_mask": 38911.0,
+  "t_seed": 496.0,
+  "min_seed": 0.0
+ },
+ "n_rows": {
+  "tune": 1335381,
+  "test": 880470
+ },
+ "lgb_params": {
+  "objective": "binary",
+  "learning_rate": 0.05,
+  "num_leaves": 63,
+  "min_data_in_leaf": 200,
+  "feature_fraction": 0.8,
+  "bagging_fraction": 0.8,
+  "bagging_freq": 1,
+  "lambda_l2": 1.0,
+  "verbose": -1,
+  "num_threads": 4
+ },
+ "rounds": 400
+}

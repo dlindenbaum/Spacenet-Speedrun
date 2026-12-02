@@ -30,7 +30,11 @@ CANCEL_END = {
     "6b0788cfd91f621b93096933": "2026-11-26T01:34:00", "6b078642d91f621b930962b7": "2026-11-26T01:34:00",  # upper bounds
     "6b08612cd91f621b930bb80a": "2026-11-26T16:54:31", "6b085f79d91f621b930bb1b1": "2026-11-26T16:41:11",
     "6b086161b6a90bbe998107cd": "2026-11-26T16:42:15",
+    "6b0b01b954072e8b716e1a9d": "2026-11-28T18:34:35",  # SN4 2x run, credit ran out (last log write)
 }
+# Jobs on the same Hugging Face account launched by a different, unrelated session (multi-task SN3/SN5 and road work).
+# They never appear in this session's transcript except in job listings, so they are not part of this project.
+OTHER_SESSION_PREFIXES = ("mt_", "multi-smoke", "prep-sn5", "prep_sn3", "albu", "road", "rn_")
 INFERENCE_PROVIDERS_USD = 0.70  # VLM benchmark (README, section 1: per-model API cost incl. prompt iterations)
 
 
@@ -92,6 +96,8 @@ def hf_jobs():
     price = {h.name: h.unit_cost_usd for h in api.list_jobs_hardware()}  # $ per minute
     jobs = []
     for j in api.list_jobs():
+        if (j.labels or {}).get("name", "").startswith(OTHER_SESSION_PREFIXES):
+            continue
         run = (j.durations.running_secs or 0) if j.durations else 0
         if not run and j.started_at and (j.finished_at or j.id in CANCEL_END):  # cancelled: no running_secs
             import datetime as _dt
@@ -112,7 +118,8 @@ def group(name):
                        ("xds", "Generalisation data prep"), ("generalist", "Generalist training"),
                        ("nosn2", "No-SN2 training"), ("ms", "Multispectral ablation"), ("prep-ms", "Multispectral ablation"),
                        ("vscan", "Multispectral ablation"), ("vcheck", "Multispectral ablation"),
-                       ("dino", "DINOv3"), ("convnext", "Supervised SN2 models"), ("effv2", "Supervised SN2 models"),
+                       ("dino", "DINOv3"), ("sn4", "SN4 off-nadir models"), ("lc-", "Label-budget learning curve"),
+                       ("strip", "Full-strip evaluation and footprints"), ("footprints", "Full-strip evaluation and footprints"), ("convnext", "Supervised SN2 models"), ("effv2", "Supervised SN2 models"),
                        ("ens", "Supervised SN2 models"), ("seg", "Supervised SN2 models")):
         if key in n:
             return label

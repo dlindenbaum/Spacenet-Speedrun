@@ -174,6 +174,7 @@ code { font-family: var(--f-mono); font-size: .9em; color: var(--ink); }
         <li><span class="v">±0.004</span><span><strong>8-band multispectral</strong> vs RGB. Extra bands started at zero weight; every 95 % interval contains 0, Khartoum included.</span></li>
         <li><span class="v">+0.005</span><span><strong>Post-processing</strong>, searched with cross-validation over 36 settings, dilation and minimum area.</span></li>
         <li><span class="v">−0.039</span><span><strong>DINOv3 satellite-pretrained ViT-L</strong> in place of ConvNeXt-B, with 3× the parameters. The independent GEO-Bench-2 leaderboard agrees: ImageNet ConvNeXts match or beat every remote-sensing foundation model on SpaceNet 2.</span></li>
+        <li><span class="v">−0.130</span><span><strong>Clay v1.5 Earth-observation ViT-L</strong>, the model in NVIDIA's GeoNeMo toolkit. Its 8 px patches are twice as fine as DINOv3's, yet it is the weakest supervised encoder, behind DINOv3 in every city, and took 6.7 GPU-hours.</span></li>
       </ul>
       <p>The gain comes from a pretrained convolutional encoder plus an output that separates touching buildings. Colour bands, OpenStreetMap layers and ensembles add nothing measurable.</p>
     </section>
@@ -573,7 +574,8 @@ code { font-family: var(--f-mono); font-size: .9em; color: var(--ink); }
 
   // A: approaches on SN2 val, horizontal bars
   const A = [
-    ["Gemma 4 boxes alone *", 0.279, "s3"], ["Gemma 4 boxes → SAM 2.1 *", 0.462, "s3"], ["SAM 3, \"building\"", 0.642, "s3"],
+    ["Gemma 4 boxes alone *", 0.279, "s3"], ["Gemma 4 boxes → SAM 2.1 *", 0.462, "s3"], ["Clay v1.5 ViT-L U-Net", 0.625, "s1"],
+    ["SAM 3, \"building\"", 0.642, "s3"],
     ["XD_XD, 2017 winner", 0.693, "s2"], ["DINOv3 ViT-L U-Net", 0.716, "s1"], ["EfficientNetV2-M U-Net", 0.731, "s1"],
     ["Generalist, 4 SpaceNets", 0.738, "s1"], ["ConvNeXt-B U-Net", 0.755, "s1"], ["+ per-city post-processing", 0.761, "s1"],
   ];

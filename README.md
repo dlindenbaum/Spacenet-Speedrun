@@ -14,8 +14,9 @@ Khartoum (650 × 650 px tiles). This repo re-runs it with 2026 tools as a measur
    all of them, and a model trained without SN2 tested on the SN2 cities.
 6. **SAR**: SpaceNet 6's radar half (Capella's airborne X-band SAR over Rotterdam), the same recipe against the 2020
    winners, ablations of their SAR-specific tricks, and multi-look fusion of overlapping strips.
-7. **SAR from orbit**: 46 open Capella and Umbra collects over the Las Vegas Strip, zero-shot from SpaceNet 6 and adapted
-   with Overture labels, scored on held-out ground and set beside the optical footprints.
+7. **SAR from orbit**: 46 open Capella and Umbra collects over the Las Vegas Strip, scored one satellite pass at a time.
+   Models are used as is from SpaceNet 6, adapted with Overture labels, and rebuilt for the single pass, scored on
+   held-out ground and set beside the optical footprints.
 
 All compute ran on Hugging Face (Inference Providers for the VLMs, HF Jobs for GPUs and CPUs). The work was done by Claude
 (Claude Code, Opus 5.5) over about three days of wall-clock time. **Story map:**
@@ -76,17 +77,16 @@ model itself costs $2.26 of GPU time.
    * Nothing optical transfers: SAM 3 scores 0.06 on SAR and an optical model 0.001.
    * Optical pretraining no longer helps. Aligning the look direction and allowing only the flip that preserves it
      are each worth +0.03 ([section 8c](#8c-spacenet-6-from-sar-buildings-from-capellas-airborne-radar)).
-10. **From orbit, SAR is not there yet.** On 46 open Capella and Umbra collects over the Las Vegas Strip, the SN6 model
-    scores 0.19 against Overture with every look fused: some warehouses, almost no houses (0.04).
-    * An hour of fine-tuning on Overture labels from neighbouring ground doubles it to 0.31 (large buildings 0.45),
-      still half of optical: on the same ground one Capella look scores 0.29, the optical footprints 0.64.
-    * Houses were failing because averaging looks from different directions cancels them, not because of layover.
-      A model that keeps every look as its own layer (turned satellite-up) and fuses features reaches **0.40**, with
-      houses 0.12 → 0.33, and estimates heights of matched buildings to 0.8 m median.
-    * An explicit layover height sweep did not help footprints, and a run combining it with SN6 LiDAR heights and
-      bare-earth terrain scored lower (0.31).
-    * Resort towers are never found.
-    * The best single look is Capella's terrain-corrected, multilooked image (0.28)
+10. **From orbit, one satellite pass maps about a third of the buildings optical imagery finds, and few houses.**
+    These are 46 open Capella and Umbra collects over the Las Vegas Strip, scored against Overture on held-out cells.
+    * The SN6 model, used as is on one Umbra collect, scores 0.12 (houses about 0.01).
+    * A single-pass model fine-tuned on Overture labels, working in the ground frame with the incidence as input,
+      reaches a median of **0.27 per collect** (houses 0.16).
+    * The best single pass is Capella's terrain-corrected, multilooked image: **0.37, houses 0.35** (recall 0.33).
+      For comparison, the optical footprints score 0.64 (recall 0.58) on nearby ground inside the WorldView-3 strip.
+    * Heights from one pass are rough: 1.4–2.3 m mean error. Resort towers are never found.
+    * Houses fail because they are rarely detected in one collect, not because of layover. Combining many collects
+      (a side result) reaches 0.40
       ([section 8d](#8d-from-orbit-capella-and-umbra-radar-over-the-las-vegas-strip)).
 
 ![qualitative](results/qualitative.png)
@@ -788,6 +788,10 @@ Results: `results/sn6_sar/*.json`. **Cost of this section: about $18.6 of Huggin
 Section 8c used airborne SAR. Can the same model map buildings from **spaceborne** SAR, which is what Capella and
 Umbra sell? Both release open data under CC BY 4.0.
 
+**The goal is one satellite pass:** one collect in, footprints and heights out. Results that combine several collects
+are reported too, but as side results. "Collect" means one satellite pass. "Multilooked" keeps its usual SAR meaning:
+averaging within a collect, as in Capella's product (9 looks) or Umbra's (2 azimuth looks).
+
 **Finding data over SpaceNet cities.** We crawled both STAC catalogues: 9,999 Capella items and 1,556 Umbra items
 (`results/sar_vegas/collects.json`).
 * **Las Vegas has the most.** Umbra keeps a timelapse task over the stadium next to the Las Vegas Strip, with 45
@@ -800,7 +804,7 @@ Umbra sell? Both release open data under CC BY 4.0.
 
 **Pipeline** (`jobs/sar_vegas_infer.py`, `jobs/sar_vegas_fuse.py`):
 1. **A single-polarisation SN6 model.** It is trained with HH or VV at random, plus ±15° rotation, resolution and
-   noise augmentation. On SN6 it scores 0.425 single-look and 0.483 fused (VV), against 0.466 / 0.515 with
+   noise augmentation. On SN6 it scores 0.425 on one strip and 0.483 fused (VV), against 0.466 / 0.515 with
    quad-pol.
 2. **Each collect onto one ground grid** (UTM 11N, 0.5 m, area-averaged intensity). The dB values are mapped
    linearly onto SN6's 8-bit scale. Linear and full histogram matching tie in the smoke test (0.31 vs 0.31).
@@ -815,7 +819,7 @@ Umbra sell? Both release open data under CC BY 4.0.
    * Capella (terrain-corrected) is fitted to the fused Umbra map, without labels.
    * One collect (2025-10-12, 64° incidence) had no correlation peak and is left out of the zero-shot run. In the
      adapted run it registers, but finds nothing in the test cells.
-   * Without registration a single look scores 0.05–0.09 instead of ~0.31.
+   * Without registration a single collect scores 0.05–0.09 instead of ~0.31.
 5. **Evaluation on held-out ground.** The ground seen by ≥ 90 % of the Umbra collects (17 km²) is cut into
    500 m cells, hashed into test and non-test.
    * Watershed thresholds are picked on non-test cells; every number below is on test cells: 1,341 Overture
@@ -831,26 +835,26 @@ Umbra sell? Both release open data under CC BY 4.0.
 
 | Test cells (17 km², 1,341 buildings) | SN6 model, zero-shot | Adapted with Overture labels |
 |---|---|---|
-| Umbra VV, one look (median of 44–45) | 0.116 | 0.204 |
-| Capella HH, one look | 0.135 | **0.283** |
-| Umbra, 16 looks fused | 0.199 | 0.297 |
-| Umbra, all looks fused | 0.186 | 0.304 |
+| Umbra VV, one collect (median of 44–45) | 0.116 | 0.204 |
+| Capella HH, one collect | 0.135 | **0.283** |
+| Umbra, 16 collects fused | 0.199 | 0.297 |
+| Umbra, all collects fused | 0.186 | 0.304 |
 | **All Umbra + Capella fused** | 0.193 (P 0.43 / R 0.12) | **0.314** (P 0.60 / R 0.21) |
 | … large-building cells | 0.296 | **0.448** |
 | … residential cells | 0.043 | 0.125 |
 | *Reference: optical (WorldView-3) footprints, region O* | *0.635* | |
-| *Capella one look, same region O* | *0.105* | *0.286* |
+| *Capella one collect, same region O* | *0.105* | *0.286* |
 
 Region O is the 7.7 km² of the WorldView-3 strip inside the Capella footprint; it is used for no choice. Overture
 there is 2026, Umbra 2025, Capella 2023, WorldView-3 2015, so some disagreement is real change.
 
 ![Radar footprints over the averaged Umbra image](results/sar_vegas/vegas_sar_preview.png)
 
-*Adapted radar footprints (orange) over the mean of 45 Umbra looks west of the Strip, with Overture (pink). Apartment
+*Adapted radar footprints (orange) over the mean of 45 Umbra collects west of the Strip, with Overture (pink). Apartment
 blocks and many commercial buildings are found; the four large warehouses in the middle are missed. This ground may
 include cells used for fine-tuning; the scores are from held-out cells only.*
 
-Recall by building size, all looks fused, adapted:
+Recall by building size, all collects fused, adapted:
 
 | Footprint | 20–100 m² | 100–300 m² | 300–1,000 m² | 1,000–5,000 m² | > 5,000 m² |
 |---|---|---|---|---|---|
@@ -860,28 +864,82 @@ By height: buildings under 6 m 0.20, 6–12 m 0.37, 12–30 m 0.31, and above 30
 
 * **Spaceborne SAR without spaceborne labels barely works.** The SN6 model finds some warehouses and big
   commercial buildings (0.30 in large-building cells, fused) and almost no houses (0.04).
-  * The information is there: the 44-look mean image shows apartment blocks and small buildings clearly, aligned
+  * The information is there: the mean of 44 collects image shows apartment blocks and small buildings clearly, aligned
     with Overture.
   * But one polarisation, 31–45° incidence and a desert city are too far from airborne quad-pol Rotterdam.
 * **An hour of adaptation with open labels from neighbouring ground doubles it.** Fused F1 goes 0.19 → 0.31,
-  large buildings 0.30 → 0.45, and a single Capella look 0.14 → 0.28.
-  * On the same ground (region O), one adapted Capella look scores 0.29 against 0.64 for our optical footprints.
+  large buildings 0.30 → 0.45, and a single Capella collect 0.14 → 0.28.
+  * On the same ground (region O), one adapted Capella collect scores 0.29 against 0.64 for our optical footprints.
   * It is still far below the airborne result (0.53).
-* **Multi-look fusion helps, but less than on SN6.** One look to 16 looks raises zero-shot F1 0.12 → 0.20 and adapted
-  F1 0.20 → 0.30. Beyond 16 looks it flattens: these looks come from at least six azimuths and 31–64°
+* **Fusing collects helps, but less than on SN6.** One collect to 16 collects raises zero-shot F1 0.12 → 0.20 and adapted
+  F1 0.20 → 0.30. Beyond 16 collects it flattens: these collects come from at least six azimuths and 31–64°
   incidence, so layover points in different directions and fusing blurs small buildings.
-  * **The best single look is Capella's:** terrain-corrected, multilooked (ENL 9), 29° incidence. On houses it
-    beats all 45 Umbra looks fused (0.25 vs 0.12).
+  * **The best single collect is Capella's:** terrain-corrected, multilooked (ENL 9), 29° incidence. On houses it
+    beats all 45 Umbra collects fused (0.25 vs 0.12).
 * **Resort towers are never found** (recall 0 above 30 m, both models). Their layover reaches hundreds of metres in
-  a different direction for every look. Footprints of tall buildings from SAR need explicit geometry, not a
+  a different direction for every collect. Footprints of tall buildings from SAR need explicit geometry, not a
   segmentation model.
+**Single pass: the best model so far** (`jobs/sar_mv.py train --k_min 1 --k_max 1`,
+`results/sar_vegas/single_pass/`). This model sees one collect per sample:
+* in the ground frame, turned so its satellite is at the top, with a cot θ channel;
+* a footprint head and a height head;
+* initialised from the adapted model and trained for 8k steps (31 min) on train cells.
+
+Each of 13 collects (Capella plus two Umbra collects per viewing direction, at low and high incidence) is scored on
+its own, on the held-out test cells it covers, with thresholds tuned on the tune cells.
+
+| One collect, F1 vs Overture (median of 13) | All | Houses | Large buildings |
+|---|---|---|---|
+| Adapted single-look model (above) | 0.230 | 0.114 | 0.319 |
+| **Single-pass model** | **0.265** | **0.157** | **0.359** |
+| Single-pass model + SpaceNet 6 LiDAR-height batches (30 %) | 0.242 | 0.145 | 0.361 |
+| Multi-collect model (below), given one collect | 0.210 | 0.127 | 0.282 |
+
+| Collect | Sat. azimuth / incidence | Adapted | Single-pass model (houses) | Height error: mean (median-guess baseline), corr. |
+|---|---|---|---|---|
+| **Capella HH, 2023-11-19** (own footprint, 12.9 km²) | 336° / 29° | 0.330 | **0.372** (0.353) | 1.9 m (2.2 m), 0.59 |
+| Umbra 2025-02-03 | 258° / 45° | 0.321 | 0.333 (0.207) | 1.8 m (2.3 m), 0.63 |
+| Umbra 2025-10-24 | 100° / 38° | 0.308 | 0.334 (0.238) | 2.1 m (2.6 m), 0.55 |
+| Umbra 2025-09-01 | 101° / 37° | 0.275 | 0.329 (0.218) | 1.8 m (2.3 m), 0.64 |
+| Umbra 2025-02-07 | 77° / 45° | 0.289 | 0.324 (0.204) | 1.8 m (2.3 m), 0.62 |
+| Umbra 2025-05-02 | 77° / 34° | 0.227 | 0.283 (0.184) | 1.7 m (2.2 m), 0.61 |
+| Umbra 2025-03-04 | 86° / 44° | 0.204 | 0.265 (0.107) | 1.4 m (2.0 m), 0.74 |
+| Umbra 2025-05-22 | 91° / 32° | 0.183 | 0.255 (0.155) | 1.6 m (2.1 m), 0.54 |
+| Umbra 2025-05-25 | 249° / 31° | 0.203 | 0.251 (0.157) | 1.7 m (2.4 m), 0.59 |
+| Umbra 2025-07-24 | 296° / 39° | 0.238 | 0.225 (0.099) | 1.7 m (2.3 m), 0.66 |
+| Umbra 2025-10-19 | 298° / 43° | 0.230 | 0.221 (0.087) | 1.9 m (2.3 m), 0.59 |
+| Umbra 2025-11-09 | 237° / 43° | 0.156 | 0.180 (0.063) | 2.0 m (2.7 m), 0.59 |
+| Umbra 2025-11-05 | 128° / 40° | 0.100 | 0.097 (0.004) | 2.3 m (2.5 m), 0.55 |
+
+* **The single-pass model wins on 10 of 13 collects:** median 0.23 → 0.27, houses 0.11 → 0.16. It works in the ground
+  frame with the incidence as input and is trained per collect.
+* **The best single pass is Capella's: F1 0.37, houses 0.35** (P 0.42 / R 0.33). It is terrain-corrected and
+  already multilooked (9 looks) on board, so it is the cleanest single image.
+* **The median single pass finds about a third of what optical finds:** recall 0.21 (precision 0.36) against 0.58 for
+  the optical footprints.
+* **Viewing geometry matters as much as the model.**
+  * East-looking Umbra collects reach 0.26–0.33.
+  * West-north-west (~297°) reaches 0.22; the November 2025 collects at 128° and 237° reach only 0.10–0.18.
+  * In three of the four direction pairs, the steeper collect (44–45°) beats the shallower one (31–34°): less layover.
+* **Heights from one pass:** 1.4–2.3 m mean error on matched buildings, against 2.0–2.7 m for always guessing the
+  median; correlation about 0.6. Useful but rough, and tower heights are still missing.
+* **What does not help a single pass:**
+  * training on many collects at once (0.21 when given one);
+  * SpaceNet 6 LiDAR-height batches (0.24).
+* **Caveats.**
+  * The adapted column comes from the earlier fusion-job harness: thresholds pooled over collects, no 10 m inset
+    from the image edge.
+  * The gain is consistent across collects, but differences of a few hundredths are within noise.
+  * Each model is a single training run.
+* **Cost: $7.34** (two trainings, three per-collect evaluations).
+
 **Why houses fail: not layover** (`scripts/sar_house_diagnostic.py`, `results/sar_vegas/house_diagnostic.json`).
 The sample is 413 houses (< 300 m², median 207 m² and 3.6 m tall) in the held-out residential test cells.
 
 * **Layover is small and already handled.** A 3.6 m roof leans only 4–5 m toward the satellite at Umbra's 38–41°.
   The houses the model finds sit on their footprints:
 
-  | Single look (adapted) | Houses found (IoU ≥ 0.1) | IoU ≥ 0.5 | Offset toward satellite | Roof layover expected |
+  | Single collect (adapted) | Houses found (IoU ≥ 0.1) | IoU ≥ 0.5 | Offset toward satellite | Roof layover expected |
   |---|---|---|---|---|
   | Capella, 29° | 74 | 30 | −0.5 m | 10.3 m |
   | Umbra, 38° | 133 | 39 | +2.3 m | 5.3 m |
@@ -889,35 +947,36 @@ The sample is 413 houses (< 300 m², median 207 m² and 3.6 m tall) in the held-
 
   * The model learned on SpaceNet 6 to draw the wall base, not the leaning roof.
   * House F1 barely depends on incidence: 0.08 at 30–36°, 0.11–0.12 at 36–46°.
-* **Most houses are never detected in a single look:** only 20–30 % get any prediction.
+* **Most houses are never detected in a single collect:** only 20–30 % get any prediction.
 * **Averaging across look directions erases houses.** A house's bright edges come from a different side in each
-  direction. In the 45-look mean they nearly vanish, while big flat roofs survive (image below). That is why fusion
+  direction. In the mean of 45 collects they nearly vanish, while big flat roofs survive (image below). That is why fusion
   helps large buildings far more than houses.
 * **Fused predictions merge neighbours.**
   * The fused map puts probability > 0.5 within 15 m of 76 % of houses.
   * But the polygons drawn from it cover 2.2 houses each (median 877 m²).
   * Only 2 % of houses match at IoU ≥ 0.5 (23 % at ≥ 0.1, 39 % any overlap). Large buildings match at 50 %.
 
-![Houses in Capella, one Umbra look, the 45-look mean and the fused probability](results/sar_vegas/houses_closeup.jpg)
+![Houses in one Capella collect, one Umbra collect, the mean of 45 collects and the fused probability](results/sar_vegas/houses_closeup.jpg)
 
-*52 houses east of the Strip (200 m), Overture outlines in pink. Clockwise from top left: one Capella look, one Umbra
-look, the fused building probability, and the 45-look mean. Each house is a clear bright roof in a single look and
+*52 houses east of the Strip (200 m), Overture outlines in pink. Clockwise from top left: one Capella collect, one Umbra
+collect, the fused building probability, and the mean of 45 collects. Each house is a clear bright roof in a single collect and
 almost gone in the mean; the probability is centred on houses but runs together along each row.*
 
-**Using the geometry instead of averaging it away** (`jobs/sar_mv.py`, results in `results/sar_vegas/multiview/`).
+**Side result: combining collects** (`jobs/sar_mv.py`, results in `results/sar_vegas/multiview/`). This is not the
+single-pass goal, but it shows what combining collects is worth.
 Layover follows a known rule: a return from height h appears h·cot θ toward the satellite. So the next model keeps
-each look separate and tests height hypotheses, as multi-view stereo does:
+each collect separate and tests height hypotheses, as multi-view stereo does:
 
-1. **Each look is its own layer.** It is rotated so its satellite is at the top (the frame the SN6 encoder was trained
+1. **Each collect is its own layer.** It is rotated so its satellite is at the top (the frame the SN6 encoder was trained
    in), with a fourth input plane cot θ (metres of layover per metre of height). A shared ConvNeXt-B encoder,
    initialised from the adapted model, encodes it, and the features are rotated back to the ground frame.
-2. **Plane sweep over heights** (0, 3, 6, 10, 15, 25, 40 m). Each look's features are sampled h·cot θ toward its
-   satellite, and the looks are compared. The per-pixel spread across looks is the cost, and a softmax over heights
-   weights the per-height means. Where the looks agree, the scatterer's height is right: roof returns line up instead
+2. **Plane sweep over heights** (0, 3, 6, 10, 15, 25, 40 m). Each collect's features are sampled h·cot θ toward its
+   satellite, and the collects are compared. The per-pixel spread across collects is the cost, and a softmax over heights
+   weights the per-height means. Where the collects agree, the scatterer's height is right: roof returns line up instead
    of cancelling.
 3. **Decoding in the ground frame** gives footprints (body / border / contact, watershed) plus a height head
    supervised with Overture heights. Footprint plus height is an LoD1 block model.
-4. **A control with the sweep off** (plain masked mean over looks) separates the geometry from multi-look learning.
+4. **A control with the sweep off** (plain masked mean over collects) separates the geometry from multi-collect learning.
 
 The geometry (rotations, layover shifts, azimuth updates under flips and 90° rotations) is unit-tested.
 Training uses the same train / tune / test cells as above, so the result compares directly with 0.31 (houses 0.12).
@@ -926,28 +985,28 @@ A third, **combined** run added the literature ideas below:
 * height hypotheses per level, reaching 240 m at stride 32;
 * a 192 m context;
 * a learnable sweep sharpness (50× learning rate);
-* 30 % of batches from SpaceNet 6's airborne multi-look strips with LiDAR roof heights (8,154 buildings);
-* looks orthorectified with a bare-earth terrain model (Copernicus DSM, 350 m grey opening) and re-registered on the
+* 30 % of batches from SpaceNet 6's overlapping airborne strips with LiDAR roof heights (8,154 buildings);
+* collects orthorectified with a bare-earth terrain model (Copernicus DSM, 350 m grey opening) and re-registered on the
   registration band.
 
 All runs: 6–7k steps, 31–79 min on one A100.
 
-| Test cells, all looks, F1 vs Overture | F1 (P / R) | Houses | Large buildings | Height of matched buildings: mean / median error (median-guess baseline), corr. |
+| Test cells, all collects, F1 vs Overture | F1 (P / R) | Houses | Large buildings | Height of matched buildings: mean / median error (median-guess baseline), corr. |
 |---|---|---|---|---|---|
-| Before: probability average of single looks (adapted) | 0.314 (0.60 / 0.21) | 0.125 | 0.448 | — |
-| **Multi-look, per-look rotation, feature mean (control)** | **0.398** (0.55 / 0.31) | **0.325** | 0.454 | 1.9 / 0.8 m (2.8 m), 0.57 |
+| Before: probability average of single collects (adapted) | 0.314 (0.60 / 0.21) | 0.125 | 0.448 | — |
+| **Multi-collect, per-collect rotation, feature mean (control)** | **0.398** (0.55 / 0.31) | **0.325** | 0.454 | 1.9 / 0.8 m (2.8 m), 0.57 |
 | … plus height sweep, fixed sharpness | 0.362 (0.54 / 0.27) | 0.233 | 0.460 | 1.6 / 0.7 m (2.5 m), 0.66 |
 | … plus everything (combined run) | 0.315 (0.50 / 0.23) | 0.124 | 0.448 | 2.2 / 1.1 m (2.7 m), 0.65 |
 
-| Same models, look subsets | All 45 + Capella | East-looking only (24) | West-looking only (18) |
+| Same models, collect subsets | All 45 + Capella | East-looking only (24 collects) | West-looking only (18 collects) |
 |---|---|---|---|
 | Control | 0.398 (houses 0.325) | 0.351 (0.247) | 0.342 (0.274) |
 | Sweep, fixed sharpness | 0.362 (0.233) | 0.306 (0.143) | 0.296 (0.179) |
 | Combined | 0.315 (0.124) | 0.304 (0.132) | 0.283 (0.163) |
 
-* **Keeping looks separate is the big win.** Fused F1 goes 0.31 → 0.40, and houses almost triple (0.12 → 0.33). The
-  control keeps each look as its own layer, turns it satellite-up and averages encoder features, not
-  probabilities. This confirms the deep dive: averaging looks from different directions in pixel space cancels houses.
+* **Keeping collects separate is the big win.** Fused F1 goes 0.31 → 0.40, and houses almost triple (0.12 → 0.33). The
+  control keeps each collect as its own layer, turns it satellite-up and averages encoder features, not
+  probabilities. This confirms the deep dive: averaging collects from different directions in pixel space cancels houses.
 * **The explicit layover sweep did not help footprints.**
   * Houses drop to 0.23; large buildings are unchanged.
   * Height agreement improves a little: correlation 0.66 vs 0.57, error relative to the median-guess baseline about
@@ -956,14 +1015,14 @@ All runs: 6–7k steps, 31–79 min on one A100.
     height hypotheses, which smears small buildings.
 * **The combined run was the worst** (0.315, houses 0.12). It changed five things at once, so the drop cannot be pinned
   on any one; the next step is single-change ablations from the control.
-* **Both look directions matter.** East-only (24 looks, 32–45° incidence) and west-only (18) each reach about 0.35;
+* **Both viewing directions matter.** East-only (24 collects, 32–45° incidence) and west-only (18 collects) each reach about 0.35;
   together they reach 0.40, and houses rise from 0.25 / 0.27 to 0.33.
 * **Heights: the control is within 0.8 m median (1.9 m mean)** on matched buildings, against 2.8 m for always guessing
   the median. These are mostly low buildings: towers still never match, so no tower heights.
 * **Caveats.**
   * Single training runs; the run-to-run spread is probably ±0.02–0.03.
   * Height is scored only on matched buildings, so each model's height set differs.
-  * The combined run used re-registered looks, so its test count is 1,342 instead of 1,341.
+  * The combined run used re-registered collects, so its test count is 1,342 instead of 1,341.
 * **Cost: $10.61** for 10 jobs (export, three trainings, evaluations).
 
 **Related work: is this new?** The ingredients are known; we found no work that combines them. This is from about ten
@@ -972,27 +1031,27 @@ research (the SARMV3D dataset).
 
 | Work | What it does | How it relates |
 |---|---|---|
-| Recla & Schmitt, [ISPRS Annals 2024](https://isprs-annals.copernicus.org/articles/X-2-2024/193/2024/isprs-annals-X-2-2024-193-2024.pdf) | Two TerraSAR-X spotlight looks from opposite orbits, geocoded onto a bare-earth DTM, two encoder heads, concatenated, nDSM out. Height MAE 3.5 m vs 4.4 m single-look (Berlin); averaging single-look predictions does not help (4.5 m). States no prior end-to-end DL method for multi-aspect SAR height. | Same ground-frame idea; exactly two looks, geometry learned implicitly. |
+| Recla & Schmitt, [ISPRS Annals 2024](https://isprs-annals.copernicus.org/articles/X-2-2024/193/2024/isprs-annals-X-2-2024-193-2024.pdf) | Two TerraSAR-X spotlight images from opposite orbits, geocoded onto a bare-earth DTM, two encoder heads, concatenated, nDSM out. Height MAE 3.5 m vs 4.4 m single-look (Berlin); averaging single-look predictions does not help (4.5 m). States no prior end-to-end DL method for multi-aspect SAR height. | Same ground-frame idea; exactly two looks, geometry learned implicitly. |
 | SARFormer, Prexl, Recla & Schmitt, [arXiv 2504.08441](https://arxiv.org/pdf/2504.08441) | ViT over 1–3 views; per-view embedding of (cos az, sin az, 1/tan θ, mode). Footprint mIoU 0.67 → 0.74 from one to two views, no gain from a third; height MAE 5.2 → 4.4 m; up to 17 % lower RMSE; self-supervised pretraining helps. | Closest to "tell the model each layer's look angle". Geometry is a hint, not a constraint. Their plateau at three views matches ours at ~16. |
 | Sun et al., [DLR 2022](https://arxiv.org/pdf/2111.09460); Memar et al., [2025](https://arxiv.org/pdf/2507.08096) | Single-image height from layover length given a GIS footprint (bounding-box regression). | A route to tower heights here, since Overture gives footprints. |
 | SatMVS, [Gao et al. 2021](https://ar5iv.labs.arxiv.org/html/2109.11121); plane-sweep MVS [survey](https://arxiv.org/pdf/2106.15328) | Optical satellite multi-view stereo: warp views onto world-frame height planes, score agreement, coarse-to-fine. | Our sweep is the radar analogue: the warp is a shift of h·cot θ toward each satellite. |
 | StereoSAR4DSM ([DLR](https://elib.dlr.de/223431/4/Deep_Learning_for_Radargrammetric_DSM_Generation_A_StereoSAR_Dataset_and_Multi-Scale_Fusion_Network.pdf)); RoMa for airborne SAR ([2025](https://arxiv.org/html/2505.20876v2)) | Learned SAR stereo matching (radargrammetry) for DSMs. | Same goal, image pairs. |
-| Thiele, Soergel et al. ([thesis 2013](https://www.pf.bgu.tum.de/pub/2013/thiele_phd13_dis.pdf), [CMRT09](https://www.pf.bgu.tum.de/isprs/cmrt09/pub/CMRT09_Wegner_et_al.pdf)) | Classical multi-aspect (In)SAR: per-look bright lines and corners, fused in ground coordinates. | Same "fuse after, per look" intuition, without learning. |
+| Thiele, Soergel et al. ([thesis 2013](https://www.pf.bgu.tum.de/pub/2013/thiele_phd13_dis.pdf), [CMRT09](https://www.pf.bgu.tum.de/isprs/cmrt09/pub/CMRT09_Wegner_et_al.pdf)) | Classical multi-aspect (In)SAR: per-collect bright lines and corners, fused in ground coordinates. | Same "fuse after, per collect" intuition, without learning. |
 | [SAR-NeRF](https://arxiv.org/html/2307.05087v1), [Radar Fields](https://ar5iv.labs.arxiv.org/html/2312.12961), [inverse rendering 2025](https://arxiv.org/pdf/2502.10492) | Differentiable SAR rendering fitted to many views. | Physics-based alternative; not yet shown on large real urban stacks. |
 | TomoSAR + DL ([2026](https://arxiv.org/html/2601.00658v1)) | Height from coherent complex stacks with baselines. | Needs SLC stacks; Umbra's open SICD data might partly allow it. |
 
 **What looks new in ours:**
 * an explicit layover plane sweep inside the learned feature space;
-* any number of looks (tens, from six or more azimuths), fused in an order-independent way;
-* per-look rotation to the satellite-at-top frame, so the SN6-trained encoder can be reused;
+* any number of collects (tens, from six or more azimuths), fused in an order-independent way;
+* per-collect rotation to the satellite-at-top frame, so the SN6-trained encoder can be reused;
 * open commercial spotlight data with open map labels (Overture) instead of LiDAR.
 
 The sweep mirrors classical multi-image radargrammetry, which also tests height hypotheses across images; what is
-new is doing it on learned features for many looks.
+new is doing it on learned features for many collects.
 
 **Worth adopting next, from the same literature:**
 * report same-side pairs at different incidence (parallax h·(cot θ₁ − cot θ₂) without opposite-side occlusion; the
-  east-looking Umbra looks span 32–45°);
+  east-looking Umbra collects span 32–45°);
 * a coarse-to-fine sweep, as in SatMVS, to reach 100–200 m towers;
 * a footprint-conditioned height head for tall buildings (Sun et al.);
 * height pretraining on SN6's LiDAR building heights;
@@ -1000,7 +1059,7 @@ new is doing it on learned features for many looks.
 * a bare-earth DTM (FABDEM, non-commercial licence) instead of the smoothed Copernicus surface model.
 
 * **Product:** `vegas_sar_buildings.parquet`, 3,324 footprints over 42 km², with confidence and the number of
-  looks fused (median 13). It is published next to the optical footprints in
+  collects fused (median 13). It is published next to the optical footprints in
   [Rootkit29/vegas-wv3-building-footprints](https://huggingface.co/datasets/Rootkit29/vegas-wv3-building-footprints)
   (config `sar`). Precision is 0.60 and recall 0.21, so it is a demonstration, not a map.
 

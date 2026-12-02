@@ -1,0 +1,77 @@
+{
+ "tune": {
+  "f1": 0.4,
+  "precision": 0.5977,
+  "recall": 0.3006,
+  "tp": 52,
+  "fp": 35,
+  "fn": 121
+ },
+ "test": {
+  "f1": 0.3442,
+  "precision": 0.4812,
+  "recall": 0.268,
+  "tp": 358,
+  "fp": 386,
+  "fn": 978
+ },
+ "test:residential": {
+  "f1": 0.2447,
+  "precision": 0.3746,
+  "recall": 0.1817,
+  "tp": 109,
+  "fp": 182,
+  "fn": 491
+ },
+ "test:large-building": {
+  "f1": 0.4192,
+  "precision": 0.5509,
+  "recall": 0.3383,
+  "tp": 249,
+  "fp": 203,
+  "fn": 487
+ },
+ "test_recall_by_area_m2": {
+  "20-100": [
+   0.0,
+   175
+  ],
+  "100-300": [
+   0.132,
+   423
+  ],
+  "300-1000": [
+   0.305,
+   354
+  ],
+  "1000-5000": [
+   0.525,
+   318
+  ],
+  "5000-1000000000.0": [
+   0.409,
+   66
+  ]
+ },
+ "height": {
+  "n": 297,
+  "mae_m": 1.72,
+  "median_abs_err_m": 0.94,
+  "baseline_mae_constant_median_m": 2.28,
+  "corr": 0.65
+ },
+ "postproc": {
+  "t_mask": 0.4,
+  "t_seed": 0.8,
+  "min_seed": 32
+ },
+ "run": "sar_sp_sn6",
+ "heights": [],
+ "looks": 1,
+ "subset": "umbra_2025-02-03-06-04-01_UMBRA-08",
+ "k_eval": 0,
+ "windows": 500,
+ "scored_km2": 17.17,
+ "single_collect": "umbra_2025-02-03-06-04-01_UMBRA-08",
+ "minutes": 27.9
+}

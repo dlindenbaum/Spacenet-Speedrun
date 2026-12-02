@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta property="og:title" content="SpaceNet SAR Speedrun">
-<meta property="og:description" content="Can radar satellites map buildings? A 2026 model, 46 open Capella and Umbra looks at the Las Vegas Strip, and an honest answer.">
+<meta property="og:description" content="Can radar satellites map buildings? A 2026 model, 46 open Capella and Umbra collects over the Las Vegas Strip, and an honest answer.">
 <title>SpaceNet SAR Speedrun</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -134,7 +134,7 @@ code { font-family: var(--f-mono); font-size: .9em; color: var(--ink); }
     <header class="hero">
       <div class="eyebrow">Radar · Las Vegas Strip · Umbra + Capella open data · 2023–2025</div>
       <h1>Can radar satellites map buildings?</h1>
-      <p class="lede">Partly. A 2026 model that beats the 2020 winner on airborne radar, shown 46 satellite radar looks of the Las Vegas Strip, finds big buildings and misses most houses. Taught with open map data, and keeping every look as its own layer instead of averaging them, it reaches F1 0.40 against optical's 0.64 nearby.</p>
+      <p class="lede">Partly. From one satellite pass, a 2026 model finds about a third of the buildings optical imagery finds over the Las Vegas Strip: F1 0.27 for a typical Umbra collect, 0.37 for Capella's, and few houses. The same recipe beats the 2020 winner on airborne radar.</p>
       <p>Scroll to follow the story. The map on the right streams the radar images and every footprint layer. Use the panel to switch layers. This is the radar companion to <a href="https://huggingface.co/spaces/Rootkit29/spacenet-speedrun" target="_blank" rel="noopener">SpaceNet 2 Speedrun</a>.</p>
     </header>
 
@@ -142,22 +142,22 @@ code { font-family: var(--f-mono); font-size: .9em; color: var(--ink); }
       <div class="kicker"><b>01</b> What radar sees</div>
       <h2>Not a photo</h2>
       <p>A radar satellite sends its own microwave pulses and times the echoes, so it works through cloud, smoke and darkness. The picture it makes is unlike a photo. Walls facing the satellite light up where they meet the ground. Tall things lean toward the satellite. Every surface glitters with random speckle.</p>
-      <p>This is one look by an Umbra satellite, from the west-southwest at 40°, July 2025, at 0.5 m. Buildings show, under a layer of grain.</p>
-      <div class="mapnote">On the map: one Umbra look, west of the Strip. Zoom in for 0.5 m.</div>
+      <p>This is one collect, a single pass by an Umbra satellite, viewing from the west-southwest at 40° in July 2025, at 0.5 m. Buildings show, under a layer of grain.</p>
+      <div class="mapnote">On the map: one Umbra collect, west of the Strip. Zoom in for 0.5 m.</div>
     </section>
 
     <section class="chapter" data-ch="mean">
-      <div class="kicker"><b>02</b> 45 looks, one picture</div>
-      <h2>Averaging washes out the speckle</h2>
-      <p>Umbra photographed this spot 45 times in 2025, from at least six directions, and published every look as open data. Averaged, the speckle disappears and the buildings appear.</p>
-      <p>Averaging only works if the looks line up. Umbra's images assume the ground is flat, but the valley rises 145 m across the scene, which moves buildings by up to 40 m. A terrain model, plus one small shift per look fitted on a strip of ground we never score, brings them together.</p>
+      <div class="kicker"><b>02</b> 45 passes, one picture</div>
+      <h2>What 45 passes show</h2>
+      <p>Umbra imaged this spot 45 times in 2025, from at least six directions, and published every collect as open data. Averaged, the speckle disappears and the buildings appear. We use the average only to show what the radar sees: the goal is one pass, and the models below are scored one collect at a time.</p>
+      <p>Averaging only works if the collects line up. Umbra's images assume the ground is flat, but the valley rises 145 m across the scene, which moves buildings by up to 40 m. A terrain model, plus one small shift per collect fitted on a strip of ground we never score, brings them together.</p>
       <div class="mapnote">On the map: the mean of 45 Umbra looks, same place.</div>
     </section>
 
     <section class="chapter" data-ch="sn6">
       <div class="kicker"><b>03</b> Learning radar</div>
       <h2>On airborne radar, the 2026 recipe wins</h2>
-      <p>The only labelled radar building dataset at this resolution is SpaceNet 6 (Rotterdam, 2020): an aircraft flown for Capella, four polarisations, 0.5 m. Our SpaceNet 2 recipe, trained on it, scores <strong>0.466</strong> with one model on one look. The 2020 winner scored about 0.42 with eight models. Averaging the ~13 overlapping flight strips over each spot brings it to 0.526.</p>
+      <p>The only labelled radar building dataset at this resolution is SpaceNet 6 (Rotterdam, 2020): an aircraft flown for Capella, four polarisations, 0.5 m. Our SpaceNet 2 recipe, trained on it, scores <strong>0.466</strong> with one model on one flight strip. The 2020 winner scored about 0.42 with eight models. Averaging the ~13 overlapping flight strips over each spot brings it to 0.526.</p>
       <div class="chart" id="chartF"></div>
       <details class="table"><summary>Show as table</summary><div class="tablewrap" id="tableF"></div></details>
       <p>Two things stand out. Optical imagery of the same ground still does better (0.689). And nothing learned from photos carries over: SAM 3 scores 0.06 on radar. Satellites record one polarisation, not four, so we retrain with a single channel (0.425) before going to orbit.</p>
@@ -166,25 +166,24 @@ code { font-family: var(--f-mono); font-size: .9em; color: var(--ink); }
     <section class="chapter" data-ch="zeroshot">
       <div class="kicker"><b>04</b> From orbit, straight away</div>
       <h2>Rotterdam from a plane is not Las Vegas from space</h2>
-      <p>Each look is turned so the satellite is at the top, the way the model saw the aircraft's radar. Then the SpaceNet 6 model runs on all 46 looks, and their predictions are averaged.</p>
-      <p>Scored against Overture Maps on held-out 500 m cells, it reaches <strong>0.19</strong>. It finds some warehouses and large commercial buildings (0.30), and almost no houses (0.04). One look alone scores 0.12.</p>
-      <div class="mapnote">On the map: <span class="sw" style="background:var(--zs)"></span>straight-from-SpaceNet-6 footprints, <span class="sw" style="background:var(--ov)"></span>Overture for reference.</div>
+      <p>Each collect is turned so the satellite is at the top, the way the model saw the aircraft's radar, and the SpaceNet 6 model runs on it. Scored against Overture Maps on held-out 500 m cells, one Umbra collect reaches <strong>0.12</strong> (median). It finds some warehouses and large commercial buildings, and almost no houses.</p>
+      <div class="mapnote">On the map: <span class="sw" style="background:var(--zs)"></span>footprints from the SpaceNet 6 model as is (combined over all collects for display), <span class="sw" style="background:var(--ov)"></span>Overture for reference.</div>
     </section>
 
     <section class="chapter" data-ch="adapted">
       <div class="kicker"><b>05</b> Teaching it Las Vegas</div>
-      <h2>Thirty-two minutes of open labels double it</h2>
-      <p>Overture Maps already outlines most buildings here. We fine-tuned the model on Overture outlines from half the cells and scored only the other half. Fused F1 rises to <strong>0.31</strong>, with precision 0.60 and recall 0.21. Large buildings reach 0.45, houses 0.12.</p>
+      <h2>One pass at a time</h2>
+      <p>Overture Maps already outlines most buildings here. We fine-tuned on Overture outlines from half the cells and scored only the other half, one collect at a time. A typical Umbra collect rises to 0.23. A model rebuilt for the single pass reaches <strong>0.27</strong> (median of 13 collects, houses 0.16). It sees the collect in map coordinates, turned satellite-up, with its incidence angle as input and a height head. The best single pass is Capella's: <strong>0.37</strong>, houses 0.35. Capella's image is terrain-corrected and already averaged nine times within the collect.</p>
       <div class="chart" id="chartG"></div>
       <details class="table"><summary>Show as table</summary><div class="tablewrap" id="tableG"></div></details>
-      <p>More looks help up to about 16, then flatten: looks from different directions lean buildings different ways. The best single look is Capella's (0.28). It is terrain-corrected and already averaged nine times on board.</p>
-      <div class="mapnote">On the map: <span class="sw" style="background:var(--sar)"></span>radar footprints after fine-tuning, <span class="sw" style="background:var(--ov)"></span>Overture. This view may include cells used for fine-tuning, so it looks better than the score.</div>
+      <p>Viewing geometry matters as much as the model. East-looking Umbra collects reach 0.26–0.33. The November collects viewing from 128° and 237° reach only 0.10–0.18. In three of four direction pairs the steeper collect beats the shallower one, because there is less layover. Heights from one pass come out within 1.4–2.3 m on average, against 2.0–2.7 m for a constant guess.</p>
+      <div class="mapnote">On the map: <span class="sw" style="background:var(--sar)"></span>fine-tuned radar footprints (combined over all collects for display), <span class="sw" style="background:var(--ov)"></span>Overture. This view may include cells used for fine-tuning, so it looks better than the score.</div>
     </section>
 
     <section class="chapter" data-ch="towers">
       <div class="kicker"><b>06</b> Where it fails</div>
       <h2>The resorts lean too far</h2>
-      <p>The casino towers on the Strip are 100–200 m tall. In radar they lean toward the satellite by hundreds of metres, in a different direction for every look, and averaging smears them. Recall for buildings over 30 m is zero. Finding tall buildings from radar needs explicit geometry, not just a better segmentation model.</p>
+      <p>The casino towers on the Strip are 100–200 m tall. In radar they lean toward the satellite by hundreds of metres, in a different direction for every collect, and averaging smears them. Recall for buildings over 30 m is zero. Finding tall buildings from radar needs explicit geometry, not just a better segmentation model.</p>
       <div class="mapnote">On the map: the Strip resorts. Most <span class="sw" style="background:var(--ov)"></span>Overture outlines have no <span class="sw" style="background:var(--sar)"></span>radar footprint.</div>
     </section>
 
@@ -192,39 +191,39 @@ code { font-family: var(--f-mono); font-size: .9em; color: var(--ink); }
       <div class="kicker"><b>07</b> Why houses fail</div>
       <h2>Not the lean: the looks cancel out</h2>
       <p>Is it layover? For houses, no. A single-storey house here is about 3.6 m tall, so its roof leans only 4–5 m toward the satellite. The houses the model does find sit on their footprints: offsets of 0–2 m along the look direction.</p>
-      <p>The problem is elsewhere. In one look, each house is a clear bright roof, but only 20–30 % of houses get any prediction. Averaged over 45 looks from six directions, each house's bright edges land on different sides and cancel: in the mean image the houses almost vanish. The fused predictions are centred on houses but run together along each row, covering 2.2 houses per outline. So 76 % of houses have the model's attention within 15 m, yet only 2 % come out as a house-shaped footprint.</p>
-      <figure style="margin:14px 0"><img src="img/houses_closeup.jpg" alt="52 houses east of the Strip in four panels: one Capella look and one Umbra look with houses clearly visible, the mean of 45 Umbra looks where they nearly vanish, and the fused building probability running together along each row; Overture outlines in pink." style="width:100%;border-radius:6px;display:block" loading="lazy"><figcaption class="note">Clockwise from top left: one Capella look, one Umbra look, the fused building probability, the 45-look mean. 200 m across; Overture outlines in pink.</figcaption></figure>
-      <p>The fix should use the geometry instead of averaging it away: keep each look separate, tell the model where its satellite was, and combine what it sees after that.</p>
-      <div class="mapnote">On the map: one Umbra look over the same houses, with <span class="sw" style="background:var(--ov)"></span>Overture and <span class="sw" style="background:var(--sar)"></span>radar footprints.</div>
+      <p>The problem is elsewhere. In one collect, each house is a clear bright roof, but only 20–30 % of houses get any prediction. Averaged over 45 collects from six directions, each house's bright edges land on different sides and cancel: in the mean image the houses almost vanish. The fused predictions are centred on houses but run together along each row, covering 2.2 houses per outline. So 76 % of houses have the model's attention within 15 m, yet only 2 % come out as a house-shaped footprint.</p>
+      <figure style="margin:14px 0"><img src="img/houses_closeup.jpg" alt="52 houses east of the Strip in four panels: one Capella collect and one Umbra collect with houses clearly visible, the mean of 45 Umbra collects where they nearly vanish, and the fused building probability running together along each row; Overture outlines in pink." style="width:100%;border-radius:6px;display:block" loading="lazy"><figcaption class="note">Clockwise from top left: one Capella collect, one Umbra collect, the building probability combined over collects, the mean of 45 collects. 200 m across; Overture outlines in pink.</figcaption></figure>
+      <p>The fix should use the geometry instead of averaging it away: keep each collect separate and tell the model where its satellite was.</p>
+      <div class="mapnote">On the map: one Umbra collect over the same houses, with <span class="sw" style="background:var(--ov)"></span>Overture and <span class="sw" style="background:var(--sar)"></span>radar footprints.</div>
     </section>
 
     <section class="chapter" data-ch="geometry">
       <div class="kicker"><b>08</b> Using the geometry</div>
-      <h2>Test heights instead of averaging looks</h2>
-      <p>Layover follows a known rule: a return from height h appears h × cot(incidence) toward the satellite. So the next model keeps every look as its own layer, turned so its satellite is at the top, with a channel giving that look's layover scale. It then sweeps through candidate heights (0 to 40 m). At each height it shifts every look back toward its satellite by exactly that much and checks whether the looks agree. Where they agree, the height is right and a house's bright edges line up instead of cancelling. The output is a footprint plus a height: a simple 3D block model.</p>
-      <p><strong>What happened.</strong> Keeping looks separate was the big win, even before the sweep. A control that turns each look satellite-up, encodes it on its own and averages the <em>features</em>, not the pixels, reaches <strong>0.40</strong>, up from 0.31, and houses almost triple, 0.12 → 0.33. It also estimates the height of the buildings it finds to 0.8 m (median), against 2.8 m for a constant guess. The height sweep itself did not help: footprints fell to 0.36 (houses 0.23), though heights agreed a little better. Given the choice, the model learned to blend across heights rather than pick one, which smears small houses. A run that also added SpaceNet 6 LiDAR heights, bare-earth terrain and hypotheses up to 240 m scored 0.31. It changed too many things at once to say which one hurt. Towers are still never found.</p>
+      <h2>What the viewing geometry is worth</h2>
+      <p>Layover follows a known rule: a return from height h appears h × cot(incidence) toward the satellite. We tried two ways to use it. Across passes, a model keeps every collect as its own layer, turned satellite-up with its layover scale, and sweeps candidate heights (0 to 40 m), checking where the collects agree. Within one pass, the same ingredients come without the sweep: map coordinates, satellite-up, the incidence angle as input, and a height head.</p>
+      <p><strong>What happened.</strong> Across passes, keeping collects separate and combining features, not pixels, reached 0.40 (houses 0.33). The height sweep itself did not help (0.36), and a run adding SpaceNet 6 LiDAR heights and bare-earth terrain scored 0.31. Combining passes is not the goal here, though. Within one pass, the same ingredients lifted a typical collect from 0.23 to <strong>0.27</strong> and Capella to <strong>0.37</strong> (chapter 05). Towers are still never found.</p>
       <ul class="facts">
-        <li><span class="v">0.40</span><span>keep looks separate, fuse features (houses 0.33)</span></li>
-        <li><span class="v">0.36</span><span>plus the height sweep (houses 0.23)</span></li>
-        <li><span class="v">0.31</span><span>the earlier pixel average, and the everything-combined run</span></li>
+        <li><span class="v">0.37</span><span>one Capella pass, single-pass model (houses 0.35)</span></li>
+        <li><span class="v">0.27</span><span>one Umbra pass, median of 12 collects (houses 0.16)</span></li>
+        <li><span class="v">0.40</span><span>side result: many passes combined, features kept per collect</span></li>
       </ul>
-      <p><strong>Is this new?</strong> The pieces are known; we found no one who combines them. A Munich group fuses two opposite looks in a network, cutting height error from 4.4 m to 3.5 m, and gives a transformer each view's look angle. Two views help there and a third adds nothing, like our plateau at 16. Optical satellite stereo tests height planes the same way; ours is the radar version. Older multi-aspect work fused per-look edges by hand. Physics-based "radar NeRFs" fit a 3D model to many views. What seems new is the layover sweep inside a learned network, over dozens of looks, trained on open map data instead of LiDAR. That rests on about ten searches, in English only.</p>
+      <p><strong>Is this new?</strong> The pieces are known; we found no one who combines them. A Munich group fuses two opposite passes in a network, cutting height error from 4.4 m to 3.5 m, and gives a transformer each view's look angle. Two views help there and a third adds nothing, like our plateau at 16. Optical satellite stereo tests height planes the same way; ours is the radar version. Older multi-aspect work fused per-pass edges by hand. Physics-based "radar NeRFs" fit a 3D model to many views. What seems new is the layover sweep inside a learned network, over dozens of passes, trained on open map data instead of LiDAR. That rests on about ten searches, in English only.</p>
       <ul class="facts">
-        <li><span class="v">2 views</span><span><a href="https://isprs-annals.copernicus.org/articles/X-2-2024/193/2024/isprs-annals-X-2-2024-193-2024.pdf" target="_blank" rel="noopener">Recla &amp; Schmitt 2024</a>: opposite TerraSAR-X looks, height error 3.5 m vs 4.4 m</span></li>
+        <li><span class="v">2 views</span><span><a href="https://isprs-annals.copernicus.org/articles/X-2-2024/193/2024/isprs-annals-X-2-2024-193-2024.pdf" target="_blank" rel="noopener">Recla &amp; Schmitt 2024</a>: opposite TerraSAR-X passes, height error 3.5 m vs 4.4 m</span></li>
         <li><span class="v">angles</span><span><a href="https://arxiv.org/pdf/2504.08441" target="_blank" rel="noopener">SARFormer 2025</a>: each view's azimuth and incidence given to a transformer; a third view adds nothing</span></li>
         <li><span class="v">sweep</span><span><a href="https://ar5iv.labs.arxiv.org/html/2109.11121" target="_blank" rel="noopener">SatMVS 2021</a>: optical satellite stereo over height planes</span></li>
         <li><span class="v">towers</span><span><a href="https://arxiv.org/pdf/2111.09460" target="_blank" rel="noopener">Sun et al. 2022</a>: height from layover length, given a footprint</span></li>
         <li><span class="v">3D</span><span><a href="https://arxiv.org/html/2307.05087v1" target="_blank" rel="noopener">SAR-NeRF</a>, <a href="https://ar5iv.labs.arxiv.org/html/2312.12961" target="_blank" rel="noopener">Radar Fields</a>, <a href="https://arxiv.org/pdf/2502.10492" target="_blank" rel="noopener">inverse rendering 2025</a>: physics-based fits to many views</span></li>
       </ul>
-      <div class="mapnote">On the map: one Umbra look. The full related-work table is in the README (section 8d).</div>
+      <div class="mapnote">On the map: one Umbra collect. The full related-work table is in the README (section 8d).</div>
     </section>
 
     <section class="chapter" data-ch="optical">
       <div class="kicker"><b>09</b> Against optical</div>
       <h2>Half of optical, on the same ground</h2>
-      <p>Where Capella's look overlaps the WorldView-3 optical strip, the two can be compared directly. Our optical footprints score <strong>0.64</strong> against Overture. One adapted Capella look scores 0.29. The images span 2015 to 2026, so some disagreement is real change.</p>
+      <p>Where Capella's look overlaps the WorldView-3 optical strip, the two can be compared directly. Our optical footprints score <strong>0.64</strong> against Overture. One Capella collect scores 0.29 with the adapted model. The images span 2015 to 2026, so some disagreement is real change.</p>
       <ul class="facts">
-        <li><span class="v">0.29</span><span>one adapted Capella radar look</span></li>
+        <li><span class="v">0.29</span><span>one Capella radar collect (adapted model)</span></li>
         <li><span class="v">0.64</span><span>optical footprints from WorldView-3 (2015), the SpaceNet 2 model</span></li>
       </ul>
       <div class="mapnote">On the map: the optical image with <span class="sw" style="background:var(--accent)"></span>optical footprints and <span class="sw" style="background:var(--sar)"></span>radar footprints.</div>
@@ -236,7 +235,8 @@ code { font-family: var(--f-mono); font-size: .9em; color: var(--ink); }
       <p>Radar: <a href="https://registry.opendata.aws/umbra-open-data/" target="_blank" rel="noopener">Umbra Open Data</a> and <a href="https://registry.opendata.aws/capella_opendata/" target="_blank" rel="noopener">Capella Space Open Data</a>. The 3,324 radar footprints are config <code>sar</code> of <a href="https://huggingface.co/datasets/Rootkit29/vegas-wv3-building-footprints" target="_blank" rel="noopener">Rootkit29/vegas-wv3-building-footprints</a>. Code and the full write-up are sections 8c and 8d of <a href="https://github.com/dlindenbaum/Spacenet-Speedrun" target="_blank" rel="noopener">github.com/dlindenbaum/Spacenet-Speedrun</a>.</p>
       <div class="stats">
         <div class="stat"><div class="n">≈ $19</div><div class="l">SpaceNet 6: radar models, ablations and multi-look fusion</div></div>
-        <div class="stat"><div class="n">≈ $15</div><div class="l">46 looks from orbit: inference, registration, fine-tuning, scoring</div></div>
+        <div class="stat"><div class="n">≈ $15</div><div class="l">46 collects from orbit: inference, registration, fine-tuning, scoring</div></div>
+        <div class="stat"><div class="n">≈ $18</div><div class="l">geometry experiments: the single-pass model and combining collects</div></div>
       </div>
       <p>All compute ran on Hugging Face Jobs. The work was done by Claude (Claude Code).</p>
     </section>
@@ -244,7 +244,7 @@ code { font-family: var(--f-mono); font-size: .9em; color: var(--ink); }
     <section class="chapter" data-ch="explore">
       <div class="kicker"><b>11</b> Explore</div>
       <h2>Your turn</h2>
-      <p>Switch between one look, 45 looks, Capella and the optical image, and toggle the footprint layers. Hover any building for its details.</p>
+      <p>Switch between one Umbra collect, the mean of 45 collects, one Capella collect and the optical image, and toggle the footprint layers. Hover any building for its details.</p>
       <div class="cta">
         <button type="button" data-fly="west">West of the Strip</button>
         <button type="button" data-fly="strip">The resorts</button>
@@ -261,15 +261,15 @@ code { font-family: var(--f-mono); font-size: .9em; color: var(--ink); }
       <h3>Layers <button type="button" id="panelToggle" aria-expanded="true">Hide</button></h3>
       <div class="body">
         <div class="grp">Image</div>
-        <label><input type="radio" name="img" value="mean" id="I-mean" checked><span class="sw" style="background:linear-gradient(135deg,#e0e0e0,#3a3a3a)"></span>Umbra, 45 looks<span class="cnt">2025</span></label>
-        <label><input type="radio" name="img" value="single" id="I-single"><span class="sw" style="background:linear-gradient(135deg,#9a9a9a,#1a1a1a)"></span>Umbra, one look<span class="cnt">2025</span></label>
-        <label><input type="radio" name="img" value="capella" id="I-capella"><span class="sw" style="background:linear-gradient(135deg,#cfcfcf,#2a2a2a)"></span>Capella, one look<span class="cnt">2023</span></label>
+        <label><input type="radio" name="img" value="mean" id="I-mean" checked><span class="sw" style="background:linear-gradient(135deg,#e0e0e0,#3a3a3a)"></span>Umbra, mean of 45 collects<span class="cnt">2025</span></label>
+        <label><input type="radio" name="img" value="single" id="I-single"><span class="sw" style="background:linear-gradient(135deg,#9a9a9a,#1a1a1a)"></span>Umbra, one collect<span class="cnt">2025</span></label>
+        <label><input type="radio" name="img" value="capella" id="I-capella"><span class="sw" style="background:linear-gradient(135deg,#cfcfcf,#2a2a2a)"></span>Capella, one collect<span class="cnt">2023</span></label>
         <label><input type="radio" name="img" value="wv3" id="I-wv3"><span class="sw" style="background:linear-gradient(135deg,#7a6450,#3b4a3e)"></span>Optical WorldView-3<span class="cnt">2015</span></label>
         <label><input type="radio" name="img" value="none" id="I-none"><span class="sw"></span>No image</label>
         <div class="grp">Footprints</div>
         <label><input type="checkbox" id="L-overture"><span class="sw" style="border:1.5px solid var(--ov)"></span>Overture<span class="cnt" id="C-overture"></span></label>
-        <label><input type="checkbox" id="L-adapted"><span class="sw" style="background:var(--sar)"></span>Radar, fine-tuned<span class="cnt" id="C-adapted"></span></label>
-        <label><input type="checkbox" id="L-zeroshot"><span class="sw" style="background:var(--zs)"></span>Radar, from SpaceNet 6<span class="cnt" id="C-zeroshot"></span></label>
+        <label><input type="checkbox" id="L-adapted"><span class="sw" style="background:var(--sar)"></span>Radar, fine-tuned (all collects)<span class="cnt" id="C-adapted"></span></label>
+        <label><input type="checkbox" id="L-zeroshot"><span class="sw" style="background:var(--zs)"></span>Radar, SpaceNet 6 as is (all collects)<span class="cnt" id="C-zeroshot"></span></label>
         <label><input type="checkbox" id="L-optical"><span class="sw" style="background:var(--accent)"></span>Optical footprints<span class="cnt" id="C-optical"></span></label>
       </div>
     </div>
@@ -435,7 +435,7 @@ code { font-family: var(--f-mono); font-size: .9em; color: var(--ink); }
     const i = info.index;
     const area = (v) => (v >= 255 ? "≥ 2,550" : (v * 10).toLocaleString()) + " m²";
     let html = "";
-    if (name === "adapted" || name === "zeroshot") html = `<b>Radar footprint${name === "adapted" ? ", fine-tuned" : ", from SpaceNet 6"}</b>Confidence <span>${(d.attrs.conf[i] / 255).toFixed(2)}</span><br>Looks fused <span>${d.attrs.looks[i]}</span><br>Area <span>${area(d.attrs.area[i])}</span>`;
+    if (name === "adapted" || name === "zeroshot") html = `<b>Radar footprint${name === "adapted" ? ", fine-tuned" : ", from SpaceNet 6"}</b>Confidence <span>${(d.attrs.conf[i] / 255).toFixed(2)}</span><br>Collects combined <span>${d.attrs.looks[i]}</span><br>Area <span>${area(d.attrs.area[i])}</span>`;
     else if (name === "optical") html = `<b>Optical footprint</b>WorldView-3, 2015<br>Confidence <span>${(d.attrs.conf[i] / 255).toFixed(2)}</span><br>Area <span>${area(d.attrs.area[i])}</span>`;
     else if (name === "overture") html = `<b>Overture building</b>${d.attrs.src[i] === 0 ? "OpenStreetMap" : "Microsoft ML Buildings"}`;
     tipEl.innerHTML = html; tipEl.hidden = false;
@@ -542,38 +542,40 @@ code { font-family: var(--f-mono); font-size: .9em; color: var(--ink); }
     host.innerHTML = `<table><thead><tr>${head.map((h) => `<th>${h}</th>`).join("")}</tr></thead><tbody>${rows.map((r) => `<tr>${r.map((c, i) => `<td class="${i ? "num" : ""}">${c}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
   }
 
-  // G: F1 vs number of radar looks fused (Vegas, test cells)
+  // G: single pass, F1 per collect: adapted model vs single-pass model
   (function () {
     const host = document.getElementById("chartG");
     if (!host) return;
-    const K = [1, 2, 4, 8, 16, 32, 45];
-    const Z = [0.116, 0.144, 0.155, 0.184, 0.199, 0.193, 0.186], A = [0.204, 0.255, 0.247, 0.296, 0.297, 0.300, 0.304];
-    const SARC = css.getPropertyValue("--sar").trim(), ZSC = css.getPropertyValue("--zs").trim();
-    legend(host, [[SARC, "fine-tuned with Overture labels"], [ZSC, "SpaceNet 6 model as is"], [C.s4, "optical footprints, same city"]]);
-    const w = 420, h = 210, x0 = 44, x1 = w - 16, y0 = 10, y1 = h - 30, lo = 0, hi = 0.7;
-    const X = (k) => x0 + Math.log2(k) / Math.log2(45) * (x1 - x0), Y = (v) => y1 - (v - lo) / (hi - lo) * (y1 - y0);
-    const svg = el("svg", { viewBox: `0 0 ${w} ${h}`, role: "img", "aria-label": "F1 against number of radar looks fused" }, host);
-    const g = el("g", { class: "grid" }, svg);
-    [0, 0.2, 0.4, 0.6].forEach((t) => { el("line", { x1: x0, x2: x1, y1: Y(t), y2: Y(t) }, g); el("text", { x: x0 - 6, y: Y(t) + 4, "text-anchor": "end" }, g).textContent = t.toFixed(1); });
-    K.forEach((k) => { el("text", { x: X(k), y: y1 + 14, "text-anchor": "middle" }, g).textContent = k; });
-    el("text", { x: (x0 + x1) / 2, y: y1 + 27, "text-anchor": "middle" }, g).textContent = "radar looks fused";
-    el("line", { x1: x0, x2: x1, y1: Y(0.635), y2: Y(0.635), stroke: C.s4, "stroke-dasharray": "4 3", "stroke-width": 1.5 }, svg);
-    el("text", { x: x1, y: Y(0.635) - 5, "text-anchor": "end", class: "v" }, svg).textContent = "optical 0.64";
-    [[Z, ZSC, "SpaceNet 6 model as is"], [A, SARC, "fine-tuned"]].forEach(([vals, col, name]) => {
-      el("polyline", { points: K.map((k, i) => `${X(k)},${Y(vals[i])}`).join(" "), fill: "none", stroke: col, "stroke-width": 2 }, svg);
-      K.forEach((k, i) => el("circle", { cx: X(k), cy: Y(vals[i]), r: 4, fill: col, stroke: "var(--ground)", "stroke-width": 2, "data-tip": `${k} look${k > 1 ? "s" : ""} · ${name}<br>F1 <span>${fmt(vals[i])}</span>` }, svg));
+    const R = [
+      ["Capella 336° / 29°", 0.330, 0.372], ["Umbra 258° / 45°", 0.321, 0.333], ["Umbra 100° / 38°", 0.308, 0.334],
+      ["Umbra 101° / 37°", 0.275, 0.329], ["Umbra 77° / 45°", 0.289, 0.324], ["Umbra 77° / 34°", 0.227, 0.283],
+      ["Umbra 86° / 44°", 0.204, 0.265], ["Umbra 91° / 32°", 0.183, 0.255], ["Umbra 249° / 31°", 0.203, 0.251],
+      ["Umbra 296° / 39°", 0.238, 0.225], ["Umbra 298° / 43°", 0.230, 0.221], ["Umbra 237° / 43°", 0.156, 0.180],
+      ["Umbra 128° / 40°", 0.100, 0.097]];
+    const SARC = css.getPropertyValue("--sar").trim();
+    legend(host, [[SARC, "single-pass model"], [C.s4, "adapted single-look model"]]);
+    const w = 420, lw = 120, rh = 20, h = R.length * rh + 24, max = 0.4, x0 = lw, x1 = w - 40;
+    const X = (v) => x0 + (v / max) * (x1 - x0);
+    const svg = el("svg", { viewBox: `0 0 ${w} ${h}`, role: "img", "aria-label": "Single-pass F1 per collect" }, host);
+    axis(svg, x0, x1, 0, R.length * rh, max, [0, 0.1, 0.2, 0.3, 0.4]);
+    R.forEach(([n, a, b], i) => {
+      const y = i * rh + 10;
+      el("text", { x: lw - 8, y: y + 4, "text-anchor": "end" }, svg).textContent = n;
+      el("line", { x1: X(Math.min(a, b)), x2: X(Math.max(a, b)), y1: y, y2: y, stroke: C.rule, "stroke-width": 2 }, svg);
+      el("circle", { cx: X(a), cy: y, r: 4, fill: C.s4, stroke: "var(--ground)", "stroke-width": 2, "data-tip": `${n} · adapted<br>F1 <span>${fmt(a)}</span>` }, svg);
+      el("circle", { cx: X(b), cy: y, r: 4.5, fill: SARC, stroke: "var(--ground)", "stroke-width": 2, "data-tip": `${n} · single-pass model<br>F1 <span>${fmt(b)}</span>` }, svg);
     });
     bindTips(svg);
-    const note = document.createElement("div"); note.className = "note"; note.textContent = "F1 at IoU ≥ 0.5 against Overture, buildings ≥ 20 m², on held-out 500 m test cells (17 km², 1,341 buildings). One look: median over the Umbra collects. Fused: random subsets, mean of 3 draws. The optical line is our WorldView-3 footprints on nearby ground inside the strip.";
+    const note = document.createElement("div"); note.className = "note"; note.textContent = "One collect each: F1 at IoU ≥ 0.5 against Overture, buildings ≥ 20 m², on held-out 500 m test cells the collect covers. Labels: satellite azimuth / incidence. Capella is scored on its own footprint.";
     host.appendChild(note);
-    table(document.getElementById("tableG"), ["Looks fused", "SpaceNet 6 model as is", "Fine-tuned"], K.map((k, i) => [k, fmt(Z[i]), fmt(A[i])]));
+    table(document.getElementById("tableG"), ["Collect", "Adapted", "Single-pass model"], R.map(([n, a, b]) => [n, fmt(a), fmt(b)]));
   })();
 
   // F: SpaceNet 6 SAR, horizontal bars
   const F = [
     ["Optical model, same tiles", 0.689, "s4"], ["2020 winner (official test)", 0.42, "s2"], ["2020 baseline (official test)", 0.21, "s2"],
-    ["SAR, 2 models + multi-look fusion", 0.526, "s1"], ["SAR, 1 model, one look", 0.466, "s1"], ["SAR, single polarisation, fused", 0.483, "s1"],
-    ["SAR, single polarisation, one look", 0.425, "s1"], ["SAM 3 \"building\" on SAR", 0.061, "s3"], ["Optical model applied to SAR", 0.001, "s3"],
+    ["SAR, 2 models + overlapping strips fused", 0.526, "s1"], ["SAR, 1 model, one strip", 0.466, "s1"], ["SAR, single polarisation, fused", 0.483, "s1"],
+    ["SAR, single polarisation, one strip", 0.425, "s1"], ["SAM 3 \"building\" on SAR", 0.061, "s3"], ["Optical model applied to SAR", 0.001, "s3"],
   ];
   (function () {
     const host = document.getElementById("chartF");

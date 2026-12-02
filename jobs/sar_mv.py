@@ -645,7 +645,7 @@ def cmd_eval(args):
                 cy, cx = wy + CORE // 2, wx + CORE // 2
                 if not evalm[wy:wy + CORE, wx:wx + CORE].any():
                     continue
-                cov = stack.covering(cy + G0[0], cx + G0[1], 0)
+                cov = [n_ for n_ in stack.covering(cy + G0[0], cx + G0[1], 0) if keep(n_)]
                 if args.k_eval:
                     cov = cov[:args.k_eval]
                 if not cov:
@@ -675,14 +675,18 @@ def cmd_eval(args):
         off = (G0[0] + y0, G0[1] + x0)
 
         def locate(polys):
+            """Centroid pixels relative to the evaluation bbox, clipped for indexing, plus whether the centroid is
+            really inside the bbox (clipping alone would count buildings outside it on the bbox edge)."""
             cy = np.array([p.centroid.y for p in polys])
             cx = np.array([p.centroid.x for p in polys])
-            return (np.clip(((GY1 - cy) / RES).astype(int) - off[0], 0, E.shape[0] - 1),
-                    np.clip(((cx - GX0) / RES).astype(int) - off[1], 0, E.shape[1] - 1))
+            r = ((GY1 - cy) / RES).astype(int) - off[0]
+            c = ((cx - GX0) / RES).astype(int) - off[1]
+            inside = (r >= 0) & (r < E.shape[0]) & (c >= 0) & (c < E.shape[1])
+            return np.clip(r, 0, E.shape[0] - 1), np.clip(c, 0, E.shape[1] - 1), inside
 
         gtk = [(g, h) for g, h in zip(gt_all, gt_h) if g.area >= 20]
-        gr, gc = locate([g for g, _ in gtk])
-        ine = E[gr, gc]
+        gr, gc, gin = locate([g for g, _ in gtk])
+        ine = E[gr, gc] & gin
         gt_e = [gtk[i][0] for i in np.where(ine)[0]]
         gt_he = np.array([gtk[i][1] if gtk[i][1] is not None else np.nan for i in np.where(ine)[0]], np.float32)
         gt_area = np.array([g.area for g in gt_e])
@@ -700,7 +704,7 @@ def cmd_eval(args):
         def evaluate(polys):
             polys = [p for p in polys if p.area >= 20]
             gh, ph = FU.match_detail(gt_e, polys)
-            pr, pc = locate(polys) if polys else (np.zeros(0, int), np.zeros(0, int))
+            pr, pc, _ = locate(polys) if polys else (np.zeros(0, int), np.zeros(0, int), None)
             pcell = ((pr + y0) // CELL) * 1000 + (pc + x0) // CELL
             prole = np.array([role_of(int(c)) for c in pcell])
             pstr = np.array([stratum(c) for c in pcell])

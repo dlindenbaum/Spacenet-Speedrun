@@ -147,6 +147,10 @@ def main():
     vec_layer("optical", g, {"conf": np.clip(g.confidence.values * 255, 0, 255).astype(np.uint8),
                              "area": np.clip(np.round(g.area_m2.values / 10), 0, 255).astype(np.uint8)})
     (out / "manifest.json").write_text(json.dumps(man))
+    fig = Path("results/sar_vegas/houses_closeup.jpg")
+    if fig.exists():
+        (out / "img").mkdir(exist_ok=True)
+        shutil.copy(fig, out / "img/houses_closeup.jpg")
     (out / "vendor/deck.gl-9.1.12.min.js").write_bytes(urllib.request.urlopen(DECK, timeout=120).read())
     body = Path("sar_story/index.html").read_text().replace(DECK, "vendor/deck.gl-9.1.12.min.js")
     (out / "index.html").write_text(body)

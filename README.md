@@ -870,6 +870,35 @@ By height: buildings under 6 m 0.20, 6–12 m 0.37, 12–30 m 0.31, and above 30
 * **Resort towers are never found** (recall 0 above 30 m, both models). Their layover reaches hundreds of metres in
   a different direction for every look. Footprints of tall buildings from SAR need explicit geometry, not a
   segmentation model.
+**Why houses fail: not layover** (`scripts/sar_house_diagnostic.py`, `results/sar_vegas/house_diagnostic.json`).
+The sample is 413 houses (< 300 m², median 207 m² and 3.6 m tall) in the held-out residential test cells.
+
+* **Layover is small and already handled.** A 3.6 m roof leans only 4–5 m toward the satellite at Umbra's 38–41°.
+  The houses the model finds sit on their footprints:
+
+  | Single look (adapted) | Houses found (IoU ≥ 0.1) | IoU ≥ 0.5 | Offset toward satellite | Roof layover expected |
+  |---|---|---|---|---|
+  | Capella, 29° | 74 | 30 | −0.5 m | 10.3 m |
+  | Umbra, 38° | 133 | 39 | +2.3 m | 5.3 m |
+  | Umbra, 41° | 128 | 24 | +0.2 m | 4.3 m |
+
+  * The model learned on SpaceNet 6 to draw the wall base, not the leaning roof.
+  * House F1 barely depends on incidence: 0.08 at 30–36°, 0.11–0.12 at 36–46°.
+* **Most houses are never detected in a single look:** only 20–30 % get any prediction.
+* **Averaging across look directions erases houses.** A house's bright edges come from a different side in each
+  direction. In the 45-look mean they nearly vanish, while big flat roofs survive (image below). That is why fusion
+  helps large buildings far more than houses.
+* **Fused predictions merge neighbours.**
+  * The fused map puts probability > 0.5 within 15 m of 76 % of houses.
+  * But the polygons drawn from it cover 2.2 houses each (median 877 m²).
+  * Only 2 % of houses match at IoU ≥ 0.5 (23 % at ≥ 0.1, 39 % any overlap). Large buildings match at 50 %.
+
+![Houses in Capella, one Umbra look, the 45-look mean and the fused probability](results/sar_vegas/houses_closeup.jpg)
+
+*52 houses east of the Strip (200 m), Overture outlines in pink. Clockwise from top left: one Capella look, one Umbra
+look, the fused building probability, and the 45-look mean. Each house is a clear bright roof in a single look and
+almost gone in the mean; the probability is centred on houses but runs together along each row.*
+
 * **Product:** `vegas_sar_buildings.parquet`, 3,324 footprints over 42 km², with confidence and the number of
   looks fused (median 13). It is published next to the optical footprints in
   [Rootkit29/vegas-wv3-building-footprints](https://huggingface.co/datasets/Rootkit29/vegas-wv3-building-footprints)
@@ -1013,7 +1042,7 @@ as a public Hugging Face dataset:
   * It covers one Umbra look, the 45-look mean and the Capella look, with the WorldView-3 tiles where they overlap.
   * Footprint layers: radar fine-tuned (3,324) and as-is from SpaceNet 6 (2,751), Overture (27k) and the optical
     footprints (8.9k).
-  * Nine chapters, from "what radar sees" to the comparison with optical.
+  * Ten chapters, from "what radar sees" through why houses fail to the comparison with optical.
   * `scripts/build_sar_space.py` builds and uploads it from `jobs/sar_vegas_fuse.py`'s outputs (27 MB).
 
 ### 12. Cross-check: GEO-Bench-2

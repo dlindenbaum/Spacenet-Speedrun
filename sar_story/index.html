@@ -26,7 +26,7 @@
   --gt: #f2c230;          /* SpaceNet labels on the map */
   --ov: #ff7ab6;          /* Overture on the map */
   --sar: #ff8f3a;         /* radar footprints, adapted */
-  --zs: #b388ff;          /* radar footprints, zero-shot */
+  --zs: #6fb6ff;          /* radar footprints, zero-shot */
   --f-display: "IBM Plex Sans Condensed", "Arial Narrow", "Roboto Condensed", system-ui, sans-serif;
   --f-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
   --f-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
@@ -188,8 +188,18 @@ code { font-family: var(--f-mono); font-size: .9em; color: var(--ink); }
       <div class="mapnote">On the map: the Strip resorts. Most <span class="sw" style="background:var(--ov)"></span>Overture outlines have no <span class="sw" style="background:var(--sar)"></span>radar footprint.</div>
     </section>
 
+    <section class="chapter" data-ch="houses">
+      <div class="kicker"><b>07</b> Why houses fail</div>
+      <h2>Not the lean: the looks cancel out</h2>
+      <p>Is it layover? For houses, no. A single-storey house here is about 3.6 m tall, so its roof leans only 4–5 m toward the satellite. The houses the model does find sit on their footprints: offsets of 0–2 m along the look direction.</p>
+      <p>The problem is elsewhere. In one look, each house is a clear bright roof, but only 20–30 % of houses get any prediction. Averaged over 45 looks from six directions, each house's bright edges land on different sides and cancel: in the mean image the houses almost vanish. The fused predictions are centred on houses but run together along each row, covering 2.2 houses per outline. So 76 % of houses have the model's attention within 15 m, yet only 2 % come out as a house-shaped footprint.</p>
+      <figure style="margin:14px 0"><img src="img/houses_closeup.jpg" alt="52 houses east of the Strip in four panels: one Capella look and one Umbra look with houses clearly visible, the mean of 45 Umbra looks where they nearly vanish, and the fused building probability running together along each row; Overture outlines in pink." style="width:100%;border-radius:6px;display:block" loading="lazy"><figcaption class="note">Clockwise from top left: one Capella look, one Umbra look, the fused building probability, the 45-look mean. 200 m across; Overture outlines in pink.</figcaption></figure>
+      <p>The fix should use the geometry instead of averaging it away: keep each look separate, tell the model where its satellite was, and combine what it sees after that.</p>
+      <div class="mapnote">On the map: one Umbra look over the same houses, with <span class="sw" style="background:var(--ov)"></span>Overture and <span class="sw" style="background:var(--sar)"></span>radar footprints.</div>
+    </section>
+
     <section class="chapter" data-ch="optical">
-      <div class="kicker"><b>07</b> Against optical</div>
+      <div class="kicker"><b>08</b> Against optical</div>
       <h2>Half of optical, on the same ground</h2>
       <p>Where Capella's look overlaps the WorldView-3 optical strip, the two can be compared directly. Our optical footprints score <strong>0.64</strong> against Overture. One adapted Capella look scores 0.29. The images span 2015 to 2026, so some disagreement is real change.</p>
       <ul class="facts">
@@ -200,7 +210,7 @@ code { font-family: var(--f-mono); font-size: .9em; color: var(--ink); }
     </section>
 
     <section class="chapter" data-ch="howto">
-      <div class="kicker"><b>08</b> Data, code and cost</div>
+      <div class="kicker"><b>09</b> Data, code and cost</div>
       <h2>Everything is open</h2>
       <p>Radar: <a href="https://registry.opendata.aws/umbra-open-data/" target="_blank" rel="noopener">Umbra Open Data</a> and <a href="https://registry.opendata.aws/capella_opendata/" target="_blank" rel="noopener">Capella Space Open Data</a>. The 3,324 radar footprints are config <code>sar</code> of <a href="https://huggingface.co/datasets/Rootkit29/vegas-wv3-building-footprints" target="_blank" rel="noopener">Rootkit29/vegas-wv3-building-footprints</a>. Code and the full write-up are sections 8c and 8d of <a href="https://github.com/dlindenbaum/Spacenet-Speedrun" target="_blank" rel="noopener">github.com/dlindenbaum/Spacenet-Speedrun</a>.</p>
       <div class="stats">
@@ -211,7 +221,7 @@ code { font-family: var(--f-mono); font-size: .9em; color: var(--ink); }
     </section>
 
     <section class="chapter" data-ch="explore">
-      <div class="kicker"><b>09</b> Explore</div>
+      <div class="kicker"><b>10</b> Explore</div>
       <h2>Your turn</h2>
       <p>Switch between one look, 45 looks, Capella and the optical image, and toggle the footprint layers. Hover any building for its details.</p>
       <div class="cta">
@@ -261,7 +271,7 @@ code { font-family: var(--f-mono); font-size: .9em; color: var(--ink); }
   const UNIT = man.unit_deg;
   const [W, S, E, N] = man.bounds;
   const hex = (h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
-  const COL = { overture: hex("#ff7ab6"), overture_ms: hex("#c9a4ff"), adapted: hex("#ff8f3a"), zeroshot: hex("#b388ff"), optical: hex("#3fd0ad") };
+  const COL = { overture: hex("#ff7ab6"), overture_ms: hex("#c9a4ff"), adapted: hex("#ff8f3a"), zeroshot: hex("#6fb6ff"), optical: hex("#3fd0ad") };
   for (const k of Object.keys(man.layers)) { const el = $("C-" + k); if (el) el.textContent = man.layers[k].n.toLocaleString(); }
 
   const state = {
@@ -275,6 +285,7 @@ code { font-family: var(--f-mono); font-size: .9em; color: var(--ink); }
     west: { longitude: P.west.center[0], latitude: P.west.center[1], zoom: P.west.zoom },
     strip: { longitude: P.strip.center[0], latitude: P.strip.center[1], zoom: P.strip.zoom },
     overlap: { longitude: P.overlap.center[0], latitude: P.overlap.center[1], zoom: P.overlap.zoom },
+    houses: { longitude: -115.1631, latitude: 36.1055, zoom: 16.9 },
   };
   const CHAPTERS = {
     speckle:  { view: "west",    image: "single",  layers: {} },
@@ -283,6 +294,7 @@ code { font-family: var(--f-mono); font-size: .9em; color: var(--ink); }
     zeroshot: { view: "west",    image: "mean",    layers: { overture: true, zeroshot: true } },
     adapted:  { view: "west",    image: "mean",    layers: { overture: true, adapted: true } },
     towers:   { view: "strip",   image: "mean",    layers: { overture: true, adapted: true } },
+    houses:   { view: "houses",  image: "single",  layers: { overture: true, adapted: true } },
     optical:  { view: "overlap", image: "wv3",     layers: { optical: true, adapted: true } },
     howto:    { view: "area",    image: "mean",    layers: { adapted: true } },
     explore:  { view: null },

@@ -1,0 +1,81 @@
+{
+ "AOI_2_Vegas": {
+  "precision": 0.855,
+  "recall": 0.8007,
+  "f1": 0.8269,
+  "tp": 8701,
+  "fp": 1476,
+  "fn": 2166
+ },
+ "AOI_3_Paris": {
+  "precision": 0.7032,
+  "recall": 0.6505,
+  "f1": 0.6759,
+  "tp": 834,
+  "fp": 352,
+  "fn": 448
+ },
+ "AOI_4_Shanghai": {
+  "precision": 0.5895,
+  "recall": 0.5498,
+  "f1": 0.569,
+  "tp": 3649,
+  "fp": 2541,
+  "fn": 2988
+ },
+ "AOI_5_Khartoum": {
+  "precision": 0.4987,
+  "recall": 0.3777,
+  "f1": 0.4299,
+  "tp": 783,
+  "fp": 787,
+  "fn": 1290
+ },
+ "overall_f1": 0.6254,
+ "postproc": {
+  "t_mask": 0.4,
+  "t_seed": 0.8,
+  "min_seed": 100
+ },
+ "tune_score": {
+  "AOI_2_Vegas": {
+   "precision": 0.8495,
+   "recall": 0.8016,
+   "f1": 0.8249,
+   "tp": 4013,
+   "fp": 711,
+   "fn": 993
+  },
+  "AOI_3_Paris": {
+   "precision": 0.7006,
+   "recall": 0.6331,
+   "f1": 0.6652,
+   "tp": 585,
+   "fp": 250,
+   "fn": 339
+  },
+  "AOI_4_Shanghai": {
+   "precision": 0.609,
+   "recall": 0.5557,
+   "f1": 0.5811,
+   "tp": 1900,
+   "fp": 1220,
+   "fn": 1519
+  },
+  "AOI_5_Khartoum": {
+   "precision": 0.5,
+   "recall": 0.3856,
+   "f1": 0.4354,
+   "tp": 438,
+   "fp": 438,
+   "fn": 698
+  },
+  "overall_f1": 0.6267
+ },
+ "encoder": "clay",
+ "arch": "Unet",
+ "steps": 20000,
+ "n_train": 9041,
+ "subset_seed": null,
+ "wall_minutes": 402.3
+}

@@ -3,7 +3,7 @@
 # dependencies = [
 #   "torch>=2.4", "torchvision", "timm>=1.0.9", "segmentation-models-pytorch>=0.4",
 #   "opencv-python-headless", "shapely>=2", "scikit-image", "pandas", "numpy",
-#   "tqdm", "pillow",
+#   "tqdm", "pillow", "huggingface_hub",
 # ]
 # ///
 """Supervised SpaceNet-2 building footprint model, run on Hugging Face Jobs.
@@ -167,6 +167,182 @@ class DinoUNet(torch.nn.Module):
         return self.d1(torch.cat([up(y, x), x], 1))
 
 
+# ---- Clay v1.5 (made-with-clay/Clay, Apache-2.0), the encoder GeoNeMo's Clay pack serves. The encoder is
+# vendored from github.com/Clay-foundation/model (claymodel/model.py, backbone.py, factory.py, utils.py) without
+# the MAE masking, so checkpoint keys load strictly and the `claymodel` package (lightning, wandb, ...) isn't needed.
+CLAY_RGB = dict(  # Clay's `linz` platform: 0.5 m aerial RGB, 0-255, the closest of its sensors to 0.3 m WV-3 PS-RGB
+    mean=[89.96, 99.46, 89.51], std=[41.83, 36.96, 31.45], waves=[0.635, 0.555, 0.465])
+
+
+def _clay_posemb_1d(waves, dim, temperature=10000):
+    omega = 1.0 / temperature ** (torch.arange(dim // 2, device=waves.device) / (dim // 2 - 1))
+    w = waves[:, None] * omega[None]
+    return torch.cat((w.sin(), w.cos()), 1)
+
+
+def _clay_posemb_2d(h, w, dim, gsd, temperature=10000):
+    y, x = torch.meshgrid(torch.arange(h), torch.arange(w), indexing="ij")
+    omega = torch.arange(dim // 4) / (dim // 4 - 1)
+    omega = 1.0 / (temperature ** (2 * omega / dim)) * gsd  # as upstream (posemb_sincos_2d_with_gsd)
+    y = y.flatten()[:, None] * omega[None]
+    x = x.flatten()[:, None] * omega[None]
+    return torch.cat((x.sin(), x.cos(), y.sin(), y.cos()), 1)
+
+
+class _ClayFC(torch.nn.Module):
+    def __init__(self, n):
+        super().__init__()
+        self.l1, self.l2 = torch.nn.Linear(n, n), torch.nn.Linear(n, n)
+
+    def forward(self, x):
+        return x + F.gelu(self.l2(F.gelu(self.l1(x))))
+
+
+class _ClayWaves(torch.nn.Module):
+    def __init__(self, wave_dim, output_dim, n_latent, embed_dim):
+        super().__init__()
+        layer = torch.nn.TransformerEncoderLayer(wave_dim, 4, activation="gelu", dropout=0, batch_first=True)
+        self.encoder = torch.nn.TransformerEncoder(layer, 1, enable_nested_tensor=False)
+        self.fc_weight = torch.nn.Linear(wave_dim, output_dim)
+        self.fc_bias = torch.nn.Linear(wave_dim, embed_dim)
+        self.weight_tokens = torch.nn.Parameter(torch.zeros(n_latent, wave_dim))
+        self.bias_token = torch.nn.Parameter(torch.zeros(1, wave_dim))
+        self.n = n_latent
+
+    def forward(self, x):
+        x = torch.cat([self.weight_tokens, x, self.bias_token], 0)
+        out = self.encoder(x)
+        return self.fc_weight(out[self.n:-1] + x[self.n:-1]), self.fc_bias(out[-1])
+
+
+class _ClayPatchEmbed(torch.nn.Module):
+    """DOFA dynamic embedding: the patch-embedding conv is generated from the band wavelengths."""
+
+    def __init__(self, patch=8, dim=1024, wave_dim=128, n_latent=128):
+        super().__init__()
+        self.patch, self.dim, self.wave_dim = patch, dim, wave_dim
+        self.weight_generator = _ClayWaves(wave_dim, patch * patch * dim, n_latent, dim)
+        self.fclayer = _ClayFC(wave_dim)
+
+    def forward(self, x, waves):
+        weight, bias = self.weight_generator(self.fclayer(_clay_posemb_1d(waves, self.wave_dim)))
+        weight = weight.view(len(waves), self.dim, self.patch, self.patch).transpose(0, 1)  # cin (cout k k) -> cout cin k k
+        return F.conv2d(x, weight * 0.02, bias, stride=self.patch)
+
+
+class _ClayBlock(torch.nn.Module):
+    def __init__(self, dim=1024, heads=16, dim_head=64, mlp=4096):
+        super().__init__()
+        nn = torch.nn
+        self.heads = heads
+        att = nn.Module()
+        att.norm, att.to_qkv, att.to_out = nn.LayerNorm(dim), nn.Linear(dim, 3 * heads * dim_head, bias=False), \
+            nn.Linear(heads * dim_head, dim, bias=False)
+        ff = nn.Module()
+        ff.net = nn.Sequential(nn.LayerNorm(dim), nn.Linear(dim, mlp), nn.GELU(), nn.Linear(mlp, dim))
+        self.att, self.ff = att, ff
+
+    def forward(self, x):
+        B, N, _ = x.shape
+        q, k, v = self.att.to_qkv(self.att.norm(x)).view(B, N, 3, self.heads, -1).permute(2, 0, 3, 1, 4)
+        y = F.scaled_dot_product_attention(q, k, v).transpose(1, 2).reshape(B, N, -1)
+        x = x + self.att.to_out(y)
+        return x + self.ff.net(x)
+
+
+class ClayViT(torch.nn.Module):
+    def __init__(self, dim=1024, depth=24, patch=8):
+        super().__init__()
+        self.dim, self.patch = dim, patch
+        self.cls_token = torch.nn.Parameter(torch.zeros(1, 1, dim))
+        self.patch_embedding = _ClayPatchEmbed(patch, dim)
+        self.transformer = torch.nn.Module()
+        self.transformer.layers = torch.nn.ModuleList([_ClayBlock(dim) for _ in range(depth)])
+        self.transformer.norm = torch.nn.LayerNorm(dim)
+        self.grad_ckpt = False
+
+    def forward(self, x, waves, gsd, idx):
+        B, _, H, W = x.shape
+        h, w = H // self.patch, W // self.patch
+        t = self.patch_embedding(x, waves).flatten(2).transpose(1, 2)  # B L D
+        pe = _clay_posemb_2d(h, w, self.dim - 8, gsd).to(t)
+        t = t + torch.cat([pe, pe.new_zeros(h * w, 8)], 1)[None]  # time/latlon unknown -> zeros (8 dims)
+        t = torch.cat([self.cls_token.expand(B, -1, -1).to(t), t], 1)
+        feats = []
+        for i, blk in enumerate(self.transformer.layers):
+            if self.grad_ckpt and self.training:
+                t = torch.utils.checkpoint.checkpoint(blk, t, use_reentrant=False)
+            else:
+                t = blk(t)
+            if i in idx:
+                f = self.transformer.norm(t[:, 1:])
+                feats.append(f.transpose(1, 2).reshape(B, self.dim, h, w))
+        return feats
+
+
+def _clay_key(k):
+    """upstream key -> ours: transformer.layers.{i}.0.* -> .att.*, .1.* -> .ff.*"""
+    p = k.split(".")
+    if p[0] == "transformer" and p[1] == "layers":
+        p[3] = {"0": "att", "1": "ff"}[p[3]]
+    return ".".join(p)
+
+
+class ClayUNet(torch.nn.Module):
+    """Clay v1.5 ViT-L/8 encoder (stride 8) + conv stem + U-Net style decoder. Same layout as DinoUNet, one level
+    finer: Clay's 8 px patches give stride-8 tokens where DINOv3's 16 px patches give stride 16."""
+
+    def __init__(self, idx=(5, 11, 17, 23), gsd=0.3 / SCALE):
+        super().__init__()
+        from huggingface_hub import hf_hub_download
+
+        nn = torch.nn
+        self.vit = ClayViT()
+        path = hf_hub_download("made-with-clay/Clay", "v1.5/clay-v1.5.ckpt")
+        sd = torch.load(path, map_location="cpu", weights_only=False, mmap=True)["state_dict"]
+        sd = {_clay_key(k[len("model.encoder."):]): v for k, v in sd.items() if k.startswith("model.encoder.")}
+        self.vit.load_state_dict(sd, strict=True)
+        del sd
+        self.idx, self.gsd = idx, gsd
+        c = self.vit.dim
+        m_in, s_in = torch.tensor(MEAN), torch.tensor(STD)
+        m_b, s_b = torch.tensor(CLAY_RGB["mean"]) / 255, torch.tensor(CLAY_RGB["std"]) / 255
+        self.register_buffer("a", (s_in / s_b).view(1, 3, 1, 1))
+        self.register_buffer("b", ((m_in - m_b) / s_b).view(1, 3, 1, 1))
+        self.register_buffer("waves", torch.tensor(CLAY_RGB["waves"]), persistent=False)
+
+        def cbr(i, o, k=3, s=1):
+            return nn.Sequential(nn.Conv2d(i, o, k, s, k // 2, bias=False), nn.BatchNorm2d(o), nn.ReLU(inplace=True))
+
+        self.p2 = nn.Sequential(nn.ConvTranspose2d(c, 256, 2, 2), nn.GELU(), nn.ConvTranspose2d(256, 128, 2, 2))
+        self.p4 = nn.ConvTranspose2d(c, 256, 2, 2)
+        self.p8 = nn.Conv2d(2 * c, 512, 1)
+        self.stem2 = nn.Sequential(cbr(3, 32, s=2), cbr(32, 64))
+        self.stem4 = nn.Sequential(cbr(64, 96, s=2), cbr(96, 128))
+        self.d8 = nn.Sequential(cbr(512, 256), cbr(256, 256))
+        self.d4 = nn.Sequential(cbr(256 + 256 + 128, 256), cbr(256, 128))
+        self.d2 = nn.Sequential(cbr(128 + 128 + 64, 96), cbr(96, 64))
+        self.d1 = nn.Sequential(cbr(64 + 3, 32), nn.Conv2d(32, 3, 1))
+
+    def param_groups(self, lr):
+        vit = list(self.vit.parameters())
+        ids = {id(q) for q in vit}
+        return [dict(params=vit, lr=lr * 0.1), dict(params=[q for q in self.parameters() if id(q) not in ids], lr=lr)]
+
+    def forward(self, x):
+        up = lambda t, r: F.interpolate(t, size=r.shape[-2:], mode="bilinear", align_corners=False)
+        xb = (x * self.a + self.b).contiguous()
+        f = self.vit(xb, self.waves, self.gsd, self.idx)
+        s2 = self.stem2(x)
+        s4 = self.stem4(s2)
+        y = self.d8(self.p8(torch.cat([f[2], f[3]], 1)))
+        p4 = self.p4(f[1])
+        y = self.d4(torch.cat([up(y, p4), p4, up(s4, p4)], 1))
+        p2 = self.p2(f[0])
+        y = self.d2(torch.cat([up(y, p2), p2, up(s2, p2)], 1))
+        return self.d1(torch.cat([up(y, x), x], 1))
+
+
 def widen_input(model, n):
     """Replace the first 3-channel conv with an n-channel one: RGB filters keep their pretrained weights,
     extra channels start at zero, so training starts from the RGB model and must learn to use the new bands."""
@@ -190,6 +366,9 @@ def build_model(encoder, arch="Unet", in_ch=3):
 
     if in_ch != 3:
         return widen_input(build_model(encoder, arch), in_ch)
+
+    if encoder == "clay":
+        return ClayUNet()
 
     if encoder.startswith("dinov3"):
         return DinoUNet({"dinov3": "vit_large_patch16_dinov3.sat493m",
@@ -290,6 +469,7 @@ def main():
     ap.add_argument("--bands", default="", help="multispectral input: comma list of PS-MS band indices, RGB first "
                     "(WV-3: 0 coastal 1 blue 2 green 3 yellow 4 red 5 red-edge 6 NIR1 7 NIR2), e.g. 4,2,1,6")
     ap.add_argument("--ms_dir", default="/out/shards_ms", help="8-band uint8 shards from jobs/prep_ms.py")
+    ap.add_argument("--grad_ckpt", action="store_true", help="ViT encoders: activation checkpointing (memory)")
     ap.add_argument("--ensemble", default="", help="eval-only: comma list of ckpt_path=encoder")
     args = ap.parse_args()
     t_start = time.time()
@@ -344,6 +524,8 @@ def main():
     out_dir.mkdir(parents=True, exist_ok=True)
 
     model = build_model(args.encoder, args.arch, in_ch).cuda().to(memory_format=torch.channels_last)
+    if args.grad_ckpt and hasattr(model, "vit"):
+        model.vit.grad_ckpt = True
     if args.init_from:
         model.load_state_dict(torch.load(args.init_from, map_location="cuda"))
         log("loaded", args.init_from)
@@ -406,7 +588,7 @@ def main():
             if (step + 1) % 200 == 0:
                 el = time.time() - t0
                 log(f"step {step + 1}/{args.steps} loss {run_loss / 200:.4f} lr {sched.get_last_lr()[0]:.2e} "
-                    f"{(step + 1) / el:.2f} it/s eta {(args.steps - step - 1) / ((step + 1) / el) / 60:.1f} min")
+                    f"{torch.cuda.max_memory_allocated() / 2**30:.0f} GB {(step + 1) / el:.2f} it/s eta {(args.steps - step - 1) / ((step + 1) / el) / 60:.1f} min")
                 run_loss = 0.0
             if (step + 1) % 4000 == 0:
                 out_dir.mkdir(parents=True, exist_ok=True)

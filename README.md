@@ -7,7 +7,8 @@ Khartoum (650 × 650 px tiles). This repo re-runs it with 2026 tools as a measur
 1. **Zero-shot models** with no SpaceNet training: vision-language models (Gemma 4, Qwen3-VL, Nemotron VL), SAM 2.1
    (with and without VLM box prompts) and SAM 3 (text prompt "building").
 2. **A modern supervised model** (ConvNeXt-B U-Net with watershed post-processing, about an hour on one GPU), plus
-   EfficientNetV2-M, a DINOv3 satellite-pretrained ViT and an ensemble.
+   EfficientNetV2-M, a DINOv3 satellite-pretrained ViT, Clay v1.5 (the Earth-observation model in NVIDIA's
+   [GeoNeMo](#geonemo-and-clay-v15) toolkit) and an ensemble.
 3. **A 1:1 rerun of the 2017 winner** (XD_XD's original code, retrained on our split) to compare on identical tiles.
 4. **Ablations**: post-processing search, 8-band multispectral vs RGB input.
 5. **Generalisation**: the same models on the other SpaceNet building datasets (SN4, SN6, SN7, SN8), a model trained on
@@ -29,6 +30,7 @@ model itself costs $2.26 of GPU time.
 | … EfficientNetV2-M encoder / ensemble of both | SN2 train | 0.731 / 0.752 |
 | … trained on SN2 + SN4 + SN6 + SN8 ("generalist") | SN2, SN4, SN6, SN8 | 0.738 |
 | … DINOv3 ViT-L satellite-pretrained encoder | SN2 train | 0.716 |
+| … Clay v1.5 ViT-L/8 Earth-observation encoder (NVIDIA GeoNeMo's Clay pack) | SN2 train | 0.625 |
 | *XD_XD, 2017 winner (official test set; [leaderboard](#target-to-beat-2017-final-leaderboard))* | *SN2 train* | *0.693* |
 | XD_XD's code retrained on our split: Paris / Khartoum only | SN2 train | 0.697 / 0.512 |
 | **SAM 3, text prompt "building", zero-shot** | **none** | **0.642** |
@@ -46,7 +48,8 @@ model itself costs $2.26 of GPU time.
    0.05 behind the winner, with no SpaceNet labels. It is within 0.02 of the retrained XD_XD in Paris and Khartoum.
    VLMs alone cannot draw footprints, but their boxes are usable SAM prompts.
 4. **The gains come from the model, not post-processing.** A cross-validated post-processing search adds only +0.005.
-   The satellite-pretrained DINOv3 ViT is worse than an ImageNet ConvNeXt (−0.04).
+   The satellite-pretrained DINOv3 ViT is worse than an ImageNet ConvNeXt (−0.04). Clay v1.5, the Earth-observation
+   foundation model behind NVIDIA's GeoNeMo toolkit, is worse still (−0.13), despite finer 8 px patches.
 5. **Supervised models need data from the target region.** Pooling SN4/SN6/SN8 into training costs 0.017 on SN2 and
    roughly doubles F1 on those datasets. But a model trained without SN2 scores only 0.325 on the SN2 cities, half of
    zero-shot SAM 3. Planet 4 m imagery (SN7) is out of reach for any 0.3 m model.
@@ -181,6 +184,7 @@ Full `val`: 1,037 tiles, 20,859 buildings.
 | EfficientNetV2-M U-Net (RGB) | 0.878 | 0.768 | 0.691 | 0.586 | 0.731 |
 | Ensemble (mean of both; wider post-processing grid) | 0.890 | 0.800 | 0.706 | **0.612** | 0.752 |
 | DINOv3 ViT-L/16 SAT-493M U-Net (blocks 6/12/18/24 + conv stem; backbone LR 0.1×) | 0.867 | 0.746 | 0.690 | 0.559 | 0.716 |
+| Clay v1.5 ViT-L/8 U-Net (same layout, one level finer: stride-8 tokens; backbone LR 0.1×) | 0.827 | 0.676 | 0.569 | 0.430 | 0.625 |
 
 * **The biggest gains over 2017 are in the hard cities:** Shanghai +0.11, Khartoum +0.07, Paris +0.06. Vegas was already
   near saturation in 2017.
@@ -189,7 +193,36 @@ Full `val`: 1,037 tiles, 20,859 buildings.
   * Its 16 px patches give features too coarse for 3–15 m buildings, and the conv stem and decoder must recover the
     boundary detail.
   * Satellite pretraining does not replace a convolutional, high-resolution encoder for footprints.
+* **Finer patches do not rescue a satellite ViT. Clay v1.5 is the weakest supervised encoder (0.625, −0.13 against
+  ConvNeXt-B)**, though its 8 px patches give stride-8 tokens where DINOv3's give stride 16. It trails DINOv3 in every
+  city, by the most in Khartoum (−0.13) and Shanghai (−0.12). Both precision and recall drop (Khartoum: 0.50 / 0.38).
+  It also costs the most: 6.7 h on one A100 ($16.82), 7.6× ConvNeXt-B, because 8 px patches mean 4× DINOv3's tokens.
+  * Its final training loss (0.537) is in the range of the other runs, so it fits the training set; what it lacks
+    is features that transfer to unseen tiles.
+  * Clay was pretrained mostly on 10–30 m Sentinel/Landsat plus ~0.5–1 m aerial imagery. Our 0.3 m tiles, upsampled to
+    0.2 m, are finer than anything it saw. Its own resolution input was set to the true 0.2 m. Its time/location
+    inputs were left at zero, as the other encoders get none.
+  * One run, one setting. A different resolution input or full backbone learning rate might narrow the gap, but not
+    plausibly by 0.13.
 * Precision and recall per city are in `results/supervised/*.json`.
+
+#### GeoNeMo and Clay v1.5
+
+NVIDIA released [GeoNeMo](https://github.com/NVIDIA/geonemo) on 2026-12-01 as an open (Apache-2.0) toolkit for
+geospatial agents. It is agent infrastructure, not a footprint model:
+* an MCP server, a spatial/temporal catalog with embedding retrieval, and a shared knowledge base for agents' findings;
+* GPU tools run as durable jobs (only vessel detection exists so far, per its roadmap);
+* packs for Sentinel-2, maritime, Nemotron and Clay;
+* LittleEngine, a PyTorch library of transformer building blocks with no pretrained weights;
+* cuGeo (GPU raster and spatial SQL) and cuRF (radar) underneath.
+
+It has no building-footprint or segmentation model and no SpaceNet results, so none of our numbers change. Its Clay
+pack serves Clay v1.5 ([`made-with-clay/Clay`](https://huggingface.co/made-with-clay/Clay), `v1.5/clay-v1.5.ckpt`) as a
+frozen embedding encoder. That checkpoint is the one open model it ships, so it is the one we tested.
+`jobs/train_seg.py --encoder clay` vendors Clay's encoder from
+[Clay-foundation/model](https://github.com/Clay-foundation/model) (Apache-2.0). It loads the checkpoint strictly and
+matches the upstream `claymodel.Encoder` output exactly. It feeds the RGB wavelengths and normalisation of Clay's
+0.5 m aerial RGB platform (`linz`).
 
 ### 5. Head to head: XD_XD's 2017 code retrained on our split
 
@@ -823,8 +856,8 @@ In 2026 none of those extras is needed:
 * **The gain comes from two things:**
   * an ImageNet-21k/22k-pretrained encoder;
   * a body/border/contact output with watershed instance separation, which splits touching buildings.
-* **The ablations rule out the other explanations.** Multispectral bands add nothing, post-processing adds +0.005, and a
-  bigger satellite-pretrained ViT is worse.
+* **The ablations rule out the other explanations.** Multispectral bands add nothing, post-processing adds +0.005, and
+  bigger satellite-pretrained ViTs are worse: DINOv3 by 0.04, Clay v1.5 by 0.13.
 * **Zero-shot now reaches 2017's 2nd place.** SAM 3 needs only a text prompt.
 
 ## Repository layout
@@ -876,6 +909,9 @@ ENC=tu-convnext_base.fb_in22k_ft_in1k
 # supervised RGB model (0.755)
 hf jobs uv run --flavor a100-large --timeout 3h -d $M jobs/train_seg.py --run convnextb_unet_20k \
   --encoder $ENC --steps 20000 --bs 12 --crop 512 --lr 2e-4
+# encoder swaps: --encoder dinov3 (0.716) or clay (Clay v1.5, 0.625; needs an 8 h timeout and --max_hours 7)
+hf jobs uv run --flavor a100-large --timeout 8h -d $M jobs/train_seg.py --run clay_unet_20k \
+  --encoder clay --steps 20000 --bs 12 --crop 512 --lr 2e-4 --max_hours 7.0
 # generalist (SN2 + SN4/SN6/SN8); no-SN2 model: --extra_frac 1.0 --pp '{"t_mask":0.3,"t_seed":0.8,"min_seed":30}'
 hf jobs uv run --flavor a100-large --timeout 3h -d $M jobs/train_seg.py --run generalist_geo_convnextb_20k \
   --encoder $ENC --steps 20000 --bs 12 --crop 512 --lr 2e-4 --extra sn4,sn6,sn8 --extra_frac 0.6
@@ -937,6 +973,7 @@ session ran from 2026-11-26 00:47 to 2026-11-29 05:10 UTC.
 | Multispectral ablation (shard prep, 3 runs, data checks) | 7 | 3.1 h | $7.60 |
 | Supervised SN2 models (EffNetV2-M, ConvNeXt-B, ensemble) | 4 | 2.5 h | $6.26 |
 | DINOv3 | 1 | 2.2 h | $5.40 |
+| Clay v1.5 encoder (follow-up session, 2026-12-01; not in the totals above) | 1 | 6.7 h | $16.82 |
 | Transfer / generalisation evals | 5 | 1.6 h | $3.78 |
 | No-SN2 training | 1 | 1.3 h | $3.26 |
 | Full-strip evaluation and Vegas footprints | 4 | 1.3 h | $1.61 |

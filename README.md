@@ -1213,7 +1213,8 @@ as a public Hugging Face dataset:
 * **Explore mode:** toggle layers, colour footprints by confidence or SpaceNet coverage, and hover any building.
 * **Rebuild:** `python scripts/build_story_assets.py data/story_assets` regenerates all assets from the public
   SpaceNet strip and this repo's outputs, about 61 MB in 240 files.
-* **Radar has its own story map:** **<https://huggingface.co/spaces/Rootkit29/spacenet-sar-speedrun>**
+* **Radar has its own story map:** **<https://huggingface.co/spaces/Rootkit29/spacenet-sar-speedrun>** (also a
+  claude.ai artifact: <https://claude.ai/artifact/9bwH6XPcmSEr7VNbPrTwEW>, built with `--txt_chunks`)
   ([`sar_story/index.html`](sar_story/index.html), sections 8c–8d).
   * It covers one Umbra pass (2025-10-24) and the Capella pass, with the WorldView-3 tiles where they overlap. The
     45-pass mean is kept as an illustration only.

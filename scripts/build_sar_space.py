@@ -14,8 +14,13 @@ plus overture and optical (the WorldView-3 footprints).
 
   python scripts/build_sar_space.py --fused <fused_ft dir> --products <single_pass_products dir> \
       --single <registered tif> --overture data/overture/vegas_sar_area.parquet --optical <parquet> \
-      --wv3 <main story assets> --out <dir> [--upload Rootkit29/spacenet-sar-speedrun]
+      --wv3 <main story assets> --out <dir> [--upload Rootkit29/spacenet-sar-speedrun] [--txt_chunks]
+
+--txt_chunks writes the vector chunks as base64(gzip(binary)) .txt files, for hosts that serve only web types (the
+claude.ai artifact copy); the page decodes either form.
 """
+import base64
+import gzip
 import argparse
 import json
 import shutil
@@ -110,6 +115,7 @@ def main():
     for k in ("fused", "products", "single", "overture", "optical", "wv3", "out"):
         ap.add_argument(f"--{k}", required=True)
     ap.add_argument("--upload", default="")
+    ap.add_argument("--txt_chunks", action="store_true")
     a = ap.parse_args()
     out = Path(a.out)
     shutil.rmtree(out, ignore_errors=True)
@@ -156,6 +162,14 @@ def main():
     g = gpd.read_parquet(a.optical)
     vec_layer("optical", g, {"conf": np.clip(g.confidence.values * 255, 0, 255).astype(np.uint8),
                              "area": np.clip(np.round(g.area_m2.values / 10), 0, 255).astype(np.uint8)})
+    if a.txt_chunks:
+        for L in man["layers"].values():
+            for ch in L["chunks"]:
+                src = out / ch["f"]
+                dst = src.with_suffix(".txt")
+                dst.write_text(base64.b64encode(gzip.compress(src.read_bytes(), 9)).decode())
+                src.unlink()
+                ch["f"] = str(dst.relative_to(out))
     (out / "manifest.json").write_text(json.dumps(man))
     fig = Path("results/sar_vegas/houses_closeup.jpg")
     if fig.exists():

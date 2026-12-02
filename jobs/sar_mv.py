@@ -64,6 +64,15 @@ def role_of(cid):
 
 
 # ============================================================== model
+def parse_heights(spec):
+    """'0,3,6' (all levels) or 'a;b;c;d' (one list per level, strides 4/8/16/32); '0' or '' = no sweep."""
+    if not spec or spec.strip() == "0":
+        return []
+    parts = spec.split(";")
+    lv = [[float(h) for h in p.split(",")] for p in parts]
+    return lv * 4 if len(lv) == 1 else lv
+
+
 def build(encoder, init, heights, device):
     import torch
     import torch.nn as nn
@@ -81,7 +90,9 @@ def build(encoder, init, heights, device):
             super().__init__()
             self.encoder, self.decoder, self.seg = base.encoder, base.decoder, base.segmentation_head
             self.height_head = nn.Conv2d(16, 1, 3, padding=1)
-            self.register_buffer("hs", torch.tensor(heights if heights else [0.0], dtype=torch.float32))
+            lv = heights if heights and isinstance(heights[0], list) else [heights or [0.0]] * 4
+            for i in range(4):
+                self.register_buffer(f"hs{i}", torch.tensor(lv[i], dtype=torch.float32))
             self.gamma = nn.Parameter(torch.full((4,), 4.0))  # sweep sharpness per level
             self.sweep = bool(heights)
 
@@ -124,7 +135,8 @@ def build(encoder, init, heights, device):
                 mb = (self.rot(self.rot(vd, azf), azf, inverse=True) > 0.95).to(f.dtype)  # corners lost both ways
                 ux, uy = torch.sin(torch.deg2rad(azf)), -torch.cos(torch.deg2rad(azf))  # toward the satellite, px
                 means, costs = [], []
-                for h in self.hs:
+                hs = getattr(self, f"hs{li}")
+                for h in hs:
                     d = h * cotf / (RES / UP * s)  # pixels at this level
                     if float(h) == 0.0:
                         fs, ms = fb, mb
@@ -134,7 +146,7 @@ def build(encoder, init, heights, device):
                     ms = ms.reshape(B, K, 1, *ms.shape[-2:])
                     n = ms.sum(1).clamp(min=1)
                     mean = (fs * ms).sum(1) / n
-                    if self.sweep and len(self.hs) > 1:
+                    if self.sweep and len(hs) > 1:
                         z = fs / (fs.norm(dim=2, keepdim=True) + 1e-4)
                         zm = (z * ms).sum(1) / n
                         var = (((z - zm[:, None]) ** 2) * ms).sum(1).sum(1, keepdim=True) / n
@@ -146,13 +158,24 @@ def build(encoder, init, heights, device):
                 w = torch.softmax(-self.gamma[li] * torch.cat(costs, 1), 1)  # (B,D,h,w)
                 fused.append(sum(w[:, i:i + 1] * means[i] for i in range(len(means))))
                 if li == 0:
-                    sweep_h = (w * self.hs[None, :, None, None]).sum(1, keepdim=True)
+                    sweep_h = (w * hs[None, :, None, None]).sum(1, keepdim=True)
             dummy0 = torch.zeros(B, 1, H, W, device=x.device, dtype=fused[0].dtype)
             dummy1 = torch.zeros(B, 0, H // 2, W // 2, device=x.device, dtype=fused[0].dtype)
             dec = self.decoder([dummy0, dummy1] + fused)
             return self.seg(dec), F_.relu(self.height_head(dec)) * 10.0, sweep_h
 
     return MV().to(device), TS
+
+
+def load_mv(model, path):
+    """Load a checkpoint; older runs stored one height list as buffer 'hs' for all levels."""
+    import torch
+    sd = torch.load(path, map_location="cuda")
+    if "hs" in sd:
+        h = sd.pop("hs")
+        for i in range(4):
+            sd[f"hs{i}"] = h
+    model.load_state_dict(sd)
 
 
 # ============================================================== data
@@ -189,6 +212,12 @@ def cmd_export(args):
 
 class Stack:
     """All registered looks in RAM (uint8), indexed on the global 0.5 m grid."""
+
+    @classmethod
+    def from_arrays(cls, meta, img):
+        st = cls.__new__(cls)
+        st.meta, st.img, st.names = meta, img, list(meta)
+        return st
 
     def __init__(self, looks_dir, names=None):
         self.meta = json.loads((Path(looks_dir) / "looks.json").read_text())
@@ -230,17 +259,26 @@ def rasterize_labels(overture, shape, origin):
     from shapely.ops import transform
     tr = Transformer.from_crs(4326, 32611, always_xy=True).transform
     t = pq.read_table(overture, columns=["wkt", "height"]).to_pydict()
+    rings, hts = [], []
+    for s, h in zip(t["wkt"], t["height"]):
+        g = transform(tr, wkt.loads(s))
+        for p in (g.geoms if hasattr(g, "geoms") else [g]):
+            xy = np.asarray(p.exterior.coords)[:, :2]
+            rings.append(np.stack([(xy[:, 0] - GX0) / RES - origin[1], (GY1 - xy[:, 1]) / RES - origin[0]], 1))
+            hts.append(h)
+    return rasterize_rings(rings, hts, shape)
+
+
+def rasterize_rings(rings, hts, shape):
+    """rings: (N, 2) arrays in grid px (x=col, y=row); hts: metres or None."""
     H, W = shape
     body = np.zeros((H, W), np.uint8)
     border = np.zeros((H, W), np.uint8)
     count = np.zeros((H, W), np.uint8)
     hgt = np.zeros((H, W), np.int16)
     k3 = np.ones((3, 3), np.uint8)
-    for s, h in zip(t["wkt"], t["height"]):
-        g = transform(tr, wkt.loads(s))
-        for p in (g.geoms if hasattr(g, "geoms") else [g]):
-            xy = np.asarray(p.exterior.coords)[:, :2]
-            px = np.stack([(xy[:, 0] - GX0) / RES - origin[1], (GY1 - xy[:, 1]) / RES - origin[0]], 1)
+    for px, h in zip(rings, hts):
+        if True:
             x0, y0 = int(px[:, 0].min()) - 4, int(px[:, 1].min()) - 4
             x1, y1 = int(px[:, 0].max()) + 5, int(px[:, 1].max()) + 5
             if x1 <= 0 or y1 <= 0 or x0 >= W or y0 >= H:
@@ -301,6 +339,130 @@ def make_input(stack, names, r, c, size, flip_k=0, flip_lr=False, device="cpu"):
     return torch.cat([x3, xc], 1) * v, v, torch.tensor(azs, device=device, dtype=torch.float32), cot
 
 
+def sn6_stack(sar_dir, pol=2, workers=32):
+    """SpaceNet 6 training tiles as an airborne multi-look stack on one 0.5 m UTM-31N grid, with LiDAR roof heights.
+    Each tile is one look: azimuth 0 (sensor north, orientation flag 0) or 180 (flag 1), incidence ~55 degrees.
+    Returns Stack, label bits, heights (dm), grid shape."""
+    import urllib.request
+    from concurrent.futures import ThreadPoolExecutor
+    meta = json.loads((Path(sar_dir) / "meta.json").read_text())
+    ids = json.loads((Path(sar_dir) / "train.json").read_text())
+    arr = np.load(Path(sar_dir) / "train.npy", mmap_mode="r")
+    b = np.array([meta[i]["bounds"] for i in ids])
+    X0, Y1 = b[:, 0].min(), b[:, 3].max()
+    H, W = int(np.ceil((Y1 - b[:, 1].min()) / RES)) + 2, int(np.ceil((b[:, 2].max() - X0) / RES)) + 2
+    m2, img = {}, {}
+    for k, i in enumerate(ids):
+        mm = meta[i]
+        img[i] = np.ascontiguousarray(arr[k][..., pol])
+        m2[i] = dict(r0=int(round((Y1 - mm["bounds"][3]) / RES)), c0=int(round((mm["bounds"][0] - X0) / RES)), h=900, w=900,
+                     az=0.0 if mm["orient"] == 0 else 180.0, inc=55.0, sensor="sn6")
+    base = "https://spacenet-dataset.s3.amazonaws.com/spacenet/SN6_buildings/train/AOI_11_Rotterdam/geojson_buildings/"
+
+    def get(i):
+        for t in range(4):
+            try:
+                return json.loads(urllib.request.urlopen(f"{base}SN6_Train_AOI_11_Rotterdam_Buildings_{i[4:]}.geojson", timeout=60).read())
+            except Exception:
+                time.sleep(2 * (t + 1))
+        return {"features": []}
+
+    with ThreadPoolExecutor(workers) as ex:
+        gjs = list(ex.map(get, ids))
+    best = {}
+    for gj in gjs:
+        for f in gj["features"]:
+            g, pr = f.get("geometry"), f.get("properties", {})
+            if not g or g["type"] != "Polygon":
+                continue
+            xy = np.asarray(g["coordinates"][0])[:, :2]
+            key = pr.get("Building_ID")
+            area = abs(0.5 * np.sum(xy[:-1, 0] * xy[1:, 1] - xy[1:, 0] * xy[:-1, 1]))
+            if key not in best or area > best[key][0]:
+                best[key] = (area, xy, pr.get("roof_075median"))
+    rings = [np.stack([(xy[:, 0] - X0) / RES, (Y1 - xy[:, 1]) / RES], 1) for _, xy, _ in best.values()]
+    hts = [h if h is not None and h > 0.5 else None for _, _, h in best.values()]
+    lab, hgt = rasterize_rings(rings, hts, (H, W))
+    log("SN6 stack", len(ids), "tiles, grid", (H, W), "buildings", len(rings), "with height", sum(h is not None for h in hts))
+    return Stack.from_arrays(m2, img), lab, hgt, (H, W)
+
+
+def bare_earth(shape_full, url, open_m=350, smooth_m=100):
+    """Copernicus GLO-30 is a surface model; remove buildings with a grey opening (350 m), then smooth (100 m)."""
+    import rasterio
+    from rasterio.transform import Affine
+    from rasterio.warp import Resampling, reproject
+    H, W = shape_full
+    dst = np.zeros((H // 20 + 1, W // 20 + 1), np.float32)
+    with rasterio.open(url) as src:
+        reproject(rasterio.band(src, 1), dst, dst_transform=Affine(10, 0, GX0, 0, -10, GY1), dst_crs=CRS,
+                  resampling=Resampling.bilinear)
+    k = int(open_m / 10) | 1
+    dst = cv2.morphologyEx(dst, cv2.MORPH_OPEN, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (k, k)))
+    return cv2.GaussianBlur(dst, (0, 0), smooth_m / 10)
+
+
+def cmd_export2(args):
+    """Like export, with a bare-earth terrain model; Umbra looks are re-registered against Overture on the
+    registration band only (2 m search to +-80 m, then 0.5 m), Capella keeps its fitted shift (it is terrain-corrected
+    by Capella, so the terrain model does not enter)."""
+    sys.path.insert(0, "/sn2/code")
+    import sar_vegas_fuse as FU
+    cols, reg = load_meta(args)
+    out = Path(args.looks)
+    out.mkdir(parents=True, exist_ok=True)
+    dem10 = bare_earth((26000, 26000), args.dem)
+    G0 = tuple(args.grid_origin)
+    H, W = args.grid_shape
+    gt, _ = FU.overture_polys(args.overture)
+    ov = FU.rasterize(gt, (H, W), G0).astype(np.float32)
+    r0b, c0b, r1b, c1b = FU.ll_box_to_px(FU.REGIONS["tune"])
+    band = np.zeros((H, W), bool)
+    band[max(0, r0b - G0[0]):r1b - G0[0], max(0, c0b - G0[1]):c1b - G0[1]] = True
+    meta, regs = {}, {}
+    for n in sorted(reg):
+        if "excluded" in reg[n] or not (Path(args.probs) / f"{n}.tif").exists():
+            continue
+        c = cols[n]
+        prob, img, off = FU.read_collect(Path(args.probs) / f"{n}.tif")
+        if c["sensor"] == "umbra":
+            po, href = FU.ortho(prob[:1], off, c, dem10)
+            io0, _ = FU.ortho(img, off, c, dem10, h_ref=href, interp=cv2.INTER_NEAREST)
+            a = np.zeros((H, W), np.float32)
+            cov = np.zeros((H, W), bool)
+            r, cc = off[0] - G0[0], off[1] - G0[1]
+            a[r:r + po.shape[1], cc:cc + po.shape[2]] = po[0]
+            cov[r:r + po.shape[1], cc:cc + po.shape[2]] = io0 > 0
+            m = band & cov
+            ys, xs = np.where(m[::8, ::8])
+            y0, y1 = max(0, ys.min() * 8 - 200), min(H, ys.max() * 8 + 208)
+            x0, x1 = max(0, xs.min() * 8 - 200), min(W, xs.max() * 8 + 208)
+            mm = m[y0:y1, x0:x1].astype(np.float32)
+            A, B = a[y0:y1, x0:x1] * mm, ov[y0:y1, x0:x1] * mm
+            hh, ww = A.shape
+            dy, dx, pk = FU.xcorr_shift(cv2.resize(A, (ww // 4, hh // 4), interpolation=cv2.INTER_AREA),
+                                        cv2.resize(B, (ww // 4, hh // 4), interpolation=cv2.INTER_AREA), 40)
+            A2 = cv2.warpAffine(A, np.float32([[1, 0, -dx * 4], [0, 1, -dy * 4]]), (ww, hh))
+            ry, rx, _ = FU.xcorr_shift(A2, B, 6)
+            sh = (dy * 4 + ry, dx * 4 + rx)
+            if pk < 2.5:
+                log("skip (no correlation peak)", n, pk)
+                continue
+            regs[n] = dict(h_ref=round(href, 1), shift_m=[float(sh[0] * RES), float(sh[1] * RES)], peak=round(pk, 1))
+        else:
+            href, sh = None, (reg[n]["residual_shift_m"][0] / RES, reg[n]["residual_shift_m"][1] / RES)
+            regs[n] = dict(shift_m=reg[n]["residual_shift_m"], note="Capella: shift kept from the fusion job")
+        io, _ = FU.ortho(img, off, c, dem10, h_ref=href, shift=sh, interp=cv2.INTER_LINEAR)
+        io = io.astype(np.uint8)
+        np.save(Path("/tmp") / f"{n}.npy", io)
+        os.system(f"cp /tmp/{n}.npy {out / (n + '.npy')} && rm /tmp/{n}.npy")
+        meta[n] = dict(r0=off[0], c0=off[1], h=io.shape[0], w=io.shape[1], az=c["sat_az"], inc=c["incidence"],
+                       sensor=c["sensor"], pol=c["pol"], date=c["date"])
+        log("exported", n, regs[n])
+    (out / "looks.json").write_text(json.dumps(meta, indent=1))
+    (out / "registration_bare_earth.json").write_text(json.dumps(regs, indent=1))
+
+
 # ============================================================== train
 def masked_seg_loss(logits, y, m):
     import torch
@@ -319,60 +481,77 @@ def cmd_train(args):
     import torch
     import torch.nn.functional as F_
     t0 = time.time()
-    heights = [float(h) for h in args.heights.split(",")] if args.heights and args.heights != "0" else []
+    heights = parse_heights(args.heights)
     model, T = build(args.encoder, args.init_from, heights, "cuda")
     T.SCALE = 1.0
+    S = args.crop // UP  # crop in 0.5 m px
+
+    def centres(stack, roles, G0, shape, k_min):
+        out = []
+        for i in range(0, shape[0], 40):
+            for j in range(0, shape[1], 40):
+                if roles is None or roles[i // 20, j // 20] == 0:
+                    cov = stack.covering(i + G0[0], j + G0[1], S // 2)
+                    if len(cov) >= k_min:
+                        out.append((i, j, cov))
+        return out
+
+    # ---- Las Vegas (Umbra + Capella), Overture labels, train cells only
     stack = Stack(args.looks)
     G0 = tuple(args.grid_origin)
     H, W = args.grid_shape
     lab, hgt = rasterize_labels(args.overture, (H, W), G0)
     roles = roles_grid((H, W), G0)
-    log("labels", int((lab & 1).sum()), "building px; roles", np.bincount(roles.ravel()), f"{time.time() - t0:.0f}s")
-    # blank non-train ground in the looks (inputs never show test or tune ground in training)
     role_full = cv2.resize(roles, (W, H), interpolation=cv2.INTER_NEAREST)
-    for n in stack.names:
+    for n in stack.names:  # inputs never show test or tune ground in training
         m = stack.meta[n]
         r0, c0 = m["r0"] - G0[0], m["c0"] - G0[1]
         sub = role_full[max(0, r0):r0 + m["h"], max(0, c0):c0 + m["w"]]
-        a = stack.img[n][max(0, -r0):max(0, -r0) + sub.shape[0], max(0, -c0):max(0, -c0) + sub.shape[1]]
-        a[sub != 0] = 0
-    # candidate centres: train ground seen by >= K_min looks
-    S = args.crop // UP  # crop in 0.5 m px
-    cand = []
-    for i in range(0, H, 40):
-        for j in range(0, W, 40):
-            if roles[i // 20, j // 20] == 0:
-                cov = stack.covering(i + G0[0], j + G0[1], S // 2)
-                if len(cov) >= args.k_min:
-                    cand.append((i, j, cov))
-    log("training centres", len(cand))
-    opt = torch.optim.AdamW([p for p in model.parameters()], lr=args.lr, weight_decay=1e-4)
+        stack.img[n][max(0, -r0):max(0, -r0) + sub.shape[0], max(0, -c0):max(0, -c0) + sub.shape[1]][sub != 0] = 0
+    src = {"vegas": dict(stack=stack, lab=lab, hgt=hgt, role=role_full, G0=G0, shape=(H, W),
+                         cand=centres(stack, roles, G0, (H, W), args.k_min))}
+    log("Vegas centres", len(src["vegas"]["cand"]), f"{time.time() - t0:.0f}s")
+    # ---- SpaceNet 6 airborne multi-look with LiDAR heights (optional)
+    if args.p_sn6 > 0:
+        st6, lab6, hgt6, shp6 = sn6_stack(args.sn6_sar)
+        src["sn6"] = dict(stack=st6, lab=lab6, hgt=hgt6, role=np.zeros(shp6, np.uint8), G0=(0, 0), shape=shp6,
+                          cand=centres(st6, None, (0, 0), shp6, args.k_min))
+        log("SN6 centres", len(src["sn6"]["cand"]), f"{time.time() - t0:.0f}s")
+
+    gam = [model.gamma]
+    rest = [p for n_, p in model.named_parameters() if n_ != "gamma"]
+    opt = torch.optim.AdamW([dict(params=rest, lr=args.lr), dict(params=gam, lr=args.lr * args.gamma_lr_mult, weight_decay=0)],
+                            weight_decay=1e-4)
     sched = torch.optim.lr_scheduler.LambdaLR(
-        opt, lambda s: min(1, (s + 1) / 300) * 0.5 * (1 + math.cos(math.pi * min(s, args.steps) / args.steps)))
+        opt, lambda s_: min(1, (s_ + 1) / 300) * 0.5 * (1 + math.cos(math.pi * min(s_, args.steps) / args.steps)))
     rng = np.random.default_rng(0)
     model.train()
-    run = np.zeros(3)
+    run, nsrc = np.zeros(3), {"vegas": 0, "sn6": 0}
     for step in range(args.steps):
+        name = "sn6" if "sn6" in src and rng.random() < args.p_sn6 else "vegas"
+        d = src[name]
+        nsrc[name] += 1
+        Hs, Ws = d["shape"]
         K = int(rng.integers(args.k_min, args.k_max + 1))
         xs, vs, azs, cots, ys, ms, hs = [], [], [], [], [], [], []
-        for b in range(args.bs):
-            i, j, cov = cand[rng.integers(len(cand))]
+        for b_ in range(args.bs):
+            i, j, cov = d["cand"][rng.integers(len(d["cand"]))]
             i += int(rng.integers(-20, 21))
             j += int(rng.integers(-20, 21))
             names = list(rng.choice(cov, size=min(K, len(cov)), replace=False))
             while len(names) < K:
                 names.append(names[len(names) % len(cov)])
             fk, fl = int(rng.integers(4)), bool(rng.random() < 0.5)
-            x, v, az, cot = make_input(stack, names, i + G0[0], j + G0[1], S, fk, fl, "cuda")
+            x, v, az, cot = make_input(d["stack"], names, i + d["G0"][0], j + d["G0"][1], S, fk, fl, "cuda")
             y0, x0 = i - S // 2, j - S // 2
             yl = np.zeros((S, S), np.uint8)
             hl = np.full((S, S), -1, np.int16)
             rm = np.ones((S, S), np.uint8)
-            ya, yb, xa, xb = max(0, y0), min(H, y0 + S), max(0, x0), min(W, x0 + S)
-            yl[ya - y0:yb - y0, xa - x0:xb - x0] = lab[ya:yb, xa:xb]
-            hl[ya - y0:yb - y0, xa - x0:xb - x0] = hgt[ya:yb, xa:xb]
-            rm[ya - y0:yb - y0, xa - x0:xb - x0] = role_full[ya:yb, xa:xb]
-            aug = lambda a: np.ascontiguousarray(np.rot90(a[:, ::-1] if fl else a, fk))
+            ya, yb, xa, xb = max(0, y0), min(Hs, y0 + S), max(0, x0), min(Ws, x0 + S)
+            yl[ya - y0:yb - y0, xa - x0:xb - x0] = d["lab"][ya:yb, xa:xb]
+            hl[ya - y0:yb - y0, xa - x0:xb - x0] = d["hgt"][ya:yb, xa:xb]
+            rm[ya - y0:yb - y0, xa - x0:xb - x0] = d["role"][ya:yb, xa:xb]
+            aug = lambda a_: np.ascontiguousarray(np.rot90(a_[:, ::-1] if fl else a_, fk))
             yl, hl, rm = aug(yl), aug(hl), aug(rm)
             xs.append(x)
             vs.append(v)
@@ -383,8 +562,8 @@ def cmd_train(args):
             ms.append(rm == 0)
         x, v = torch.stack(xs), torch.stack(vs)
         az, cot = torch.stack(azs), torch.stack(cots)
-        up = lambda a, mode: F_.interpolate(torch.from_numpy(np.stack(a)).float().cuda()[:, None] if a[0].ndim == 2 else
-                                            torch.from_numpy(np.stack(a)).float().cuda(), scale_factor=UP, mode=mode)
+        up = lambda a_, mode: F_.interpolate(torch.from_numpy(np.stack(a_)).float().cuda()[:, None] if a_[0].ndim == 2 else
+                                             torch.from_numpy(np.stack(a_)).float().cuda(), scale_factor=UP, mode=mode)
         y = up(ys, "nearest")
         hl = up(hs, "nearest")
         m = up(ms, "nearest") * (v.sum(1) > 0).float()
@@ -398,14 +577,14 @@ def cmd_train(args):
         loss = l_seg + args.w_height * l_h
         opt.zero_grad(set_to_none=True)
         loss.backward()
-        torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
+        torch.nn.utils.clip_grad_norm_(rest, 1.0)
         opt.step()
         sched.step()
         run += [loss.item(), l_seg.item(), l_h.item()]
         if (step + 1) % 100 == 0:
             g = [round(float(v_), 2) for v_ in model.gamma.detach().cpu()]
             log(f"step {step + 1}/{args.steps} loss {run[0] / 100:.4f} seg {run[1] / 100:.4f} height {run[2] / 100:.4f} "
-                f"gamma {g} {(step + 1) / (time.time() - t0):.2f} it/s")
+                f"gamma {g} batches {nsrc} {(step + 1) / (time.time() - t0):.2f} it/s")
             run[:] = 0
         if time.time() - t0 > args.max_hours * 3600:
             log("time budget hit at step", step + 1)
@@ -413,7 +592,8 @@ def cmd_train(args):
     out = Path(args.out) / args.run
     out.mkdir(parents=True, exist_ok=True)
     torch.save(model.state_dict(), out / "model.pt")
-    (out / "config.json").write_text(json.dumps(dict(vars(args), heights_used=heights, minutes=round((time.time() - t0) / 60, 1))))
+    (out / "config.json").write_text(json.dumps(dict(vars(args), heights_used=heights, batches=nsrc,
+                                                     minutes=round((time.time() - t0) / 60, 1))))
     log("saved", out, f"{(time.time() - t0) / 60:.1f} min")
 
 
@@ -429,7 +609,7 @@ def cmd_eval(args):
     cfg = json.loads((Path(args.out) / args.run / "config.json").read_text())
     heights = cfg["heights_used"]
     model, T = build(cfg["encoder"], "", heights, "cuda")
-    model.load_state_dict(torch.load(Path(args.out) / args.run / "model.pt", map_location="cuda"))
+    load_mv(model, Path(args.out) / args.run / "model.pt")
     model.eval()
     T.SCALE = 1.0
     names = None if not args.names else args.names.split(",")
@@ -454,131 +634,142 @@ def cmd_eval(args):
     ys, xs = np.where(evalm)
     y0, x0, y1, x1 = ys.min(), xs.min(), ys.max() + 1, xs.max() + 1
     log("eval area", round(evalm.sum() * RES * RES / 1e6, 2), "km2, bbox", (y0, x0, y1, x1))
-    # sliding windows over the bbox
-    S, CORE = args.win, args.win - 2 * args.margin
-    prob = np.zeros((3, y1 - y0, x1 - x0), np.uint8)
-    hmap = np.zeros((y1 - y0, x1 - x0), np.uint8)  # metres, capped 255
-    nwin = 0
-    for wy in range(y0, y1, CORE):
-        for wx in range(x0, x1, CORE):
-            cy, cx = wy + CORE // 2, wx + CORE // 2
-            if not evalm[wy:wy + CORE, wx:wx + CORE].any():
-                continue
-            cov = stack.covering(cy + G0[0], cx + G0[1], 0)
-            if args.k_eval:
-                cov = cov[:args.k_eval]
-            if not cov:
-                continue
-            with torch.no_grad(), torch.autocast("cuda", dtype=torch.bfloat16):
-                x, v, az, cot = make_input(stack, cov, cy + G0[0], cx + G0[1], S, 0, False, "cuda")
-                seg, hp, _ = model(x[None], v[None], az[None], cot[None])
-            p = torch.sigmoid(seg.float())[0]
-            p = F_.interpolate(p[None], scale_factor=1 / UP, mode="area")[0].cpu().numpy()
-            hh = F_.interpolate(hp.float(), scale_factor=1 / UP, mode="area")[0, 0].cpu().numpy()
-            m0 = args.margin
-            ty, tx = wy - y0, wx - x0
-            hgt_, wid_ = min(CORE, (y1 - y0) - ty), min(CORE, (x1 - x0) - tx)
-            prob[:, ty:ty + hgt_, tx:tx + wid_] = (np.clip(p[:, m0:m0 + hgt_, m0:m0 + wid_], 0, 1) * 255).astype(np.uint8)
-            hmap[ty:ty + hgt_, tx:tx + wid_] = np.clip(hh[m0:m0 + hgt_, m0:m0 + wid_], 0, 255).astype(np.uint8)
-            nwin += 1
-            if nwin % 50 == 0:
-                log("windows", nwin, f"{time.time() - t0:.0f}s")
-    log("inference done", nwin, "windows")
-    od = Path(args.out) / args.run / (args.tag or "eval")
-    od.mkdir(parents=True, exist_ok=True)
-    np.savez_compressed(od / "prob_height.npz", prob=prob, height=hmap, origin=np.array([G0[0] + y0, G0[1] + x0]))
+    def one(tag, keep):
+        # sliding windows over the bbox
+        S, CORE = args.win, args.win - 2 * args.margin
+        prob = np.zeros((3, y1 - y0, x1 - x0), np.uint8)
+        hmap = np.zeros((y1 - y0, x1 - x0), np.uint8)  # metres, capped 255
+        nwin = 0
+        for wy in range(y0, y1, CORE):
+            for wx in range(x0, x1, CORE):
+                cy, cx = wy + CORE // 2, wx + CORE // 2
+                if not evalm[wy:wy + CORE, wx:wx + CORE].any():
+                    continue
+                cov = stack.covering(cy + G0[0], cx + G0[1], 0)
+                if args.k_eval:
+                    cov = cov[:args.k_eval]
+                if not cov:
+                    continue
+                with torch.no_grad(), torch.autocast("cuda", dtype=torch.bfloat16):
+                    x, v, az, cot = make_input(stack, cov, cy + G0[0], cx + G0[1], S, 0, False, "cuda")
+                    seg, hp, _ = model(x[None], v[None], az[None], cot[None])
+                p = torch.sigmoid(seg.float())[0]
+                p = F_.interpolate(p[None], scale_factor=1 / UP, mode="area")[0].cpu().numpy()
+                hh = F_.interpolate(hp.float(), scale_factor=1 / UP, mode="area")[0, 0].cpu().numpy()
+                m0 = args.margin
+                ty, tx = wy - y0, wx - x0
+                hgt_, wid_ = min(CORE, (y1 - y0) - ty), min(CORE, (x1 - x0) - tx)
+                prob[:, ty:ty + hgt_, tx:tx + wid_] = (np.clip(p[:, m0:m0 + hgt_, m0:m0 + wid_], 0, 1) * 255).astype(np.uint8)
+                hmap[ty:ty + hgt_, tx:tx + wid_] = np.clip(hh[m0:m0 + hgt_, m0:m0 + wid_], 0, 255).astype(np.uint8)
+                nwin += 1
+                if nwin % 50 == 0:
+                    log("windows", nwin, f"{time.time() - t0:.0f}s")
+        log("inference done", nwin, "windows")
+        od = Path(args.out) / args.run / ((args.tag or "eval") + ("" if tag == "all" else "_" + tag))
+        od.mkdir(parents=True, exist_ok=True)
+        np.savez_compressed(od / "prob_height.npz", prob=prob, height=hmap, origin=np.array([G0[0] + y0, G0[1] + x0]))
 
-    # ---- scoring (same as jobs/sar_vegas_fuse.py)
-    gt_all, gt_h = FU.overture_polys(args.overture)
-    E = evalm[y0:y1, x0:x1]
-    off = (G0[0] + y0, G0[1] + x0)
+        # ---- scoring (same as jobs/sar_vegas_fuse.py)
+        gt_all, gt_h = FU.overture_polys(args.overture)
+        E = evalm[y0:y1, x0:x1]
+        off = (G0[0] + y0, G0[1] + x0)
 
-    def locate(polys):
-        cy = np.array([p.centroid.y for p in polys])
-        cx = np.array([p.centroid.x for p in polys])
-        return (np.clip(((GY1 - cy) / RES).astype(int) - off[0], 0, E.shape[0] - 1),
-                np.clip(((cx - GX0) / RES).astype(int) - off[1], 0, E.shape[1] - 1))
+        def locate(polys):
+            cy = np.array([p.centroid.y for p in polys])
+            cx = np.array([p.centroid.x for p in polys])
+            return (np.clip(((GY1 - cy) / RES).astype(int) - off[0], 0, E.shape[0] - 1),
+                    np.clip(((cx - GX0) / RES).astype(int) - off[1], 0, E.shape[1] - 1))
 
-    gtk = [(g, h) for g, h in zip(gt_all, gt_h) if g.area >= 20]
-    gr, gc = locate([g for g, _ in gtk])
-    ine = E[gr, gc]
-    gt_e = [gtk[i][0] for i in np.where(ine)[0]]
-    gt_he = np.array([gtk[i][1] if gtk[i][1] is not None else np.nan for i in np.where(ine)[0]], np.float32)
-    gt_area = np.array([g.area for g in gt_e])
-    # cell ids in the fusion job's frame (rows / cols relative to G0)
-    gcell = ((gr[ine] + y0) // CELL) * 1000 + (gc[ine] + x0) // CELL
-    num = {}
-    for cid, a in zip(gcell, gt_area):
-        num.setdefault(cid, []).append(a)
-    stratum = lambda cid: "residential" if len(num.get(cid, [])) >= 10 and np.median(num[cid]) < 300 else (
-        "large-building" if cid in num else "no buildings")
-    role = np.array([role_of(int(c)) for c in gcell])
-    gstr = np.array([stratum(c) for c in gcell])
-    pool = ProcessPoolExecutor(10)
+        gtk = [(g, h) for g, h in zip(gt_all, gt_h) if g.area >= 20]
+        gr, gc = locate([g for g, _ in gtk])
+        ine = E[gr, gc]
+        gt_e = [gtk[i][0] for i in np.where(ine)[0]]
+        gt_he = np.array([gtk[i][1] if gtk[i][1] is not None else np.nan for i in np.where(ine)[0]], np.float32)
+        gt_area = np.array([g.area for g in gt_e])
+        # cell ids in the fusion job's frame (rows / cols relative to G0)
+        gcell = ((gr[ine] + y0) // CELL) * 1000 + (gc[ine] + x0) // CELL
+        num = {}
+        for cid, a in zip(gcell, gt_area):
+            num.setdefault(cid, []).append(a)
+        stratum = lambda cid: "residential" if len(num.get(cid, [])) >= 10 and np.median(num[cid]) < 300 else (
+            "large-building" if cid in num else "no buildings")
+        role = np.array([role_of(int(c)) for c in gcell])
+        gstr = np.array([stratum(c) for c in gcell])
+        pool = ProcessPoolExecutor(10)
 
-    def evaluate(polys):
-        polys = [p for p in polys if p.area >= 20]
-        gh, ph = FU.match_detail(gt_e, polys)
-        pr, pc = locate(polys) if polys else (np.zeros(0, int), np.zeros(0, int))
-        pcell = ((pr + y0) // CELL) * 1000 + (pc + x0) // CELL
-        prole = np.array([role_of(int(c)) for c in pcell])
-        pstr = np.array([stratum(c) for c in pcell])
-        res = {}
-        for name, gs, ps in [("tune", role == "tune", prole == "tune"), ("test", role == "test", prole == "test")] + [
-                (f"test:{s}", (role == "test") & (gstr == s), (prole == "test") & (pstr == s)) for s in ("residential", "large-building")]:
-            res[name] = FU.f1c(gh[gs].sum(), (~ph[ps]).sum() if len(ph) else 0, (~gh[gs]).sum())
-        t = role == "test"
-        bins = [(20, 100), (100, 300), (300, 1000), (1000, 5000), (5000, 1e9)]
-        res["test_recall_by_area_m2"] = {f"{a}-{b}": [round(float(gh[t & (gt_area >= a) & (gt_area < b)].mean()), 3)
-                                         if (t & (gt_area >= a) & (gt_area < b)).any() else None,
-                                         int((t & (gt_area >= a) & (gt_area < b)).sum())] for a, b in bins}
-        return res, gh, ph, polys
+        def evaluate(polys):
+            polys = [p for p in polys if p.area >= 20]
+            gh, ph = FU.match_detail(gt_e, polys)
+            pr, pc = locate(polys) if polys else (np.zeros(0, int), np.zeros(0, int))
+            pcell = ((pr + y0) // CELL) * 1000 + (pc + x0) // CELL
+            prole = np.array([role_of(int(c)) for c in pcell])
+            pstr = np.array([stratum(c) for c in pcell])
+            res = {}
+            for name, gs, ps in [("tune", role == "tune", prole == "tune"), ("test", role == "test", prole == "test")] + [
+                    (f"test:{s}", (role == "test") & (gstr == s), (prole == "test") & (pstr == s)) for s in ("residential", "large-building")]:
+                res[name] = FU.f1c(gh[gs].sum(), (~ph[ps]).sum() if len(ph) else 0, (~gh[gs]).sum())
+            t = role == "test"
+            bins = [(20, 100), (100, 300), (300, 1000), (1000, 5000), (5000, 1e9)]
+            res["test_recall_by_area_m2"] = {f"{a}-{b}": [round(float(gh[t & (gt_area >= a) & (gt_area < b)].mean()), 3)
+                                             if (t & (gt_area >= a) & (gt_area < b)).any() else None,
+                                             int((t & (gt_area >= a) & (gt_area < b)).sum())] for a, b in bins}
+            return res, gh, ph, polys
 
-    best, bestf = None, -1
-    for kw in FU.PP_GRID:
-        polys = [p for p, _ in FU.polygonize(prob.astype(np.float32) / 255, off, kw, pool, mask=E)]
-        r = evaluate(polys)[0]["tune"]
-        log("tune", kw, r["f1"])
-        if r["f1"] > bestf:
-            best, bestf = kw, r["f1"]
-    polys = [p for p, _ in FU.polygonize(prob.astype(np.float32) / 255, off, best, pool, mask=E)]
-    res, gh, ph, polys = evaluate(polys)
-    # heights of matched test buildings: median predicted height inside each predicted polygon vs Overture
-    herr = []
-    for i in np.where(gh & (role == "test") & np.isfinite(gt_he))[0]:
-        g = gt_e[i]
-        xy = np.asarray(g.exterior.coords)[:, :2]
-        px = np.stack([(xy[:, 0] - GX0) / RES - off[1], (GY1 - xy[:, 1]) / RES - off[0]], 1)
-        m = np.zeros(hmap.shape, np.uint8)
-        cv2.fillPoly(m, [px.round().astype(np.int32)], 1)
-        if m.any():
-            herr.append((float(np.median(hmap[m > 0])), float(gt_he[i])))
-    he = np.array(herr) if herr else np.zeros((0, 2))
-    res["height"] = dict(n=len(he), mae_m=round(float(np.abs(he[:, 0] - he[:, 1]).mean()), 2) if len(he) else None,
-                         median_abs_err_m=round(float(np.median(np.abs(he[:, 0] - he[:, 1]))), 2) if len(he) else None,
-                         baseline_mae_constant_median_m=round(float(np.abs(np.median(he[:, 1]) - he[:, 1]).mean()), 2) if len(he) else None,
-                         corr=round(float(np.corrcoef(he[:, 0], he[:, 1])[0, 1]), 3) if len(he) > 2 else None)
-    res.update(postproc=best, run=args.run, heights=heights, looks=len(stack.names), k_eval=args.k_eval, windows=nwin,
-               minutes=round((time.time() - t0) / 60, 1))
-    log("TEST", json.dumps({k: res[k] for k in ("test", "test:residential", "test:large-building", "height")}))
-    (od / "results.json").write_text(json.dumps(res, indent=1))
-    # footprints with heights (LoD1) for the evaluation area
-    import geopandas as gpd
-    rows = []
-    for p in polys:
-        xy = np.asarray(p.exterior.coords)[:, :2]
-        px = np.stack([(xy[:, 0] - GX0) / RES - off[1], (GY1 - xy[:, 1]) / RES - off[0]], 1)
-        m = np.zeros(hmap.shape, np.uint8)
-        cv2.fillPoly(m, [px.round().astype(np.int32)], 1)
-        rows.append(float(np.median(hmap[m > 0])) if m.any() else 0.0)
-    gdf = gpd.GeoDataFrame({"height_m": np.array(rows, np.float32)}, geometry=list(polys), crs=CRS).to_crs(4326)
-    gdf.to_parquet(od / "footprints_lod1.parquet", write_covering_bbox=True, schema_version="1.1.0")
-    log("done", f"{(time.time() - t0) / 60:.1f} min")
+        best, bestf = None, -1
+        for kw in FU.PP_GRID:
+            polys = [p for p, _ in FU.polygonize(prob.astype(np.float32) / 255, off, kw, pool, mask=E)]
+            r = evaluate(polys)[0]["tune"]
+            log("tune", kw, r["f1"])
+            if r["f1"] > bestf:
+                best, bestf = kw, r["f1"]
+        polys = [p for p, _ in FU.polygonize(prob.astype(np.float32) / 255, off, best, pool, mask=E)]
+        res, gh, ph, polys = evaluate(polys)
+        # heights of matched test buildings: median predicted height inside each predicted polygon vs Overture
+        herr = []
+        for i in np.where(gh & (role == "test") & np.isfinite(gt_he))[0]:
+            g = gt_e[i]
+            xy = np.asarray(g.exterior.coords)[:, :2]
+            px = np.stack([(xy[:, 0] - GX0) / RES - off[1], (GY1 - xy[:, 1]) / RES - off[0]], 1)
+            m = np.zeros(hmap.shape, np.uint8)
+            cv2.fillPoly(m, [px.round().astype(np.int32)], 1)
+            if m.any():
+                herr.append((float(np.median(hmap[m > 0])), float(gt_he[i])))
+        he = np.array(herr) if herr else np.zeros((0, 2))
+        res["height"] = dict(n=len(he), mae_m=round(float(np.abs(he[:, 0] - he[:, 1]).mean()), 2) if len(he) else None,
+                             median_abs_err_m=round(float(np.median(np.abs(he[:, 0] - he[:, 1]))), 2) if len(he) else None,
+                             baseline_mae_constant_median_m=round(float(np.abs(np.median(he[:, 1]) - he[:, 1]).mean()), 2) if len(he) else None,
+                             corr=round(float(np.corrcoef(he[:, 0], he[:, 1])[0, 1]), 3) if len(he) > 2 else None)
+        res.update(postproc=best, run=args.run, heights=heights, looks=sum(map(keep, stack.names)), subset=tag, k_eval=args.k_eval, windows=nwin,
+                   minutes=round((time.time() - t0) / 60, 1))
+        log("TEST", json.dumps({k: res[k] for k in ("test", "test:residential", "test:large-building", "height")}))
+        (od / "results.json").write_text(json.dumps(res, indent=1))
+        # footprints with heights (LoD1) for the evaluation area
+        import geopandas as gpd
+        rows = []
+        for p in polys:
+            xy = np.asarray(p.exterior.coords)[:, :2]
+            px = np.stack([(xy[:, 0] - GX0) / RES - off[1], (GY1 - xy[:, 1]) / RES - off[0]], 1)
+            m = np.zeros(hmap.shape, np.uint8)
+            cv2.fillPoly(m, [px.round().astype(np.int32)], 1)
+            rows.append(float(np.median(hmap[m > 0])) if m.any() else 0.0)
+        gdf = gpd.GeoDataFrame({"height_m": np.array(rows, np.float32)}, geometry=list(polys), crs=CRS).to_crs(4326)
+        gdf.to_parquet(od / "footprints_lod1.parquet", write_covering_bbox=True, schema_version="1.1.0")
+        log("done", f"{(time.time() - t0) / 60:.1f} min")
+
+    for spec in args.subsets.split(";"):
+        tag, *rng_ = spec.split(":")
+        if rng_:
+            lo, hi = float(rng_[0]), float(rng_[1])
+            keep = lambda n_, lo=lo, hi=hi: stack.meta[n_]["sensor"] != "umbra" or lo <= stack.meta[n_]["az"] <= hi
+        else:
+            keep = lambda n_: True
+        log("subset", tag, sum(map(keep, stack.names)), "looks")
+        one(tag, keep)
 
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("mode", choices=["export", "train", "eval"])
+    ap.add_argument("mode", choices=["export", "export2", "train", "eval"])
     ap.add_argument("--probs", default="/out/sar_vegas/probs_ft")
     ap.add_argument("--collects", default="/out/sar_vegas/collects.json")
     ap.add_argument("--registration", default="/out/sar_vegas/fused_ft/registration.json")
@@ -606,8 +797,13 @@ def main():
     ap.add_argument("--margin", type=int, default=64)
     ap.add_argument("--k_eval", type=int, default=0, help="0 = all looks covering a window")
     ap.add_argument("--names", default="")
+    ap.add_argument("--subsets", default="all", help="e.g. 'all;east:60:120;west:225:275' (Umbra azimuth ranges; "
+                                                      "Capella is kept in every subset)")
+    ap.add_argument("--gamma_lr_mult", type=float, default=1.0, help="learning-rate multiplier for the sweep sharpness")
+    ap.add_argument("--p_sn6", type=float, default=0.0, help="share of batches from SpaceNet 6 (LiDAR heights)")
+    ap.add_argument("--sn6_sar", default="/out/sn6_sar")
     args = ap.parse_args()
-    {"export": cmd_export, "train": cmd_train, "eval": cmd_eval}[args.mode](args)
+    {"export": cmd_export, "export2": cmd_export2, "train": cmd_train, "eval": cmd_eval}[args.mode](args)
 
 
 if __name__ == "__main__":

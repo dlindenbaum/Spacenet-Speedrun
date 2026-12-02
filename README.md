@@ -80,6 +80,11 @@ model itself costs $2.26 of GPU time.
     scores 0.19 against Overture with every look fused: some warehouses, almost no houses (0.04).
     * An hour of fine-tuning on Overture labels from neighbouring ground doubles it to 0.31 (large buildings 0.45),
       still half of optical: on the same ground one Capella look scores 0.29, the optical footprints 0.64.
+    * Houses were failing because averaging looks from different directions cancels them, not because of layover.
+      A model that keeps every look as its own layer (turned satellite-up) and fuses features reaches **0.40**, with
+      houses 0.12 → 0.33, and estimates heights of matched buildings to 0.8 m median.
+    * An explicit layover height sweep did not help footprints, and a run combining it with SN6 LiDAR heights and
+      bare-earth terrain scored lower (0.31).
     * Resort towers are never found.
     * The best single look is Capella's terrain-corrected, multilooked image (0.28)
       ([section 8d](#8d-from-orbit-capella-and-umbra-radar-over-the-las-vegas-strip)).
@@ -899,7 +904,7 @@ The sample is 413 houses (< 300 m², median 207 m² and 3.6 m tall) in the held-
 look, the fused building probability, and the 45-look mean. Each house is a clear bright roof in a single look and
 almost gone in the mean; the probability is centred on houses but runs together along each row.*
 
-**Using the geometry instead of averaging it away** (`jobs/sar_mv.py`; results pending, both training runs in progress).
+**Using the geometry instead of averaging it away** (`jobs/sar_mv.py`, results in `results/sar_vegas/multiview/`).
 Layover follows a known rule: a return from height h appears h·cot θ toward the satellite. So the next model keeps
 each look separate and tests height hypotheses, as multi-view stereo does:
 
@@ -916,6 +921,50 @@ each look separate and tests height hypotheses, as multi-view stereo does:
 
 The geometry (rotations, layover shifts, azimuth updates under flips and 90° rotations) is unit-tested.
 Training uses the same train / tune / test cells as above, so the result compares directly with 0.31 (houses 0.12).
+
+A third, **combined** run added the literature ideas below:
+* height hypotheses per level, reaching 240 m at stride 32;
+* a 192 m context;
+* a learnable sweep sharpness (50× learning rate);
+* 30 % of batches from SpaceNet 6's airborne multi-look strips with LiDAR roof heights (8,154 buildings);
+* looks orthorectified with a bare-earth terrain model (Copernicus DSM, 350 m grey opening) and re-registered on the
+  registration band.
+
+All runs: 6–7k steps, 31–79 min on one A100.
+
+| Test cells, all looks, F1 vs Overture | F1 (P / R) | Houses | Large buildings | Height of matched buildings: mean / median error (median-guess baseline), corr. |
+|---|---|---|---|---|---|
+| Before: probability average of single looks (adapted) | 0.314 (0.60 / 0.21) | 0.125 | 0.448 | — |
+| **Multi-look, per-look rotation, feature mean (control)** | **0.398** (0.55 / 0.31) | **0.325** | 0.454 | 1.9 / 0.8 m (2.8 m), 0.57 |
+| … plus height sweep, fixed sharpness | 0.362 (0.54 / 0.27) | 0.233 | 0.460 | 1.6 / 0.7 m (2.5 m), 0.66 |
+| … plus everything (combined run) | 0.315 (0.50 / 0.23) | 0.124 | 0.448 | 2.2 / 1.1 m (2.7 m), 0.65 |
+
+| Same models, look subsets | All 45 + Capella | East-looking only (24) | West-looking only (18) |
+|---|---|---|---|
+| Control | 0.398 (houses 0.325) | 0.351 (0.247) | 0.342 (0.274) |
+| Sweep, fixed sharpness | 0.362 (0.233) | 0.306 (0.143) | 0.296 (0.179) |
+| Combined | 0.315 (0.124) | 0.304 (0.132) | 0.283 (0.163) |
+
+* **Keeping looks separate is the big win.** Fused F1 goes 0.31 → 0.40, and houses almost triple (0.12 → 0.33). The
+  control keeps each look as its own layer, turns it satellite-up and averages encoder features, not
+  probabilities. This confirms the deep dive: averaging looks from different directions in pixel space cancels houses.
+* **The explicit layover sweep did not help footprints.**
+  * Houses drop to 0.23; large buildings are unchanged.
+  * Height agreement improves a little: correlation 0.66 vs 0.57, error relative to the median-guess baseline about
+    the same.
+  * Given its own learning rate, the sweep sharpness fell from 4 to 0.7–1.4. The model chose a soft blend across
+    height hypotheses, which smears small buildings.
+* **The combined run was the worst** (0.315, houses 0.12). It changed five things at once, so the drop cannot be pinned
+  on any one; the next step is single-change ablations from the control.
+* **Both look directions matter.** East-only (24 looks, 32–45° incidence) and west-only (18) each reach about 0.35;
+  together they reach 0.40, and houses rise from 0.25 / 0.27 to 0.33.
+* **Heights: the control is within 0.8 m median (1.9 m mean)** on matched buildings, against 2.8 m for always guessing
+  the median. These are mostly low buildings: towers still never match, so no tower heights.
+* **Caveats.**
+  * Single training runs; the run-to-run spread is probably ±0.02–0.03.
+  * Height is scored only on matched buildings, so each model's height set differs.
+  * The combined run used re-registered looks, so its test count is 1,342 instead of 1,341.
+* **Cost: $10.61** for 10 jobs (export, three trainings, evaluations).
 
 **Related work: is this new?** The ingredients are known; we found no work that combines them. This is from about ten
 English-language searches, so related work may exist, for example in Chinese multi-aspect / microwave-vision 3D

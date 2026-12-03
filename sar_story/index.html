@@ -158,7 +158,7 @@ code { font-family: var(--f-mono); font-size: .9em; color: var(--ink); }
     <section class="chapter" data-ch="sn6">
       <div class="kicker"><b>03</b> Learning radar</div>
       <h2>On airborne radar, the 2026 recipe wins</h2>
-      <p>The only labelled radar building dataset at this resolution is SpaceNet 6 (Rotterdam, 2020): an aircraft flown for Capella, four polarisations, 0.5 m. Our SpaceNet 2 recipe, trained on it, scores <strong>0.466</strong> with one model on one flight strip. The 2020 winner scored about 0.42 with eight models. Averaging the ~13 overlapping flight strips over each spot brings it to 0.526.</p>
+      <p>The only labelled radar building dataset at this resolution is SpaceNet 6 (Rotterdam, 2020): an aircraft flown for Capella, four polarisations, 0.5 m. Our SpaceNet 2 recipe, trained on it, scores <strong>0.466</strong> with one model on one flight strip. The 2020 winner scored 0.424 with eight models. Averaging the ~13 overlapping flight strips over each spot brings it to 0.526.</p>
       <div class="chart" id="chartF"></div>
       <details class="table"><summary>Show as table</summary><div class="tablewrap" id="tableF"></div></details>
       <p>Two things stand out. Optical imagery of the same ground still does better (0.689). And nothing learned from photos carries over: SAM 3 scores 0.06 on radar. Satellites record one polarisation, not four, so we retrain with a single channel (0.425) before going to orbit.</p>
@@ -578,7 +578,7 @@ code { font-family: var(--f-mono); font-size: .9em; color: var(--ink); }
 
   // F: SpaceNet 6 SAR, horizontal bars
   const F = [
-    ["Optical model, same tiles", 0.689, "s4"], ["2020 winner (official test)", 0.42, "s2"], ["2020 baseline (official test)", 0.21, "s2"],
+    ["Optical model, same tiles", 0.689, "s4"], ["2020 winner (official test)", 0.424, "s2"], ["2020 baseline (official test)", 0.243, "s2"],
     ["SAR, 2 models + overlapping strips fused", 0.526, "s1"], ["SAR, 1 model, one strip", 0.466, "s1"], ["SAR, single polarisation, fused", 0.483, "s1"],
     ["SAR, single polarisation, one strip", 0.425, "s1"], ["SAM 3 \"building\" on SAR", 0.061, "s3"], ["Optical model applied to SAR", 0.001, "s3"],
   ];

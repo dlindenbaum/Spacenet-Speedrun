@@ -71,7 +71,7 @@ model itself costs $2.26 of GPU time.
    unseen strip, with pixel agreement unchanged. In Paris, Shanghai and Khartoum, Overture outlines terraces,
    compounds or footprints rather than SpaceNet-style roofs, so it cannot measure accuracy there.
 9. **SAR (SpaceNet 6): the 2026 recipe beats the 2020 winner, but radar still trails optical by a wide margin.** One
-   model on one SAR look scores 0.466 under the challenge rule, against the winner's ≈ 0.42 on the official test set.
+   model on one SAR look scores 0.466 under the challenge rule, against the winner's 0.424 on the official test set.
    Fusing the ~13 overlapping strips over each location raises it to 0.526 (+0.05, the largest single gain).
    * The same model on optical imagery of the same tiles scores 0.689.
    * Nothing optical transfers: SAM 3 scores 0.06 on SAR and an optical model 0.001.
@@ -693,8 +693,9 @@ Sections 8c and 8d are told as a separate story map:
 * **Metric: the challenge rule, plus ours.** Per-building F1 at IoU ≥ 0.5, pooled over the test tiles. The SN6 rule
   ignores buildings under 20 m² (80 px at 0.5 m) on both sides. **That removes half of Rotterdam's labels** (backyard
   sheds), so section 8's optical 0.436 becomes 0.670 under the challenge rule. Our usual rule is reported alongside.
-* **2020 reference.** The winner (zbigniewwojna) scored about 0.42 (the organisers' "low 40s"; the exact table is an
-  image) and the organisers' baseline 0.21, both on the official test set. Its labels were never released, so our test
+* **2020 reference.** On the official scoring set the winner (zbigniewwojna) scored 0.424 (P 0.53 / R 0.35), and places
+  2–5 scored 0.396–0.400. The organisers' baseline scored 0.243 there (0.21 in the dataset paper, on its own split).
+  Source: the winners' repository, `CosmiQ/SpaceNet_SAR_Buildings_Solutions`, performance table. Its labels were never released, so our test
   tiles differ: comparable, not identical.
 
 **Model.** The SN2 recipe (ConvNeXt-B U-Net, body/border/contact, watershed, 20k steps, about 55 min on one A100) in
@@ -720,8 +721,8 @@ Sections 8c and 8d are told as a separate story map:
 | SAM 3 "building", zero-shot, optical (2×2 crops) | 0.455 | 0.54 / 0.39 | 0.299 |
 | SAM 3 "building", zero-shot, SAR (2×2 crops, best threshold) | 0.061 | 0.09 / 0.05 | 0.038 |
 | Optical generalist applied to SAR, zero-shot | 0.001 | 0.15 / 0.00 | 0.001 |
-| *2020 winner, official test set* | *≈ 0.42* | | |
-| *2020 organisers' baseline, official test set* | *0.21* | | |
+| *2020 winner, official test set* | *0.424* | *0.53 / 0.35* | |
+| *2020 organisers' baseline, official test set* | *0.243* | *0.31 / 0.20* | |
 
 Paired bootstrap 95 % intervals for the differences (SN6 rule, resampling whole 1 km test cells, 9 cells;
 `results/sn6_sar/paired_bootstrap.json`):
@@ -737,7 +738,7 @@ Paired bootstrap 95 % intervals for the differences (SN6 rule, resampling whole 
 These intervals cover the choice of test ground only. Each row is one training run, and the two 20k ImageNet-init
 models differ by about 0.01 at the same settings.
 
-* **The 2026 recipe beats the 2020 winner by a wide margin.** One model on one look scores 0.466 against ≈ 0.42 for an
+* **The 2026 recipe beats the 2020 winner by a wide margin.** One model on one look scores 0.466 against 0.424 for an
   eight-model ensemble, and 0.526 with fusion. The caveat is the same as for SN4: these are different test tiles. Here
   the margin (+0.05 to +0.10) is larger than the location effect we measured on SN4 (±0.03).
 * **SAR is still well behind optical on the same ground: 0.53 vs 0.69.** SAR misses more than half the buildings, and
@@ -1478,7 +1479,7 @@ Some mistakes are visible in the trace and were fixed:
   city, and checkpoints saved per stage first.
 * **Most supervised numbers are single training runs.** Differences under about 0.005 are within noise.
 * **SN6 SAR test tiles are not the official test set** either, and the 2020 scores are only published as an image
-  ("low 40s"). The SAR models are single runs. Open SAR questions: longer training (the 40k run was cancelled), all
+  (the winners' repository: 0.424). The SAR models are single runs. Open SAR questions: longer training (the 40k run was cancelled), all
   four polarisations instead of three channels, and training on fused inputs.
 * **Spaceborne SAR is scored against Overture**, not hand labels, on one city. Open questions: fusing image stacks per
   look direction before the model (the 44-look mean image is far cleaner than any single look), explicit layover

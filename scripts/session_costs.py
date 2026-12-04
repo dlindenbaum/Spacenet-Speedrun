@@ -113,7 +113,8 @@ def hf_jobs():
 def group(name):
     n = name.lower()
     for key, label in (("xdxd", "XD_XD 2017 reproduction"), ("osm", "XD_XD 2017 reproduction"),
-                       ("cudatest", "XD_XD 2017 reproduction"), ("sam3", "SAM 3"), ("sam", "SAM 2.1"),
+                       ("cudatest", "XD_XD 2017 reproduction"), ("sn6_sar", "SN6 SAR (8c)"), ("sam3_sn6", "SN6 SAR (8c)"),
+                       ("sam3", "SAM 3"), ("sam", "SAM 2.1"),
                        ("xfer", "Transfer / generalisation evals"), ("prep-xds", "Generalisation data prep"),
                        ("xds", "Generalisation data prep"), ("generalist", "Generalist training"),
                        ("nosn2", "No-SN2 training"), ("ms", "Multispectral ablation"), ("prep-ms", "Multispectral ablation"),

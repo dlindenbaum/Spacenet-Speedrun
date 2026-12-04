@@ -1,0 +1,21 @@
+{
+ "question": "Is layover (look-angle overhang) why houses are missed?",
+ "test_residential_cells": 12, "houses_lt_300m2": 413, "median_height_m": 3.6, "median_area_m2": 207,
+ "fused_map_adapted": {
+  "houses": {"mean_body_prob_inside": 0.26, "share_max_prob_inside_gt_0.5": 0.43, "share_prob_gt_0.5_within_15m": 0.76, "n": 250},
+  "large_ge_1000m2": {"mean_body_prob_inside": 0.48, "share_max_prob_inside_gt_0.5": 0.73, "share_prob_gt_0.5_within_15m": 0.80, "n": 250}
+ },
+ "fused_product_best_iou_share": {
+  "houses": {"iou_ge_0.5": 0.019, "iou_ge_0.3": 0.053, "iou_ge_0.1": 0.228, "any_overlap": 0.387},
+  "large": {"iou_ge_0.5": 0.497, "iou_ge_0.3": 0.601, "iou_ge_0.1": 0.650, "any_overlap": 0.676}
+ },
+ "fused_product_merging": {"polygons_touching_houses": 80, "houses_per_polygon_mean": 2.2, "share_touching_ge_2_houses": 0.53, "median_polygon_area_m2": 877},
+ "single_looks_adapted": {
+  "capella_2023-11-19": {"incidence": 29, "houses_matched_iou_ge_0.1": 74, "iou_ge_0.5": 30, "median_offset_toward_satellite_m": -0.5, "sideways_m": 0.9, "expected_roof_layover_m": 10.3, "houses_per_polygon_mean": 1.6},
+  "umbra_2025-10-24": {"incidence": 38, "houses_matched_iou_ge_0.1": 133, "iou_ge_0.5": 39, "median_offset_toward_satellite_m": 2.3, "sideways_m": -0.4, "expected_roof_layover_m": 5.3, "houses_per_polygon_mean": 1.6},
+  "umbra_2025-07-19": {"incidence": 41, "houses_matched_iou_ge_0.1": 128, "iou_ge_0.5": 24, "median_offset_toward_satellite_m": 0.2, "sideways_m": -3.4, "expected_roof_layover_m": 4.3, "houses_per_polygon_mean": 1.6}
+ },
+ "single_looks_residential_f1_by_incidence": {"30-36": 0.077, "36-41": 0.122, "41-46": 0.111},
+ "conclusion": "Not layover: detected houses sit at their footprint (offsets 0-2 m vs 4-10 m roof layover). Houses are mostly not detected in a single look (20-30 %), averaging across look directions washes their signature out, and fused predictions merge neighbours (2.2 houses per polygon).",
+ "script": "scripts/sar_house_diagnostic.py"
+}

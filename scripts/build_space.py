@@ -44,6 +44,7 @@ Data and code:
 * Footprints as GeoParquet 1.1:
   [Rootkit29/vegas-wv3-building-footprints](https://huggingface.co/datasets/Rootkit29/vegas-wv3-building-footprints)
 * Code, results and full write-up: [github.com/dlindenbaum/Spacenet-Speedrun](https://github.com/dlindenbaum/Spacenet-Speedrun)
+* Radar (SAR) has its own story: [Rootkit29/spacenet-sar-speedrun](https://huggingface.co/spaces/Rootkit29/spacenet-sar-speedrun)
 
 Imagery and labels: SpaceNet (Maxar, CosmiQ Works), CC BY-SA 4.0.
 """

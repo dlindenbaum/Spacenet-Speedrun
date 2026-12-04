@@ -233,8 +233,15 @@ code { font-family: var(--f-mono); font-size: .9em; color: var(--ink); }
         <span class="sw" style="background:#eb6263"></span>outside SpaceNet · <span class="sw" style="background:#338ced"></span>train · <span class="sw" style="background:#e76624"></span>val · <span class="sw" style="background:#9887ef"></span>test</div>
     </section>
 
+    <section class="chapter" data-ch="radar">
+      <div class="kicker"><b>11</b> And radar?</div>
+      <h2>Radar has its own story</h2>
+      <p>Radar satellites see through cloud and at night. We tried the same recipe on SpaceNet 6's airborne radar of Rotterdam, where it beats the 2020 winner, and then on 46 open Capella and Umbra satellite collects over the Las Vegas Strip, next to this strip. From orbit it reaches about half the accuracy of optical imagery, and only after learning from open map data.</p>
+      <p><a href="https://huggingface.co/spaces/Rootkit29/spacenet-sar-speedrun" target="_blank" rel="noopener">Read the radar story →</a></p>
+    </section>
+
     <section class="chapter" data-ch="cost">
-      <div class="kicker"><b>11</b> Time and cost</div>
+      <div class="kicker"><b>12</b> Time and cost</div>
       <h2>What the whole project cost</h2>
       <div class="stats">
         <div class="stat"><div class="n">$0.97</div><div class="l">GPU compute to map the full Vegas strip, 35 min billed</div></div>
@@ -247,7 +254,7 @@ code { font-family: var(--f-mono); font-size: .9em; color: var(--ink); }
     </section>
 
     <section class="chapter" data-ch="explore">
-      <div class="kicker"><b>12</b> Explore</div>
+      <div class="kicker"><b>13</b> Explore</div>
       <h2>Your turn</h2>
       <p>Pan and zoom freely. Imagery sharpens to 1.2 m as you zoom in, and two areas carry the full 0.3 m. Footprint layers load chunk by chunk for the area in view. Hover any building for its details.</p>
       <div class="cta">
@@ -329,6 +336,7 @@ code { font-family: var(--f-mono); font-size: .9em; color: var(--ink); }
     sn4:        { view: "general",    layers: { chips: false, gt: false, overture: false, model: true }, color: "conf" },
     overture:   { view: "val_tile",   layers: { chips: false, gt: true, overture: true, model: false } },
     strip:      { view: "outside_nw", layers: { chips: true, gt: false, overture: false, model: true }, color: "split" },
+    radar:      { view: "strip",      layers: { chips: false, gt: false, overture: false, model: true }, color: "single" },
     cost:       { view: "strip",      layers: { chips: false, gt: false, overture: false, model: true }, color: "split" },
     explore:    { view: null,         layers: {} },
   };

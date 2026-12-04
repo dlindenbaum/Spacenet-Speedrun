@@ -1,0 +1,24 @@
+{
+ "capella_C09_SP_GEO_HH_20231119132416": {
+  "buildings": 3302,
+  "km2": 25.0,
+  "postproc": {
+   "t_mask": 0.3,
+   "t_seed": 0.8,
+   "min_seed": 32
+  },
+  "median_height_m": 5.0,
+  "sn6_as_is_buildings": 2102
+ },
+ "umbra_2025-10-24-18-41-30_UMBRA-10": {
+  "buildings": 1829,
+  "km2": 25.1,
+  "postproc": {
+   "t_mask": 0.3,
+   "t_seed": 0.8,
+   "min_seed": 32
+  },
+  "median_height_m": 5.0,
+  "sn6_as_is_buildings": 1765
+ }
+}

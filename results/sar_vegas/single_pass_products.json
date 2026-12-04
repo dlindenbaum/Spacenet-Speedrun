@@ -1,0 +1,72 @@
+{
+ "protocol": "F1 at IoU >= 0.5 vs Overture, buildings >= 20 m^2, held-out test cells, where the pass has data",
+ "capella_C09_SP_GEO_HH_20231119132416__sar_sp": {
+  "label": "single-pass model, Capella pass",
+  "buildings": 3302,
+  "all_test_cells": {
+   "f1": 0.3596,
+   "precision": 0.4205,
+   "recall": 0.3141,
+   "tp": 690,
+   "fp": 951,
+   "fn": 1507,
+   "overture_buildings": 2197,
+   "height_mae_m": 1.86,
+   "height_n": 613,
+   "height_mae_constant_m": 2.26
+  },
+  "region_O_test_cells": {
+   "f1": 0.3375,
+   "precision": 0.381,
+   "recall": 0.3029,
+   "tp": 189,
+   "fp": 307,
+   "fn": 435,
+   "overture_buildings": 624,
+   "height_mae_m": 2.39,
+   "height_n": 173,
+   "height_mae_constant_m": 2.84
+  }
+ },
+ "umbra_2025-10-24-18-41-30_UMBRA-10__sar_sp": {
+  "label": "single-pass model, Umbra pass",
+  "buildings": 1829,
+  "all_test_cells": {
+   "f1": 0.345,
+   "precision": 0.4636,
+   "recall": 0.2747,
+   "tp": 497,
+   "fp": 575,
+   "fn": 1312,
+   "overture_buildings": 1809,
+   "height_mae_m": 1.8,
+   "height_n": 441,
+   "height_mae_constant_m": 2.22
+  }
+ },
+ "umbra_2025-10-24-18-41-30_UMBRA-10__sn6_as_is": {
+  "label": "SpaceNet 6 model as is, Umbra pass",
+  "buildings": 1765,
+  "all_test_cells": {
+   "f1": 0.2456,
+   "precision": 0.3379,
+   "recall": 0.1929,
+   "tp": 349,
+   "fp": 684,
+   "fn": 1460,
+   "overture_buildings": 1809
+  }
+ },
+ "optical_wv3_2015": {
+  "label": "WorldView-3 optical footprints (SpaceNet 2 model)",
+  "region_O_test_cells": {
+   "f1": 0.686,
+   "precision": 0.6893,
+   "recall": 0.6827,
+   "tp": 426,
+   "fp": 192,
+   "fn": 198,
+   "overture_buildings": 624
+  }
+ }
+}

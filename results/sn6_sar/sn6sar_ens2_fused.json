@@ -1,0 +1,209 @@
+{
+ "run": "sn6sar_ens2_fused",
+ "modality": "sar",
+ "align": true,
+ "aug": "lr",
+ "scale": 1.5,
+ "encoder": "tu-convnext_base.fb_in22k_ft_in1k",
+ "init_from": "/out/sn6sar_imnet_20k/model.pt",
+ "ensemble": "/out/sn6sar_optinit_20k/model.pt",
+ "steps": 0,
+ "n_train": 1172,
+ "n_tune": 88,
+ "n_test": 300,
+ "variants": {
+  "single": {
+   "postproc": {
+    "t_mask": 0.3,
+    "t_seed": 0.5,
+    "min_seed": 30
+   },
+   "tune_sn6_f1": {
+    "f1": 0.1176,
+    "precision": 0.2152,
+    "recall": 0.081,
+    "tp": 85,
+    "fp": 310,
+    "fn": 965
+   },
+   "sn6": {
+    "all": {
+     "f1": 0.4703,
+     "precision": 0.5836,
+     "recall": 0.3938,
+     "tp": 3562,
+     "fp": 2541,
+     "fn": 5484
+    },
+    "orient:0": {
+     "f1": 0.5323,
+     "precision": 0.6618,
+     "recall": 0.4452,
+     "tp": 1965,
+     "fp": 1004,
+     "fn": 2449
+    },
+    "orient:1": {
+     "f1": 0.4113,
+     "precision": 0.5096,
+     "recall": 0.3448,
+     "tp": 1597,
+     "fp": 1537,
+     "fn": 3035
+    }
+   },
+   "harness": {
+    "all": {
+     "f1": 0.2948,
+     "precision": 0.5535,
+     "recall": 0.2009,
+     "tp": 3567,
+     "fp": 2878,
+     "fn": 14186
+    },
+    "orient:0": {
+     "f1": 0.2934,
+     "precision": 0.6268,
+     "recall": 0.1915,
+     "tp": 1970,
+     "fp": 1173,
+     "fn": 8316
+    },
+    "orient:1": {
+     "f1": 0.2966,
+     "precision": 0.4836,
+     "recall": 0.2139,
+     "tp": 1597,
+     "fp": 1705,
+     "fn": 5870
+    }
+   }
+  },
+  "fused": {
+   "postproc": {
+    "t_mask": 0.3,
+    "t_seed": 0.6,
+    "min_seed": 60
+   },
+   "tune_sn6_f1": {
+    "f1": 0.1381,
+    "precision": 0.3262,
+    "recall": 0.0876,
+    "tp": 92,
+    "fp": 190,
+    "fn": 958
+   },
+   "sn6": {
+    "all": {
+     "f1": 0.5259,
+     "precision": 0.6448,
+     "recall": 0.444,
+     "tp": 4016,
+     "fp": 2212,
+     "fn": 5030
+    },
+    "orient:0": {
+     "f1": 0.5901,
+     "precision": 0.7236,
+     "recall": 0.4982,
+     "tp": 2199,
+     "fp": 840,
+     "fn": 2215
+    },
+    "orient:1": {
+     "f1": 0.4646,
+     "precision": 0.5698,
+     "recall": 0.3923,
+     "tp": 1817,
+     "fp": 1372,
+     "fn": 2815
+    }
+   },
+   "harness": {
+    "all": {
+     "f1": 0.3352,
+     "precision": 0.643,
+     "recall": 0.2267,
+     "tp": 4025,
+     "fp": 2235,
+     "fn": 13728
+    },
+    "orient:0": {
+     "f1": 0.3304,
+     "precision": 0.7221,
+     "recall": 0.2142,
+     "tp": 2203,
+     "fp": 848,
+     "fn": 8083
+    },
+    "orient:1": {
+     "f1": 0.3413,
+     "precision": 0.5678,
+     "recall": 0.244,
+     "tp": 1822,
+     "fp": 1387,
+     "fn": 5645
+    }
+   }
+  }
+ },
+ "sn6": {
+  "all": {
+   "f1": 0.5259,
+   "precision": 0.6448,
+   "recall": 0.444,
+   "tp": 4016,
+   "fp": 2212,
+   "fn": 5030
+  },
+  "orient:0": {
+   "f1": 0.5901,
+   "precision": 0.7236,
+   "recall": 0.4982,
+   "tp": 2199,
+   "fp": 840,
+   "fn": 2215
+  },
+  "orient:1": {
+   "f1": 0.4646,
+   "precision": 0.5698,
+   "recall": 0.3923,
+   "tp": 1817,
+   "fp": 1372,
+   "fn": 2815
+  }
+ },
+ "harness": {
+  "all": {
+   "f1": 0.3352,
+   "precision": 0.643,
+   "recall": 0.2267,
+   "tp": 4025,
+   "fp": 2235,
+   "fn": 13728
+  },
+  "orient:0": {
+   "f1": 0.3304,
+   "precision": 0.7221,
+   "recall": 0.2142,
+   "tp": 2203,
+   "fp": 848,
+   "fn": 8083
+  },
+  "orient:1": {
+   "f1": 0.3413,
+   "precision": 0.5678,
+   "recall": 0.244,
+   "tp": 1822,
+   "fp": 1387,
+   "fn": 5645
+  }
+ },
+ "postproc": {
+  "t_mask": 0.3,
+  "t_seed": 0.6,
+  "min_seed": 60
+ },
+ "main_variant": "fused",
+ "wall_minutes": 28.9
+}

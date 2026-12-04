@@ -1,0 +1,162 @@
+{
+ "sar_building_g2@0.2:sn6": {
+  "f1": 0.0613,
+  "precision": 0.0885,
+  "recall": 0.0469,
+  "tp": 424,
+  "fp": 4368,
+  "fn": 8622
+ },
+ "sar_building_g2@0.2:harness": {
+  "f1": 0.0377,
+  "precision": 0.0883,
+  "recall": 0.0239,
+  "tp": 425,
+  "fp": 4386,
+  "fn": 17328
+ },
+ "sar_building_g2@0.3:sn6": {
+  "f1": 0.0575,
+  "precision": 0.1234,
+  "recall": 0.0375,
+  "tp": 339,
+  "fp": 2409,
+  "fn": 8707
+ },
+ "sar_building_g2@0.3:harness": {
+  "f1": 0.0331,
+  "precision": 0.1232,
+  "recall": 0.0191,
+  "tp": 339,
+  "fp": 2413,
+  "fn": 17414
+ },
+ "sar_building_g2@0.4:sn6": {
+  "f1": 0.047,
+  "precision": 0.1765,
+  "recall": 0.0271,
+  "tp": 245,
+  "fp": 1143,
+  "fn": 8801
+ },
+ "sar_building_g2@0.4:harness": {
+  "f1": 0.0256,
+  "precision": 0.1765,
+  "recall": 0.0138,
+  "tp": 245,
+  "fp": 1143,
+  "fn": 17508
+ },
+ "sar_building_g2@0.5:sn6": {
+  "f1": 0.0316,
+  "precision": 0.2383,
+  "recall": 0.0169,
+  "tp": 153,
+  "fp": 489,
+  "fn": 8893
+ },
+ "sar_building_g2@0.5:harness": {
+  "f1": 0.0166,
+  "precision": 0.2383,
+  "recall": 0.0086,
+  "tp": 153,
+  "fp": 489,
+  "fn": 17600
+ },
+ "sar_building_g2@0.6:sn6": {
+  "f1": 0.0159,
+  "precision": 0.3109,
+  "recall": 0.0082,
+  "tp": 74,
+  "fp": 164,
+  "fn": 8972
+ },
+ "sar_building_g2@0.6:harness": {
+  "f1": 0.0082,
+  "precision": 0.3109,
+  "recall": 0.0042,
+  "tp": 74,
+  "fp": 164,
+  "fn": 17679
+ },
+ "optical_building_g2@0.2:sn6": {
+  "f1": 0.3473,
+  "precision": 0.2778,
+  "recall": 0.4633,
+  "tp": 4191,
+  "fp": 10895,
+  "fn": 4855
+ },
+ "optical_building_g2@0.2:harness": {
+  "f1": 0.2524,
+  "precision": 0.2703,
+  "recall": 0.2366,
+  "tp": 4201,
+  "fp": 11341,
+  "fn": 13552
+ },
+ "optical_building_g2@0.3:sn6": {
+  "f1": 0.3967,
+  "precision": 0.3506,
+  "recall": 0.4567,
+  "tp": 4131,
+  "fp": 7652,
+  "fn": 4915
+ },
+ "optical_building_g2@0.3:harness": {
+  "f1": 0.2786,
+  "precision": 0.3463,
+  "recall": 0.2331,
+  "tp": 4138,
+  "fp": 7810,
+  "fn": 13615
+ },
+ "optical_building_g2@0.4:sn6": {
+  "f1": 0.4298,
+  "precision": 0.4145,
+  "recall": 0.4464,
+  "tp": 4038,
+  "fp": 5705,
+  "fn": 5008
+ },
+ "optical_building_g2@0.4:harness": {
+  "f1": 0.2935,
+  "precision": 0.4125,
+  "recall": 0.2277,
+  "tp": 4043,
+  "fp": 5758,
+  "fn": 13710
+ },
+ "optical_building_g2@0.5:sn6": {
+  "f1": 0.4499,
+  "precision": 0.4738,
+  "recall": 0.4283,
+  "tp": 3874,
+  "fp": 4303,
+  "fn": 5172
+ },
+ "optical_building_g2@0.5:harness": {
+  "f1": 0.2989,
+  "precision": 0.4731,
+  "recall": 0.2184,
+  "tp": 3878,
+  "fp": 4319,
+  "fn": 13875
+ },
+ "optical_building_g2@0.6:sn6": {
+  "f1": 0.4547,
+  "precision": 0.5383,
+  "recall": 0.3935,
+  "tp": 3560,
+  "fp": 3054,
+  "fn": 5486
+ },
+ "optical_building_g2@0.6:harness": {
+  "f1": 0.2923,
+  "precision": 0.5382,
+  "recall": 0.2006,
+  "tp": 3561,
+  "fp": 3055,
+  "fn": 14192
+ }
+}

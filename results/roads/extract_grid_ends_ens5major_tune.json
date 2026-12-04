@@ -1,0 +1,1052 @@
+{
+ "{\"thr\": 0.3, \"spur_px\": 10}": {
+  "apls": 0.700059317990515,
+  "per_city": {
+   "AOI_2_Vegas": 0.8130172843871762,
+   "AOI_3_Paris": 0.5910836423438564,
+   "AOI_4_Shanghai": 0.6218924865704655,
+   "AOI_5_Khartoum": 0.7742438586605618
+  },
+  "loss_gt": {
+   "unsnapped": 0.1890537550670224,
+   "disconnected": 0.0634717187395388,
+   "length": 0.027433110419427087,
+   "empty": 0.0
+  },
+  "loss_prop": {
+   "unsnapped": 0.18342221124471172,
+   "disconnected": 0.02676868193407929,
+   "length": 0.031726807187263485,
+   "empty": 0.0
+  }
+ },
+ "{\"thr\": 0.4, \"spur_px\": 10}": {
+  "apls": 0.6858915298237636,
+  "per_city": {
+   "AOI_2_Vegas": 0.8133164200073012,
+   "AOI_3_Paris": 0.5697751643551612,
+   "AOI_4_Shanghai": 0.6050081691010017,
+   "AOI_5_Khartoum": 0.7554663658315899
+  },
+  "loss_gt": {
+   "unsnapped": 0.21615236955996706,
+   "disconnected": 0.06632101409563426,
+   "length": 0.027422205514820927,
+   "empty": 0.0
+  },
+  "loss_prop": {
+   "unsnapped": 0.16404892520310807,
+   "disconnected": 0.025306597982295866,
+   "length": 0.03205524499388607,
+   "empty": 0.0
+  }
+ },
+ "{\"thr\": 0.3, \"spur_px\": 10, \"use_ends\": true, \"end_thr\": 0.2, \"spur_unconf_px\": 40, \"bridge_px\": 0, \"bridge_p\": 0}": {
+  "apls": 0.7028678118032379,
+  "per_city": {
+   "AOI_2_Vegas": 0.8167138757280695,
+   "AOI_3_Paris": 0.592493759238029,
+   "AOI_4_Shanghai": 0.6250661561823372,
+   "AOI_5_Khartoum": 0.7771974560645156
+  },
+  "loss_gt": {
+   "unsnapped": 0.1902435307984217,
+   "disconnected": 0.06152360773320902,
+   "length": 0.02718104638889185,
+   "empty": 0.0
+  },
+  "loss_prop": {
+   "unsnapped": 0.17754584660329337,
+   "disconnected": 0.0273737630723541,
+   "length": 0.031945987958995004,
+   "empty": 0.0
+  }
+ },
+ "{\"thr\": 0.3, \"spur_px\": 10, \"use_ends\": true, \"end_thr\": 0.2, \"spur_unconf_px\": 40, \"bridge_px\": 60, \"bridge_p\": 0.05}": {
+  "apls": 0.7068485856779347,
+  "per_city": {
+   "AOI_2_Vegas": 0.821103294464313,
+   "AOI_3_Paris": 0.5960896794575006,
+   "AOI_4_Shanghai": 0.6391587190922462,
+   "AOI_5_Khartoum": 0.771042649697679
+  },
+  "loss_gt": {
+   "unsnapped": 0.18931331948323898,
+   "disconnected": 0.026203852456626535,
+   "length": 0.029358486093939262,
+   "empty": 0.0
+  },
+  "loss_prop": {
+   "unsnapped": 0.19176424611952228,
+   "disconnected": 0.036915818414749876,
+   "length": 0.032949211591805375,
+   "empty": 0.0
+  }
+ },
+ "{\"thr\": 0.3, \"spur_px\": 10, \"use_ends\": true, \"end_thr\": 0.2, \"spur_unconf_px\": 40, \"bridge_px\": 60, \"bridge_p\": 0.15}": {
+  "apls": 0.7065770380337978,
+  "per_city": {
+   "AOI_2_Vegas": 0.8208462375531826,
+   "AOI_3_Paris": 0.5942180829905958,
+   "AOI_4_Shanghai": 0.6389403187295277,
+   "AOI_5_Khartoum": 0.772303512861885
+  },
+  "loss_gt": {
+   "unsnapped": 0.18991776219234016,
+   "disconnected": 0.037412841692554266,
+   "length": 0.027286231181345197,
+   "empty": 0.0
+  },
+  "loss_prop": {
+   "unsnapped": 0.18659167849538583,
+   "disconnected": 0.03336664016570075,
+   "length": 0.03130405292104951,
+   "empty": 0.0
+  }
+ },
+ "{\"thr\": 0.3, \"spur_px\": 10, \"use_ends\": true, \"end_thr\": 0.2, \"spur_unconf_px\": 40, \"bridge_px\": 120, \"bridge_p\": 0.1}": {
+  "apls": 0.7043465652276897,
+  "per_city": {
+   "AOI_2_Vegas": 0.8220984172253688,
+   "AOI_3_Paris": 0.5960896794575006,
+   "AOI_4_Shanghai": 0.638311855719417,
+   "AOI_5_Khartoum": 0.7608863085084725
+  },
+  "loss_gt": {
+   "unsnapped": 0.18870280768688524,
+   "disconnected": 0.025710769138365213,
+   "length": 0.030386809263715266,
+   "empty": 0.0
+  },
+  "loss_prop": {
+   "unsnapped": 0.1927010711679013,
+   "disconnected": 0.037645722999029,
+   "length": 0.0341787361449145,
+   "empty": 0.0
+  }
+ },
+ "{\"thr\": 0.3, \"spur_px\": 10, \"use_ends\": true, \"end_thr\": 0.2, \"spur_unconf_px\": 80, \"bridge_px\": 0, \"bridge_p\": 0}": {
+  "apls": 0.703923866288301,
+  "per_city": {
+   "AOI_2_Vegas": 0.8187157163225667,
+   "AOI_3_Paris": 0.5922646708002363,
+   "AOI_4_Shanghai": 0.6271566223111459,
+   "AOI_5_Khartoum": 0.7775584557192547
+  },
+  "loss_gt": {
+   "unsnapped": 0.19437523941946844,
+   "disconnected": 0.05814983219459914,
+   "length": 0.02715670421830886,
+   "empty": 0.0
+  },
+  "loss_prop": {
+   "unsnapped": 0.17294102140593892,
+   "disconnected": 0.027586745999870432,
+   "length": 0.03216425065604679,
+   "empty": 0.0
+  }
+ },
+ "{\"thr\": 0.3, \"spur_px\": 10, \"use_ends\": true, \"end_thr\": 0.2, \"spur_unconf_px\": 80, \"bridge_px\": 60, \"bridge_p\": 0.05}": {
+  "apls": 0.7076605509044098,
+  "per_city": {
+   "AOI_2_Vegas": 0.8221044941737924,
+   "AOI_3_Paris": 0.5957679854660003,
+   "AOI_4_Shanghai": 0.6415181287014854,
+   "AOI_5_Khartoum": 0.7712515952763609
+  },
+  "loss_gt": {
+   "unsnapped": 0.19207054736217138,
+   "disconnected": 0.024483905459040944,
+   "length": 0.029312723443033505,
+   "empty": 0.0
+  },
+  "loss_prop": {
+   "unsnapped": 0.18693013210052678,
+   "disconnected": 0.037327259877770955,
+   "length": 0.03328850547571024,
+   "empty": 0.0
+  }
+ },
+ "{\"thr\": 0.3, \"spur_px\": 10, \"use_ends\": true, \"end_thr\": 0.2, \"spur_unconf_px\": 80, \"bridge_px\": 60, \"bridge_p\": 0.15}": {
+  "apls": 0.7071724600221032,
+  "per_city": {
+   "AOI_2_Vegas": 0.8218512548874054,
+   "AOI_3_Paris": 0.5939232620669643,
+   "AOI_4_Shanghai": 0.6404603058683593,
+   "AOI_5_Khartoum": 0.7724550172656839
+  },
+  "loss_gt": {
+   "unsnapped": 0.193249357321103,
+   "disconnected": 0.03496649715322027,
+   "length": 0.027262036035171112,
+   "empty": 0.0
+  },
+  "loss_prop": {
+   "unsnapped": 0.18239426770558956,
+   "disconnected": 0.03385341975574831,
+   "length": 0.03168241778274192,
+   "empty": 0.0
+  }
+ },
+ "{\"thr\": 0.3, \"spur_px\": 10, \"use_ends\": true, \"end_thr\": 0.2, \"spur_unconf_px\": 80, \"bridge_px\": 120, \"bridge_p\": 0.1}": {
+  "apls": 0.7051459964038091,
+  "per_city": {
+   "AOI_2_Vegas": 0.8228720568613475,
+   "AOI_3_Paris": 0.5957679854660003,
+   "AOI_4_Shanghai": 0.6393081294174084,
+   "AOI_5_Khartoum": 0.7626358138704803
+  },
+  "loss_gt": {
+   "unsnapped": 0.19089793922411386,
+   "disconnected": 0.024895702369240692,
+   "length": 0.030285712255913394,
+   "empty": 0.0
+  },
+  "loss_prop": {
+   "unsnapped": 0.1884866819343834,
+   "disconnected": 0.03825893083816874,
+   "length": 0.03444580331329003,
+   "empty": 0.0
+  }
+ },
+ "{\"thr\": 0.3, \"spur_px\": 10, \"use_ends\": true, \"end_thr\": 0.2, \"spur_unconf_px\": 140, \"bridge_px\": 0, \"bridge_p\": 0}": {
+  "apls": 0.7049671009649641,
+  "per_city": {
+   "AOI_2_Vegas": 0.8178262837913476,
+   "AOI_3_Paris": 0.5922955833877999,
+   "AOI_4_Shanghai": 0.6298439461922071,
+   "AOI_5_Khartoum": 0.7799025904885022
+  },
+  "loss_gt": {
+   "unsnapped": 0.20425773982453455,
+   "disconnected": 0.05240276639399909,
+   "length": 0.026709027214699504,
+   "empty": 0.0
+  },
+  "loss_prop": {
+   "unsnapped": 0.16775313659017482,
+   "disconnected": 0.026778255849211872,
+   "length": 0.03199190610814242,
+   "empty": 0.0
+  }
+ },
+ "{\"thr\": 0.3, \"spur_px\": 10, \"use_ends\": true, \"end_thr\": 0.2, \"spur_unconf_px\": 140, \"bridge_px\": 60, \"bridge_p\": 0.05}": {
+  "apls": 0.7091136383585588,
+  "per_city": {
+   "AOI_2_Vegas": 0.821242701727137,
+   "AOI_3_Paris": 0.5957679854660003,
+   "AOI_4_Shanghai": 0.6457020985878286,
+   "AOI_5_Khartoum": 0.7737417676532692
+  },
+  "loss_gt": {
+   "unsnapped": 0.19672666367454625,
+   "disconnected": 0.024277402900479177,
+   "length": 0.028766138676556426,
+   "empty": 0.0
+  },
+  "loss_prop": {
+   "unsnapped": 0.18046054914941972,
+   "disconnected": 0.037619466050021075,
+   "length": 0.03306663008645918,
+   "empty": 0.0
+  }
+ },
+ "{\"thr\": 0.3, \"spur_px\": 10, \"use_ends\": true, \"end_thr\": 0.2, \"spur_unconf_px\": 140, \"bridge_px\": 60, \"bridge_p\": 0.15}": {
+  "apls": 0.7088049910404575,
+  "per_city": {
+   "AOI_2_Vegas": 0.8215823080960049,
+   "AOI_3_Paris": 0.5939232620669643,
+   "AOI_4_Shanghai": 0.6447530656095646,
+   "AOI_5_Khartoum": 0.774961328389296
+  },
+  "loss_gt": {
+   "unsnapped": 0.19960891445563142,
+   "disconnected": 0.03300234759755218,
+   "length": 0.02691149693690132,
+   "empty": 0.0
+  },
+  "loss_prop": {
+   "unsnapped": 0.17396757389341375,
+   "disconnected": 0.0345434580525748,
+   "length": 0.031622765625282746,
+   "empty": 0.0
+  }
+ },
+ "{\"thr\": 0.3, \"spur_px\": 10, \"use_ends\": true, \"end_thr\": 0.2, \"spur_unconf_px\": 140, \"bridge_px\": 120, \"bridge_p\": 0.1}": {
+  "apls": 0.7060405499686431,
+  "per_city": {
+   "AOI_2_Vegas": 0.8220878626552741,
+   "AOI_3_Paris": 0.5957679854660003,
+   "AOI_4_Shanghai": 0.6421049835025887,
+   "AOI_5_Khartoum": 0.764201368250709
+  },
+  "loss_gt": {
+   "unsnapped": 0.1955267684559786,
+   "disconnected": 0.02422268573524216,
+   "length": 0.03002593809487969,
+   "empty": 0.0
+  },
+  "loss_prop": {
+   "unsnapped": 0.18290533387488217,
+   "disconnected": 0.03868066381636488,
+   "length": 0.0344999218072925,
+   "empty": 0.0
+  }
+ },
+ "{\"thr\": 0.3, \"spur_px\": 10, \"use_ends\": true, \"end_thr\": 0.4, \"spur_unconf_px\": 40, \"bridge_px\": 0, \"bridge_p\": 0}": {
+  "apls": 0.7025527980040469,
+  "per_city": {
+   "AOI_2_Vegas": 0.8150133349786353,
+   "AOI_3_Paris": 0.5944527121124632,
+   "AOI_4_Shanghai": 0.6246950124505333,
+   "AOI_5_Khartoum": 0.7760501324745559
+  },
+  "loss_gt": {
+   "unsnapped": 0.19268328765526144,
+   "disconnected": 0.0613172941945088,
+   "length": 0.027106932752446466,
+   "empty": 0.0
+  },
+  "loss_prop": {
+   "unsnapped": 0.17687381859787416,
+   "disconnected": 0.027392770935868494,
+   "length": 0.031953990269555047,
+   "empty": 0.0
+  }
+ },
+ "{\"thr\": 0.3, \"spur_px\": 10, \"use_ends\": true, \"end_thr\": 0.4, \"spur_unconf_px\": 40, \"bridge_px\": 60, \"bridge_p\": 0.05}": {
+  "apls": 0.7059900428801037,
+  "per_city": {
+   "AOI_2_Vegas": 0.8161141181547126,
+   "AOI_3_Paris": 0.5979832898924231,
+   "AOI_4_Shanghai": 0.6395339645204262,
+   "AOI_5_Khartoum": 0.7703287989528529
+  },
+  "loss_gt": {
+   "unsnapped": 0.1917530763400787,
+   "disconnected": 0.025667639583011333,
+   "length": 0.029367855722457682,
+   "empty": 0.0
+  },
+  "loss_prop": {
+   "unsnapped": 0.19113619014688368,
+   "disconnected": 0.0390198213624758,
+   "length": 0.0329934723157706,
+   "empty": 0.0
+  }
+ },
+ "{\"thr\": 0.3, \"spur_px\": 10, \"use_ends\": true, \"end_thr\": 0.4, \"spur_unconf_px\": 40, \"bridge_px\": 60, \"bridge_p\": 0.15}": {
+  "apls": 0.7056717270692131,
+  "per_city": {
+   "AOI_2_Vegas": 0.815857323590029,
+   "AOI_3_Paris": 0.5961410886130429,
+   "AOI_4_Shanghai": 0.6390988339567213,
+   "AOI_5_Khartoum": 0.7715896621170589
+  },
+  "loss_gt": {
+   "unsnapped": 0.1923575190491799,
+   "disconnected": 0.03673484011042748,
+   "length": 0.027230590529255652,
+   "empty": 0.0
+  },
+  "loss_prop": {
+   "unsnapped": 0.18597987291039136,
+   "disconnected": 0.035468909333918094,
+   "length": 0.0313016848115886,
+   "empty": 0.0
+  }
+ },
+ "{\"thr\": 0.3, \"spur_px\": 10, \"use_ends\": true, \"end_thr\": 0.4, \"spur_unconf_px\": 40, \"bridge_px\": 120, \"bridge_p\": 0.1}": {
+  "apls": 0.70348134487314,
+  "per_city": {
+   "AOI_2_Vegas": 0.8176555198661759,
+   "AOI_3_Paris": 0.5979832898924231,
+   "AOI_4_Shanghai": 0.6380094196902197,
+   "AOI_5_Khartoum": 0.7602771500437409
+  },
+  "loss_gt": {
+   "unsnapped": 0.19114256454372497,
+   "disconnected": 0.025177340973358102,
+   "length": 0.030354718576963827,
+   "empty": 0.0
+  },
+  "loss_prop": {
+   "unsnapped": 0.19153836178980665,
+   "disconnected": 0.040232049132316504,
+   "length": 0.03422623482330874,
+   "empty": 0.0
+  }
+ },
+ "{\"thr\": 0.3, \"spur_px\": 10, \"use_ends\": true, \"end_thr\": 0.4, \"spur_unconf_px\": 80, \"bridge_px\": 0, \"bridge_p\": 0}": {
+  "apls": 0.70407928783471,
+  "per_city": {
+   "AOI_2_Vegas": 0.8174709242509309,
+   "AOI_3_Paris": 0.5960919359401716,
+   "AOI_4_Shanghai": 0.6263436536698557,
+   "AOI_5_Khartoum": 0.7764106374778812
+  },
+  "loss_gt": {
+   "unsnapped": 0.19699932352583943,
+   "disconnected": 0.05794635538151232,
+   "length": 0.027082795218780695,
+   "empty": 0.0
+  },
+  "loss_prop": {
+   "unsnapped": 0.17197192986617454,
+   "disconnected": 0.027755217671992936,
+   "length": 0.03192641667728164,
+   "empty": 0.0
+  }
+ },
+ "{\"thr\": 0.3, \"spur_px\": 10, \"use_ends\": true, \"end_thr\": 0.4, \"spur_unconf_px\": 80, \"bridge_px\": 60, \"bridge_p\": 0.05}": {
+  "apls": 0.7072203142177808,
+  "per_city": {
+   "AOI_2_Vegas": 0.8175710697304451,
+   "AOI_3_Paris": 0.5994601163961871,
+   "AOI_4_Shanghai": 0.6413172701754051,
+   "AOI_5_Khartoum": 0.7705328005690855
+  },
+  "loss_gt": {
+   "unsnapped": 0.19483723251156718,
+   "disconnected": 0.023930105716458865,
+   "length": 0.029274200539984953,
+   "empty": 0.0
+  },
+  "loss_prop": {
+   "unsnapped": 0.18602794723247706,
+   "disconnected": 0.039520976437593024,
+   "length": 0.03306684068085293,
+   "empty": 0.0
+  }
+ },
+ "{\"thr\": 0.3, \"spur_px\": 10, \"use_ends\": true, \"end_thr\": 0.4, \"spur_unconf_px\": 80, \"bridge_px\": 60, \"bridge_p\": 0.15}": {
+  "apls": 0.7066965277564038,
+  "per_city": {
+   "AOI_2_Vegas": 0.8173180927905047,
+   "AOI_3_Paris": 0.5976789005071953,
+   "AOI_4_Shanghai": 0.6400528951695066,
+   "AOI_5_Khartoum": 0.7717362225584083
+  },
+  "loss_gt": {
+   "unsnapped": 0.19601604247049875,
+   "disconnected": 0.03427096071913192,
+   "length": 0.027158226353731458,
+   "empty": 0.0
+  },
+  "loss_prop": {
+   "unsnapped": 0.1815204091511765,
+   "disconnected": 0.03604308908572178,
+   "length": 0.031417188988555694,
+   "empty": 0.0
+  }
+ },
+ "{\"thr\": 0.3, \"spur_px\": 10, \"use_ends\": true, \"end_thr\": 0.4, \"spur_unconf_px\": 80, \"bridge_px\": 120, \"bridge_p\": 0.1}": {
+  "apls": 0.7047660097928319,
+  "per_city": {
+   "AOI_2_Vegas": 0.8188759905857264,
+   "AOI_3_Paris": 0.5994601163961871,
+   "AOI_4_Shanghai": 0.6387132866303188,
+   "AOI_5_Khartoum": 0.7620146455590955
+  },
+  "loss_gt": {
+   "unsnapped": 0.1935220233304849,
+   "disconnected": 0.024362274204233578,
+   "length": 0.030253548546125657,
+   "empty": 0.0
+  },
+  "loss_prop": {
+   "unsnapped": 0.18692475616169568,
+   "disconnected": 0.04093771923507288,
+   "length": 0.03429697217942207,
+   "empty": 0.0
+  }
+ },
+ "{\"thr\": 0.3, \"spur_px\": 10, \"use_ends\": true, \"end_thr\": 0.4, \"spur_unconf_px\": 140, \"bridge_px\": 0, \"bridge_p\": 0}": {
+  "apls": 0.7046360271434998,
+  "per_city": {
+   "AOI_2_Vegas": 0.8163183504327678,
+   "AOI_3_Paris": 0.5936641283324,
+   "AOI_4_Shanghai": 0.6298144487795958,
+   "AOI_5_Khartoum": 0.7787471810292357
+  },
+  "loss_gt": {
+   "unsnapped": 0.20730045396397587,
+   "disconnected": 0.052199320029890986,
+   "length": 0.02662584409418058,
+   "empty": 0.0
+  },
+  "loss_prop": {
+   "unsnapped": 0.16549367591165162,
+   "disconnected": 0.026986584713970828,
+   "length": 0.03187838461304762,
+   "empty": 0.0
+  }
+ },
+ "{\"thr\": 0.3, \"spur_px\": 10, \"use_ends\": true, \"end_thr\": 0.4, \"spur_unconf_px\": 140, \"bridge_px\": 60, \"bridge_p\": 0.05}": {
+  "apls": 0.7081478081227646,
+  "per_city": {
+   "AOI_2_Vegas": 0.8164461258751889,
+   "AOI_3_Paris": 0.5970408893643833,
+   "AOI_4_Shanghai": 0.646087194149523,
+   "AOI_5_Khartoum": 0.7730170231019634
+  },
+  "loss_gt": {
+   "unsnapped": 0.19991197885701234,
+   "disconnected": 0.023723603157897094,
+   "length": 0.028729489858077297,
+   "empty": 0.0
+  },
+  "loss_prop": {
+   "unsnapped": 0.17829857432398216,
+   "disconnected": 0.04002571583914971,
+   "length": 0.03296528851584615,
+   "empty": 0.0
+  }
+ },
+ "{\"thr\": 0.3, \"spur_px\": 10, \"use_ends\": true, \"end_thr\": 0.4, \"spur_unconf_px\": 140, \"bridge_px\": 60, \"bridge_p\": 0.15}": {
+  "apls": 0.7078612012474197,
+  "per_city": {
+   "AOI_2_Vegas": 0.8167859945905035,
+   "AOI_3_Paris": 0.5952279959931124,
+   "AOI_4_Shanghai": 0.6451942305680728,
+   "AOI_5_Khartoum": 0.7742365838379901
+  },
+  "loss_gt": {
+   "unsnapped": 0.20279422963809754,
+   "disconnected": 0.032306841612442544,
+   "length": 0.026798183401703063,
+   "empty": 0.0
+  },
+  "loss_prop": {
+   "unsnapped": 0.1712032889363296,
+   "disconnected": 0.03694401669601935,
+   "length": 0.03147864613393612,
+   "empty": 0.0
+  }
+ },
+ "{\"thr\": 0.3, \"spur_px\": 10, \"use_ends\": true, \"end_thr\": 0.4, \"spur_unconf_px\": 140, \"bridge_px\": 120, \"bridge_p\": 0.1}": {
+  "apls": 0.7052554986266961,
+  "per_city": {
+   "AOI_2_Vegas": 0.8178388671570475,
+   "AOI_3_Paris": 0.5970408893643833,
+   "AOI_4_Shanghai": 0.6425761761468867,
+   "AOI_5_Khartoum": 0.7635660618384669
+  },
+  "loss_gt": {
+   "unsnapped": 0.19856948259541995,
+   "disconnected": 0.023689257570235045,
+   "length": 0.029982816243436874,
+   "empty": 0.0
+  },
+  "loss_prop": {
+   "unsnapped": 0.17945586342271624,
+   "disconnected": 0.041573390033700044,
+   "length": 0.03448038402695093,
+   "empty": 0.0
+  }
+ },
+ "{\"thr\": 0.4, \"spur_px\": 10, \"use_ends\": true, \"end_thr\": 0.2, \"spur_unconf_px\": 40, \"bridge_px\": 0, \"bridge_p\": 0}": {
+  "apls": 0.6880268793711561,
+  "per_city": {
+   "AOI_2_Vegas": 0.8173385204301855,
+   "AOI_3_Paris": 0.5698772560821236,
+   "AOI_4_Shanghai": 0.6066687527640826,
+   "AOI_5_Khartoum": 0.7582229882082331
+  },
+  "loss_gt": {
+   "unsnapped": 0.21578466216377082,
+   "disconnected": 0.06571121481288239,
+   "length": 0.02696191245543684,
+   "empty": 0.0
+  },
+  "loss_prop": {
+   "unsnapped": 0.1600250997963627,
+   "disconnected": 0.025063177164768906,
+   "length": 0.03214112833170504,
+   "empty": 0.0
+  }
+ },
+ "{\"thr\": 0.4, \"spur_px\": 10, \"use_ends\": true, \"end_thr\": 0.2, \"spur_unconf_px\": 40, \"bridge_px\": 60, \"bridge_p\": 0.05}": {
+  "apls": 0.6976631339296685,
+  "per_city": {
+   "AOI_2_Vegas": 0.8215184134985127,
+   "AOI_3_Paris": 0.5763802186707164,
+   "AOI_4_Shanghai": 0.6295026899965679,
+   "AOI_5_Khartoum": 0.7632512135528771
+  },
+  "loss_gt": {
+   "unsnapped": 0.21507150347429305,
+   "disconnected": 0.0343403383625943,
+   "length": 0.02603098929059349,
+   "empty": 0.0
+  },
+  "loss_prop": {
+   "unsnapped": 0.17049529184007844,
+   "disconnected": 0.033941397805304745,
+   "length": 0.03150465903233354,
+   "empty": 0.0
+  }
+ },
+ "{\"thr\": 0.4, \"spur_px\": 10, \"use_ends\": true, \"end_thr\": 0.2, \"spur_unconf_px\": 40, \"bridge_px\": 60, \"bridge_p\": 0.15}": {
+  "apls": 0.6967575907426842,
+  "per_city": {
+   "AOI_2_Vegas": 0.8213577154745981,
+   "AOI_3_Paris": 0.5743996441202182,
+   "AOI_4_Shanghai": 0.6274697479622887,
+   "AOI_5_Khartoum": 0.7638032554136319
+  },
+  "loss_gt": {
+   "unsnapped": 0.21509035571675433,
+   "disconnected": 0.04032175098081489,
+   "length": 0.024886089878586756,
+   "empty": 0.0
+  },
+  "loss_prop": {
+   "unsnapped": 0.1676277838878458,
+   "disconnected": 0.0320084292605285,
+   "length": 0.030670102331758306,
+   "empty": 0.0
+  }
+ },
+ "{\"thr\": 0.4, \"spur_px\": 10, \"use_ends\": true, \"end_thr\": 0.2, \"spur_unconf_px\": 40, \"bridge_px\": 120, \"bridge_p\": 0.1}": {
+  "apls": 0.6988655905739036,
+  "per_city": {
+   "AOI_2_Vegas": 0.8255675802471204,
+   "AOI_3_Paris": 0.5743996795482826,
+   "AOI_4_Shanghai": 0.637135756556435,
+   "AOI_5_Khartoum": 0.7583593459437762
+  },
+  "loss_gt": {
+   "unsnapped": 0.21277073915086922,
+   "disconnected": 0.02439090345096733,
+   "length": 0.02691722283839076,
+   "empty": 0.0
+  },
+  "loss_prop": {
+   "unsnapped": 0.17196076754490416,
+   "disconnected": 0.03751899527451706,
+   "length": 0.032214542052050314,
+   "empty": 0.0
+  }
+ },
+ "{\"thr\": 0.4, \"spur_px\": 10, \"use_ends\": true, \"end_thr\": 0.2, \"spur_unconf_px\": 80, \"bridge_px\": 0, \"bridge_p\": 0}": {
+  "apls": 0.6882157284601723,
+  "per_city": {
+   "AOI_2_Vegas": 0.8174272439237547,
+   "AOI_3_Paris": 0.5676631505476457,
+   "AOI_4_Shanghai": 0.6092768051533755,
+   "AOI_5_Khartoum": 0.7584957142159134
+  },
+  "loss_gt": {
+   "unsnapped": 0.21979618782421836,
+   "disconnected": 0.0627510308626431,
+   "length": 0.026897207710750312,
+   "empty": 0.0
+  },
+  "loss_prop": {
+   "unsnapped": 0.15715738454689876,
+   "disconnected": 0.02541264916589226,
+   "length": 0.032170868852194806,
+   "empty": 0.0
+  }
+ },
+ "{\"thr\": 0.4, \"spur_px\": 10, \"use_ends\": true, \"end_thr\": 0.2, \"spur_unconf_px\": 80, \"bridge_px\": 60, \"bridge_p\": 0.05}": {
+  "apls": 0.6980485275362535,
+  "per_city": {
+   "AOI_2_Vegas": 0.8215793469515229,
+   "AOI_3_Paris": 0.5741044722339331,
+   "AOI_4_Shanghai": 0.633255572406007,
+   "AOI_5_Khartoum": 0.7632547185535506
+  },
+  "loss_gt": {
+   "unsnapped": 0.2181153732189484,
+   "disconnected": 0.03289360094059997,
+   "length": 0.02576829202432946,
+   "empty": 0.0
+  },
+  "loss_prop": {
+   "unsnapped": 0.16649182812023894,
+   "disconnected": 0.034290906499785445,
+   "length": 0.031416678587409735,
+   "empty": 0.0
+  }
+ },
+ "{\"thr\": 0.4, \"spur_px\": 10, \"use_ends\": true, \"end_thr\": 0.2, \"spur_unconf_px\": 80, \"bridge_px\": 60, \"bridge_p\": 0.15}": {
+  "apls": 0.6972391978350021,
+  "per_city": {
+   "AOI_2_Vegas": 0.8214186489276083,
+   "AOI_3_Paris": 0.5721187293899543,
+   "AOI_4_Shanghai": 0.6316033688840011,
+   "AOI_5_Khartoum": 0.7638160441384447
+  },
+  "loss_gt": {
+   "unsnapped": 0.21823145713998837,
+   "disconnected": 0.03831750019349018,
+   "length": 0.024815932267197402,
+   "empty": 0.0
+  },
+  "loss_prop": {
+   "unsnapped": 0.16313559666665506,
+   "disconnected": 0.03254151315382922,
+   "length": 0.030704411403281763,
+   "empty": 0.0
+  }
+ },
+ "{\"thr\": 0.4, \"spur_px\": 10, \"use_ends\": true, \"end_thr\": 0.2, \"spur_unconf_px\": 80, \"bridge_px\": 120, \"bridge_p\": 0.1}": {
+  "apls": 0.6991967627888778,
+  "per_city": {
+   "AOI_2_Vegas": 0.8256207513407241,
+   "AOI_3_Paris": 0.57216718701682,
+   "AOI_4_Shanghai": 0.6413157511082026,
+   "AOI_5_Khartoum": 0.7576833616897645
+  },
+  "loss_gt": {
+   "unsnapped": 0.2151304644392195,
+   "disconnected": 0.023790506499480852,
+   "length": 0.026673893263585453,
+   "empty": 0.0
+  },
+  "loss_prop": {
+   "unsnapped": 0.1671747272805758,
+   "disconnected": 0.03786351772996627,
+   "length": 0.03212737745276493,
+   "empty": 0.0
+  }
+ },
+ "{\"thr\": 0.4, \"spur_px\": 10, \"use_ends\": true, \"end_thr\": 0.2, \"spur_unconf_px\": 140, \"bridge_px\": 0, \"bridge_p\": 0}": {
+  "apls": 0.6888608426665535,
+  "per_city": {
+   "AOI_2_Vegas": 0.8162694641279074,
+   "AOI_3_Paris": 0.5676631505476457,
+   "AOI_4_Shanghai": 0.6118293455218076,
+   "AOI_5_Khartoum": 0.759681410468853
+  },
+  "loss_gt": {
+   "unsnapped": 0.2285648298529812,
+   "disconnected": 0.057124692795696874,
+   "length": 0.026302026018727342,
+   "empty": 0.0
+  },
+  "loss_prop": {
+   "unsnapped": 0.15322918703371877,
+   "disconnected": 0.02567937424240922,
+   "length": 0.03182748100482098,
+   "empty": 0.0
+  }
+ },
+ "{\"thr\": 0.4, \"spur_px\": 10, \"use_ends\": true, \"end_thr\": 0.2, \"spur_unconf_px\": 140, \"bridge_px\": 60, \"bridge_p\": 0.05}": {
+  "apls": 0.6985821996685857,
+  "per_city": {
+   "AOI_2_Vegas": 0.8206358019717969,
+   "AOI_3_Paris": 0.5741044722339331,
+   "AOI_4_Shanghai": 0.63552962730627,
+   "AOI_5_Khartoum": 0.764058897162343
+  },
+  "loss_gt": {
+   "unsnapped": 0.22347664420572044,
+   "disconnected": 0.03085491656514061,
+   "length": 0.025368703027248828,
+   "empty": 0.0
+  },
+  "loss_prop": {
+   "unsnapped": 0.16268908441118582,
+   "disconnected": 0.03435175648487103,
+   "length": 0.031178266589042904,
+   "empty": 0.0
+  }
+ },
+ "{\"thr\": 0.4, \"spur_px\": 10, \"use_ends\": true, \"end_thr\": 0.2, \"spur_unconf_px\": 140, \"bridge_px\": 60, \"bridge_p\": 0.15}": {
+  "apls": 0.6977392521440728,
+  "per_city": {
+   "AOI_2_Vegas": 0.8204748740588487,
+   "AOI_3_Paris": 0.5721187293899543,
+   "AOI_4_Shanghai": 0.6341269211480058,
+   "AOI_5_Khartoum": 0.7642364839794826
+  },
+  "loss_gt": {
+   "unsnapped": 0.22415705712971581,
+   "disconnected": 0.03577909993564385,
+   "length": 0.024398492302327393,
+   "empty": 0.0
+  },
+  "loss_prop": {
+   "unsnapped": 0.15883215337501222,
+   "disconnected": 0.03291840497932436,
+   "length": 0.03041709526869095,
+   "empty": 0.0
+  }
+ },
+ "{\"thr\": 0.4, \"spur_px\": 10, \"use_ends\": true, \"end_thr\": 0.2, \"spur_unconf_px\": 140, \"bridge_px\": 120, \"bridge_p\": 0.1}": {
+  "apls": 0.6986041236048391,
+  "per_city": {
+   "AOI_2_Vegas": 0.8227099181550177,
+   "AOI_3_Paris": 0.5721187293899543,
+   "AOI_4_Shanghai": 0.643572174502763,
+   "AOI_5_Khartoum": 0.7560156723716216
+  },
+  "loss_gt": {
+   "unsnapped": 0.21992839041259277,
+   "disconnected": 0.023350221703359306,
+   "length": 0.02632493435717885,
+   "empty": 0.0
+  },
+  "loss_prop": {
+   "unsnapped": 0.16429478871927458,
+   "disconnected": 0.038474008765295345,
+   "length": 0.031893529922906276,
+   "empty": 0.0
+  }
+ },
+ "{\"thr\": 0.4, \"spur_px\": 10, \"use_ends\": true, \"end_thr\": 0.4, \"spur_unconf_px\": 40, \"bridge_px\": 0, \"bridge_p\": 0}": {
+  "apls": 0.6874085296169862,
+  "per_city": {
+   "AOI_2_Vegas": 0.815835382073109,
+   "AOI_3_Paris": 0.5718705163718408,
+   "AOI_4_Shanghai": 0.60594013355747,
+   "AOI_5_Khartoum": 0.7559880864655247
+  },
+  "loss_gt": {
+   "unsnapped": 0.2183774157166074,
+   "disconnected": 0.06551401765320294,
+   "length": 0.026898595427418123,
+   "empty": 0.0
+  },
+  "loss_prop": {
+   "unsnapped": 0.1596505798290323,
+   "disconnected": 0.025071504329831823,
+   "length": 0.03213309300091907,
+   "empty": 0.0
+  }
+ },
+ "{\"thr\": 0.4, \"spur_px\": 10, \"use_ends\": true, \"end_thr\": 0.4, \"spur_unconf_px\": 40, \"bridge_px\": 60, \"bridge_p\": 0.05}": {
+  "apls": 0.6969278334512113,
+  "per_city": {
+   "AOI_2_Vegas": 0.8200226686235116,
+   "AOI_3_Paris": 0.578315590530194,
+   "AOI_4_Shanghai": 0.6282839200717307,
+   "AOI_5_Khartoum": 0.7610891545794094
+  },
+  "loss_gt": {
+   "unsnapped": 0.21766435681440524,
+   "disconnected": 0.034284184195896204,
+   "length": 0.026022736401838838,
+   "empty": 0.0
+  },
+  "loss_prop": {
+   "unsnapped": 0.17011573511717057,
+   "disconnected": 0.03417132559950893,
+   "length": 0.03162916584698518,
+   "empty": 0.0
+  }
+ },
+ "{\"thr\": 0.4, \"spur_px\": 10, \"use_ends\": true, \"end_thr\": 0.4, \"spur_unconf_px\": 40, \"bridge_px\": 60, \"bridge_p\": 0.15}": {
+  "apls": 0.6960405996369861,
+  "per_city": {
+   "AOI_2_Vegas": 0.819861970599597,
+   "AOI_3_Paris": 0.5763677077869704,
+   "AOI_4_Shanghai": 0.6262915237212127,
+   "AOI_5_Khartoum": 0.7616411964401643
+  },
+  "loss_gt": {
+   "unsnapped": 0.2176832090568665,
+   "disconnected": 0.04012457074791713,
+   "length": 0.024850529946700298,
+   "empty": 0.0
+  },
+  "loss_prop": {
+   "unsnapped": 0.16711575289799008,
+   "disconnected": 0.032245484474607074,
+   "length": 0.030724841491412663,
+   "empty": 0.0
+  }
+ },
+ "{\"thr\": 0.4, \"spur_px\": 10, \"use_ends\": true, \"end_thr\": 0.4, \"spur_unconf_px\": 40, \"bridge_px\": 120, \"bridge_p\": 0.1}": {
+  "apls": 0.697988381224875,
+  "per_city": {
+   "AOI_2_Vegas": 0.8240723126384736,
+   "AOI_3_Paris": 0.5763677432150349,
+   "AOI_4_Shanghai": 0.6348815706381076,
+   "AOI_5_Khartoum": 0.7566318984078844
+  },
+  "loss_gt": {
+   "unsnapped": 0.21536359249098141,
+   "disconnected": 0.024334749284269236,
+   "length": 0.027132303849377336,
+   "empty": 0.0
+  },
+  "loss_prop": {
+   "unsnapped": 0.1715047212961747,
+   "disconnected": 0.03817526320914172,
+   "length": 0.03248795182424076,
+   "empty": 0.0
+  }
+ },
+ "{\"thr\": 0.4, \"spur_px\": 10, \"use_ends\": true, \"end_thr\": 0.4, \"spur_unconf_px\": 80, \"bridge_px\": 0, \"bridge_p\": 0}": {
+  "apls": 0.6880208281114379,
+  "per_city": {
+   "AOI_2_Vegas": 0.8160596394459837,
+   "AOI_3_Paris": 0.5716655698238444,
+   "AOI_4_Shanghai": 0.6080994207992727,
+   "AOI_5_Khartoum": 0.7562586823766511
+  },
+  "loss_gt": {
+   "unsnapped": 0.22256760141664306,
+   "disconnected": 0.06254544669276504,
+   "length": 0.026832408301577786,
+   "empty": 0.0
+  },
+  "loss_prop": {
+   "unsnapped": 0.1558291789434213,
+   "disconnected": 0.025558542488485565,
+   "length": 0.03215379882655732,
+   "empty": 0.0
+  }
+ },
+ "{\"thr\": 0.4, \"spur_px\": 10, \"use_ends\": true, \"end_thr\": 0.4, \"spur_unconf_px\": 80, \"bridge_px\": 60, \"bridge_p\": 0.05}": {
+  "apls": 0.6977185451224426,
+  "per_city": {
+   "AOI_2_Vegas": 0.8202030293417355,
+   "AOI_3_Paris": 0.577982833996831,
+   "AOI_4_Shanghai": 0.6315956575711206,
+   "AOI_5_Khartoum": 0.761092659580083
+  },
+  "loss_gt": {
+   "unsnapped": 0.2208868865986487,
+   "disconnected": 0.03283744677390188,
+   "length": 0.025769340707888555,
+   "empty": 0.0
+  },
+  "loss_prop": {
+   "unsnapped": 0.16515414126354971,
+   "disconnected": 0.03460254145401377,
+   "length": 0.03155618264989782,
+   "empty": 0.0
+  }
+ },
+ "{\"thr\": 0.4, \"spur_px\": 10, \"use_ends\": true, \"end_thr\": 0.4, \"spur_unconf_px\": 80, \"bridge_px\": 60, \"bridge_p\": 0.15}": {
+  "apls": 0.696935668243775,
+  "per_city": {
+   "AOI_2_Vegas": 0.8200423313178209,
+   "AOI_3_Paris": 0.5760685607184073,
+   "AOI_4_Shanghai": 0.6299777957738947,
+   "AOI_5_Khartoum": 0.761653985164977
+  },
+  "loss_gt": {
+   "unsnapped": 0.22100297051968865,
+   "disconnected": 0.03812031996059242,
+   "length": 0.024778842248143397,
+   "empty": 0.0
+  },
+  "loss_prop": {
+   "unsnapped": 0.16168451078888638,
+   "disconnected": 0.032918642461735585,
+   "length": 0.030755361742456157,
+   "empty": 0.0
+  }
+ },
+ "{\"thr\": 0.4, \"spur_px\": 10, \"use_ends\": true, \"end_thr\": 0.4, \"spur_unconf_px\": 80, \"bridge_px\": 120, \"bridge_p\": 0.1}": {
+  "apls": 0.6986924992991517,
+  "per_city": {
+   "AOI_2_Vegas": 0.8242439342339571,
+   "AOI_3_Paris": 0.5761170183452731,
+   "AOI_4_Shanghai": 0.6384531357765141,
+   "AOI_5_Khartoum": 0.7559559088408625
+  },
+  "loss_gt": {
+   "unsnapped": 0.21790197781891976,
+   "disconnected": 0.02373435233278276,
+   "length": 0.026887643272501188,
+   "empty": 0.0
+  },
+  "loss_prop": {
+   "unsnapped": 0.16584712449522826,
+   "disconnected": 0.038649070664661694,
+   "length": 0.03240883623210149,
+   "empty": 0.0
+  }
+ },
+ "{\"thr\": 0.4, \"spur_px\": 10, \"use_ends\": true, \"end_thr\": 0.4, \"spur_unconf_px\": 140, \"bridge_px\": 0, \"bridge_p\": 0}": {
+  "apls": 0.6882603380735755,
+  "per_city": {
+   "AOI_2_Vegas": 0.8152087868312105,
+   "AOI_3_Paris": 0.5694275083626128,
+   "AOI_4_Shanghai": 0.6110774972259568,
+   "AOI_5_Khartoum": 0.7573275598745217
+  },
+  "loss_gt": {
+   "unsnapped": 0.2315585908701663,
+   "disconnected": 0.05691910862581883,
+   "length": 0.0262373051251462,
+   "empty": 0.0
+  },
+  "loss_prop": {
+   "unsnapped": 0.15145615781564237,
+   "disconnected": 0.025822129199212278,
+   "length": 0.031663067805289574,
+   "empty": 0.0
+  }
+ },
+ "{\"thr\": 0.4, \"spur_px\": 10, \"use_ends\": true, \"end_thr\": 0.4, \"spur_unconf_px\": 140, \"bridge_px\": 60, \"bridge_p\": 0.05}": {
+  "apls": 0.6978254281185591,
+  "per_city": {
+   "AOI_2_Vegas": 0.8194858274108762,
+   "AOI_3_Paris": 0.5757400923261469,
+   "AOI_4_Shanghai": 0.6342842629084603,
+   "AOI_5_Khartoum": 0.7617915298287529
+  },
+  "loss_gt": {
+   "unsnapped": 0.22636013275288291,
+   "disconnected": 0.030801692635361942,
+   "length": 0.02537130921852767,
+   "empty": 0.0
+  },
+  "loss_prop": {
+   "unsnapped": 0.16112271921965132,
+   "disconnected": 0.03466001018480865,
+   "length": 0.0311784733271107,
+   "empty": 0.0
+  }
+ },
+ "{\"thr\": 0.4, \"spur_px\": 10, \"use_ends\": true, \"end_thr\": 0.4, \"spur_unconf_px\": 140, \"bridge_px\": 60, \"bridge_p\": 0.15}": {
+  "apls": 0.6970592292002517,
+  "per_city": {
+   "AOI_2_Vegas": 0.819324899497928,
+   "AOI_3_Paris": 0.5738242112633707,
+   "AOI_4_Shanghai": 0.6331186893938154,
+   "AOI_5_Khartoum": 0.7619691166458925
+  },
+  "loss_gt": {
+   "unsnapped": 0.22704054567687826,
+   "disconnected": 0.03558484993966551,
+   "length": 0.024362948613607827,
+   "empty": 0.0
+  },
+  "loss_prop": {
+   "unsnapped": 0.15654852755884835,
+   "disconnected": 0.03329589421395628,
+   "length": 0.03034860528352615,
+   "empty": 0.0
+  }
+ },
+ "{\"thr\": 0.4, \"spur_px\": 10, \"use_ends\": true, \"end_thr\": 0.4, \"spur_unconf_px\": 140, \"bridge_px\": 120, \"bridge_p\": 0.1}": {
+  "apls": 0.6977773299052964,
+  "per_city": {
+   "AOI_2_Vegas": 0.8215599435940971,
+   "AOI_3_Paris": 0.5738242112633707,
+   "AOI_4_Shanghai": 0.6414483671512989,
+   "AOI_5_Khartoum": 0.7542767976124191
+  },
+  "loss_gt": {
+   "unsnapped": 0.2228118789597552,
+   "disconnected": 0.023296997773580637,
+   "length": 0.02653910981971999,
+   "empty": 0.0
+  },
+  "loss_prop": {
+   "unsnapped": 0.16221689999600425,
+   "disconnected": 0.039266140719665416,
+   "length": 0.03205541848871705,
+   "empty": 0.0
+  }
+ }
+}
